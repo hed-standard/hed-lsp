@@ -245,7 +245,9 @@ bun run package:platforms
 
 `bun run package:platforms` runs `scripts/package-vsix.sh`, which builds `dist/hed-lsp-<target>-<version>.vsix` for darwin-arm64, darwin-x64, linux-x64, linux-arm64, win32-x64, and win32-arm64, or for the targets given as arguments.
 The Marketplace serves each platform its own package; publish them with `vsce publish --packagePath dist/*.vsix`.
-The ONNX Runtime package has no darwin-x64 binary, so on Intel Macs local semantic search is unavailable; validation and completion work.
+Each package carries the runtime of local semantic search for its platform: transformers.js, ONNX Runtime, and sharp with its `@img` binaries, which the script fetches for each target; it then unpacks every package, checks the files, and imports them for the platform it runs on.
+Local semantic search works on darwin-arm64 (Apple silicon Macs), linux-x64, linux-arm64, win32-x64, and win32-arm64.
+On darwin-x64 (Intel Macs) it is unavailable, because ONNX Runtime 1.30 publishes no binary for it; validation, completion with keywords, and semantic suggestions from the remote engine work there.
 
 ## Project Structure
 
