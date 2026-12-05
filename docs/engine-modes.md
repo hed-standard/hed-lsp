@@ -47,8 +47,8 @@ A request in remote mode is answered by the local engine when the remote engine 
 | `timeout` | No answer within 5 seconds | After 30 seconds |
 | `rate-limited` | 429 | After the `Retry-After` of the answer |
 | `overloaded` | 503 (`STARTING`, `OVERLOADED`, `SEMANTIC_BUSY`, `TIMEOUT`) | After the `Retry-After` of the answer |
-| `unknown-schema` | 400 `UNKNOWN_SCHEMA`: the engine does not serve the schema | That schema after 10 minutes; other schemas at once |
-| `schema-unavailable` | 503 `SCHEMA_UNAVAILABLE`: the engine could not load the schema | That schema after the `Retry-After`; other schemas at once |
+| `unknown-schema` | 400 `UNKNOWN_SCHEMA`: the engine does not serve the schema (rare on an engine with `HED_LSP_SCHEMAS=auto`, which serves every released combination) | That schema after 10 minutes; other schemas at once |
+| `schema-unavailable` | 503 `SCHEMA_UNAVAILABLE`: the engine could not load the schema, or it has started as many schema loads this minute as its load budget allows | That schema after the `Retry-After`; other schemas at once |
 | `schema-substituted` | The engine ran a bundled stand-in for the schema, as its `schema.used` says | That schema after 10 minutes; other schemas at once |
 | `unsupported-request` | A `hed/suggest` request with a `top` outside 1 to 50, which the engine would refuse; nothing is sent, and the status bar says nothing | At once |
 | `bad-response` | Any other answer, such as a 500 or a body this version does not understand | After 30 seconds |
