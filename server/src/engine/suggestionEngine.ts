@@ -47,26 +47,56 @@ function errorText(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
 
+/** A standard schema in a version spec: `8.5.0`. */
+const STANDARD_PART = /^\d+\.\d+\.\d+$/;
+/** A library schema in a version spec, with an optional prefix: `sc:score_2.1.0`, `score_2.1.0`. */
+const LIBRARY_PART = /^(?:([A-Za-z0-9]+):)?([A-Za-z][A-Za-z0-9]*)_\d+\.\d+\.\d+$/;
+
 /**
- * The library each prefix of the embedding index stands for, read from the spec the index is built
- * for: `sc:` is `score` and `la:` is `lang`, and no prefix is the standard schema, written `''`. A
- * match is mapped through its library, so a request that loads SCORE under another prefix, or under
- * none, still gets the match in the form that request uses.
+ * The libraries each prefix of an index stands for, read from the spec the index is built for:
+ * `sc:score_2.1.0` makes `sc:` stand for `score`. No prefix stands for the standard schema, written
+ * `''`, and for every library the spec loads without a prefix. A part that is neither a standard
+ * version nor a library is logged as a warning, so the matches of a library the parse missed are
+ * not dropped without a word.
  */
-const INDEX_LIBRARIES: ReadonlyMap<string, string> = new Map([
-	['', ''],
-	...EMBEDDING_SCHEMA_VERSION.split(',').flatMap((part): [string, string][] => {
-		const named = /^([A-Za-z]+):([A-Za-z]+)_/.exec(part.trim());
-		return named ? [[`${named[1]}:`, named[2].toLowerCase()]] : [];
-	}),
-]);
+export function parseIndexLibraries(spec: string): Map<string, string[]> {
+	const libraries = new Map<string, string[]>([['', ['']]]);
+	for (const raw of spec.split(',')) {
+		const part = raw.trim();
+		const named = LIBRARY_PART.exec(part);
+		if (named) {
+			const prefix = named[1] ? `${named[1]}:` : '';
+			libraries.set(prefix, [...(libraries.get(prefix) ?? []), named[2].toLowerCase()]);
+		} else if (!STANDARD_PART.test(part)) {
+			log.errorWithDetail('Warning: Embedding index spec part not understood; its matches are dropped', part);
+		}
+	}
+	return libraries;
+}
+
+let indexLibrariesCache: Map<string, string[]> | undefined;
+
+/** The libraries of the shipped index, parsed once, so a part it cannot read is logged once. */
+function indexLibraries(): Map<string, string[]> {
+	indexLibrariesCache ??= parseIndexLibraries(EMBEDDING_SCHEMA_VERSION);
+	return indexLibrariesCache;
+}
 
 /**
  * A value child names the value-taking term above it (`Age-#` is the `#` child of `Age`), and `-#`
- * is not valid HED, so the term itself is suggested in its place.
+ * is not valid HED, so the term itself is suggested in its place. The term may need a value
+ * (`Term/<value>`) before it validates.
  */
 function withoutValueChild(tag: string): string {
 	return tag.endsWith('-#') ? tag.slice(0, -2) : tag;
+}
+
+/** Tags that are useless as a suggestion, because each needs the name of a definition. */
+const NEVER_SUGGESTED = new Set(['def', 'def-expand', 'definition']);
+
+/** Whether a tag, with or without a prefix, may be suggested. */
+function isSuggestible(tag: string): boolean {
+	return !NEVER_SUGGESTED.has(tag.slice(tag.indexOf(':') + 1).toLowerCase());
 }
 
 /** The library a schema entry belongs to, from its `inLibrary` attribute, or `''` for a standard tag. */
@@ -99,13 +129,21 @@ function writtenIn(schemas: Schemas, library: string, tag: string): string | und
 }
 
 /**
- * A semantic match as the requested schemas write it (#70, #71): its prefix mapped through its
- * library to the request's own, or undefined when the request does not load that library or its
- * schema lacks the tag.
+ * A match from the embedding index as the requested schemas write it (#70, #71), or undefined when
+ * it is not to be suggested. Its prefix is mapped through its library to the prefix the request
+ * gives that library, a value child becomes its term, and a match is dropped when the request does
+ * not load its library, the requested schema lacks the tag, or the tag needs a definition name.
+ * A match with no prefix is a standard tag or a tag of a library the index loads without a prefix.
  */
-function semanticSuggestion(schemas: Schemas, match: SemanticMatch): string | undefined {
-	const library = INDEX_LIBRARIES.get(match.prefix);
-	return library === undefined ? undefined : writtenIn(schemas, library, withoutValueChild(match.tag));
+export function semanticSuggestion(schemas: Schemas, match: Pick<SemanticMatch, 'prefix' | 'tag'>): string | undefined {
+	const tag = withoutValueChild(match.tag);
+	for (const library of indexLibraries().get(match.prefix) ?? []) {
+		const written = writtenIn(schemas, library, tag);
+		if (written && isSuggestible(written)) {
+			return written;
+		}
+	}
+	return undefined;
 }
 
 const DEFAULT_OPTIONS: SuggestionOptions = {
@@ -140,7 +178,8 @@ function withDefaults(options: Partial<SuggestionOptions> | null | undefined): S
  *
  * Every suggestion names a tag of the requested schema, written as that schema writes it: keyword
  * and semantic tags the schema lacks are dropped, a semantic match carries the prefix the request
- * gives its library, and a value child (`<term>-#`) is suggested as its term.
+ * gives its library, and a value child (`<term>-#`) is suggested as its term, which may need a value
+ * (`Term/<value>`) before it validates. `Def`, `Def-expand`, and `Definition` are never suggested.
  *
  * The caller is responsible for loading the schema and warming the
  * embedding model. For multi-query workloads prefer `suggestBatch` which
@@ -156,7 +195,7 @@ export async function findSuggestions(
 	const suggestions: string[] = [];
 	let source: 'keyword' | 'schema' | 'semantic' = 'schema';
 	const add = (tag: string): boolean => {
-		if (suggestions.includes(tag)) {
+		if (!isSuggestible(tag) || suggestions.includes(tag)) {
 			return false;
 		}
 		suggestions.push(tag);
@@ -178,8 +217,7 @@ export async function findSuggestions(
 			for (const mapped of lookupOwn(SEMANTIC_MAPPINGS, word) ?? []) {
 				// The mappings name standard tags, and some of them are not in every standard version.
 				const tag = writtenIn(schemas, '', mapped);
-				if (tag) {
-					add(tag);
+				if (tag && add(tag)) {
 					source = 'keyword';
 				}
 			}
