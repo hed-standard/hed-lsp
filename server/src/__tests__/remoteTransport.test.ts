@@ -194,13 +194,13 @@ interface Proxy {
 
 /**
  * A stand-in in front of the real daemon: request n (from 0) waits `delayMs(n)`, a request beyond
- * four in flight, or any request while `failing()` is true, gets 503 OVERLOADED with `Retry-After:
+ * four in flight, or any request n for which `failing(n)` is true, gets 503 OVERLOADED with `Retry-After:
  * 1`, as the daemon answers one client, and everything else is forwarded to the daemon unchanged.
  */
 async function startProxy(
 	target: string,
 	delayMs: (n: number) => number,
-	failing: () => boolean = () => false,
+	failing: (n: number) => boolean = () => false,
 ): Promise<Proxy> {
 	let inFlight = 0;
 	let peak = 0;
@@ -215,7 +215,7 @@ async function startProxy(
 		const chunks: Buffer[] = [];
 		request.on('data', (piece: Buffer) => chunks.push(piece));
 		request.on('end', () => {
-			if (inFlight > 4 || failing()) {
+			if (inFlight > 4 || failing(n)) {
 				response.writeHead(503, { 'Content-Type': 'application/json', 'Retry-After': '1' });
 				response.end(JSON.stringify({ apiVersion: '1.0', error: { code: 'OVERLOADED', message: 'busy' } }));
 				done();
@@ -327,7 +327,7 @@ describe('language server in remote mode, against the compiled daemon', () => {
 				session.logs.some((line) => line.includes(`[HED] engine ${refused}:`) && line.includes('local engine')),
 			).toBe(true);
 
-			// A second failing validation, after an edit, sends no second notification.
+			// A second failing validation in the same outage, after an edit, sends no second notification.
 			const fromEdit = session.published.length;
 			session.connection.sendNotification('textDocument/didChange', {
 				textDocument: { uri: DOCUMENTS[0].uri, version: 2 },
@@ -348,18 +348,25 @@ describe('language server in remote mode, against the compiled daemon', () => {
 
 			expect(session.recoveries).toEqual([]);
 
-			// Back to the daemon: remote again, no further fallback, and one recovery notification,
-			// which the extension's indicator waits for to show the remote engine again.
+			// Back to the daemon: a change of the engine in effect ends the outage of the earlier engine
+			// on both sides (the extension drops its fallback state on the same change), so no recovery
+			// notification is owed.
 			expect(await configure(session, { mode: 'remote', url: daemonUrl })).toEqual(local);
 			expect(session.fallbacks).toHaveLength(1);
-			expect(session.recoveries).toEqual([{ url: daemonUrl }]);
+			expect(session.recoveries).toEqual([]);
 			expect(await session.connection.sendRequest('hed/engineMode')).toEqual({ mode: 'remote', url: daemonUrl });
 
-			// A second failure and recovery in the same session send nothing more.
+			// A new engine that is down is a new outage, with its own notice, and so is the next one.
 			expect(await configure(session, { mode: 'remote', url: refused })).toEqual(local);
-			expect(await configure(session, { mode: 'remote', url: daemonUrl })).toEqual(local);
-			expect(session.fallbacks).toHaveLength(1);
-			expect(session.recoveries).toHaveLength(1);
+			expect(session.fallbacks).toHaveLength(2);
+			const refusedToo = await refusedUrl();
+			expect(await configure(session, { mode: 'remote', url: refusedToo })).toEqual(local);
+			expect(session.fallbacks).toHaveLength(3);
+			expect(session.fallbacks[2]).toMatchObject({ url: refusedToo, reason: 'unreachable' });
+			// The same settings again change nothing, so the outage goes on without a new notice.
+			expect(await configure(session, { mode: 'remote', url: refusedToo })).toEqual(local);
+			expect(session.fallbacks).toHaveLength(3);
+			expect(session.recoveries).toEqual([]);
 		} finally {
 			await stopServer(session);
 		}
@@ -461,10 +468,11 @@ describe('language server in remote mode, against the compiled daemon', () => {
 
 	it('sends the recovery only when the engine itself answers, never for results from the cache', async () => {
 		let failing = false;
+		let failAt = -1;
 		const proxy = await startProxy(
 			daemonUrl,
 			() => 0,
-			() => failing,
+			(n) => failing || n === failAt,
 		);
 		const session = startServer();
 		try {
@@ -512,6 +520,28 @@ describe('language server in remote mode, against the compiled daemon', () => {
 			await edit(JSON.stringify({ trial_type: { HED: { a: 'Sensory-event, Green' } } }));
 			expect(proxy.requests()).toBe(3);
 			expect(session.recoveries).toEqual([{ url: proxy.url }]);
+
+			// The recovery ended that outage: the next failure is a new one, with its own notice.
+			failing = true;
+			await edit(JSON.stringify({ trial_type: { HED: { a: 'Sensory-event, Yellow' } } }));
+			expect(session.fallbacks).toHaveLength(2);
+
+			// A call whose first request is answered and whose second fails falls back as a whole, and
+			// is no recovery.
+			failing = false;
+			await new Promise((resolve) => setTimeout(resolve, 1100));
+			failAt = proxy.requests() + 1;
+			const many = Object.fromEntries(Array.from({ length: 150 }, (_, index) => [`k${index}`, `Label/Chunk-${index}`]));
+			await edit(JSON.stringify({ trial_type: { HED: many } }));
+			expect(proxy.requests()).toBe(failAt + 1);
+			expect(session.recoveries).toHaveLength(1);
+			expect(session.fallbacks).toHaveLength(2);
+
+			// A whole call answered by the engine: the second recovery.
+			failAt = -1;
+			await new Promise((resolve) => setTimeout(resolve, 1100));
+			await edit(JSON.stringify({ trial_type: { HED: { a: 'Sensory-event, Purple' } } }));
+			expect(session.recoveries).toHaveLength(2);
 		} finally {
 			await stopServer(session);
 			await proxy.close();

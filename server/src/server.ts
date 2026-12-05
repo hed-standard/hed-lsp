@@ -31,6 +31,7 @@ import { suggestBatch } from './engine/suggestionEngine.js';
 import { provideHover } from './hover.js';
 import {
 	effectiveEngineSettings,
+	type RemoteAnswers,
 	RemoteEngine,
 	RemoteEngineUnavailable,
 	RemoteRequestSuperseded,
@@ -84,14 +85,20 @@ const documentSettings = new Map<string, Thenable<ServerSettings>>();
 
 /** The client of the configured remote engine, replaced when the URL changes. */
 let remoteEngine: RemoteEngine | undefined;
-/** Whether the client has been told, once per session, that a request fell back to the local engine. */
+/**
+ * Whether the client has been told of the current outage, that a request fell back to the local
+ * engine. One notice per outage: reset by the recovery, and by a change of the engine in effect,
+ * where the extension drops its fallback state as well.
+ */
 let fallbackNoticeSent = false;
+/** The engine in effect (mode and URL) when the settings were last read, to see it change. */
+let engineInEffect: string | undefined;
 /** Whether the last remote request failed, so recovery is logged once. */
 let remoteFailing = false;
 /**
  * Whether the client was told of a fallback and not yet of the recovery. The client shows the
- * fallback in its engine indicator until `hed/engineRecovered` arrives, so each session has at most
- * one fallback notification and one recovery notification.
+ * fallback in its engine indicator until `hed/engineRecovered` arrives, so each outage has one
+ * fallback notification and, when the engine answers again, one recovery notification.
  */
 let recoveryOwed = false;
 /**
@@ -111,12 +118,7 @@ function engineFor(settings: ServerSettings): RemoteEngine | undefined {
 		return undefined;
 	}
 	if (remoteEngine?.url !== engine.url) {
-		const created: RemoteEngine = new RemoteEngine(engine.url, {
-			log: (line) => connection.console.log(line),
-			// Recovery counts only an answer the engine gave over the network, not results from the cache.
-			onAnswer: () => noteRemoteSuccess(created),
-		});
-		remoteEngine = created;
+		remoteEngine = new RemoteEngine(engine.url, { log: (line) => connection.console.log(line) });
 	}
 	return remoteEngine;
 }
@@ -124,7 +126,7 @@ function engineFor(settings: ServerSettings): RemoteEngine | undefined {
 /**
  * Record a request that the local engine answered because the remote one could not. Each failure
  * that reached the network is logged; the client gets one `hed/engineFallback` notification per
- * session, which the VS Code extension shows in the status bar. Any other error is rethrown.
+ * outage, which the VS Code extension shows in the status bar. Any other error is rethrown.
  */
 function noteFallback(engine: RemoteEngine, error: unknown, what: string): void {
 	if (!(error instanceof RemoteEngineUnavailable)) {
@@ -150,18 +152,39 @@ function noteFallback(engine: RemoteEngine, error: unknown, what: string): void 
 }
 
 /**
- * Called for each answer the remote engine gave over the network. Log once that the engine answers
- * again after a failure, and tell the client, once, that the engine it was told had failed answers
- * again (`hed/engineRecovered`).
+ * Called when a whole remote call completed without falling back. Only a call the engine answered
+ * over the network counts (`answers`), never one served from the cache. Log once that the engine
+ * answers again after a failure, and tell the client, once per outage, that the engine it was told
+ * had failed answers again (`hed/engineRecovered`); the outage is then over, so a later failure is
+ * a new one, with its own notice.
  */
-function noteRemoteSuccess(engine: RemoteEngine): void {
+function noteRemoteSuccess(engine: RemoteEngine, answers: RemoteAnswers): void {
+	if (answers.count === 0) {
+		return;
+	}
 	if (remoteFailing) {
 		remoteFailing = false;
 		connection.console.log(`[HED] engine ${engine.url} answers again`);
 	}
 	if (recoveryOwed) {
 		recoveryOwed = false;
+		fallbackNoticeSent = false;
 		connection.sendNotification('hed/engineRecovered', { url: engine.url });
+	}
+}
+
+/**
+ * Note the engine in effect after a settings change. When its mode or URL changed, any outage was of
+ * the earlier engine: the notice state starts over, as the extension's indicator does.
+ */
+function noteEngineInEffect(settings: Partial<ServerSettings>): void {
+	const engine = effectiveEngineSettings(settings);
+	const key = `${engine.mode} ${engine.url}`;
+	if (key !== engineInEffect) {
+		engineInEffect = key;
+		fallbackNoticeSent = false;
+		recoveryOwed = false;
+		remoteFailing = false;
 	}
 }
 
@@ -359,6 +382,13 @@ connection.onDidChangeConfiguration(async (change) => {
 		globalSettings = change.settings.hed || defaultSettings;
 	}
 
+	// A change of the engine in effect starts the fallback notices over.
+	try {
+		noteEngineInEffect(hasConfigurationCapability ? await getGlobalSettings() : globalSettings);
+	} catch (_error) {
+		connection.console.log('[HED] Could not get the configuration');
+	}
+
 	// Update schema version if changed
 	const newVersion = change.settings?.hed?.schemaVersion;
 	if (newVersion) {
@@ -471,7 +501,16 @@ async function validateDocumentNow(document: TextDocument): Promise<void> {
 		let diagnostics: Diagnostic[] | undefined;
 		if (engine) {
 			try {
-				diagnostics = await validateDocumentRemote(engine, document, regions, settings.schemaVersion, isCurrent);
+				const answers: RemoteAnswers = { count: 0 };
+				diagnostics = await validateDocumentRemote(
+					engine,
+					document,
+					regions,
+					settings.schemaVersion,
+					isCurrent,
+					answers,
+				);
+				noteRemoteSuccess(engine, answers);
 			} catch (error) {
 				if (error instanceof RemoteRequestSuperseded) {
 					// A newer version of the document is being validated; this answer would be dropped.
@@ -603,11 +642,14 @@ connection.onRequest('hed/suggest', async (params: HedSuggestParams): Promise<Re
 		if (engine) {
 			try {
 				// The remote engine loads a spec exactly, so it is asked for the configured schema itself.
+				const answers: RemoteAnswers = { count: 0 };
 				const remote = await suggestRemote(engine, params.queries, {
 					schema: requested || schemaManager.getCurrentVersion(),
 					top: params.top,
 					semantic: params.semantic ?? settings.enableSemanticSearch === true,
+					answers,
 				});
+				noteRemoteSuccess(engine, answers);
 				return remote;
 			} catch (error) {
 				noteFallback(engine, error, 'suggestions');

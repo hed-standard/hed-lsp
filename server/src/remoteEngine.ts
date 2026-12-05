@@ -182,11 +182,15 @@ export interface RemoteEngineOptions {
 	now?: () => number;
 	/** Receives one line per request. */
 	log?: (line: string) => void;
-	/**
-	 * Called for each answer the engine gave over the network and that was read in full; never for
-	 * results from the cache or for items kept back, so it says that the engine itself answered.
-	 */
-	onAnswer?: () => void;
+}
+
+/**
+ * Counts the answers one call got from the engine over the network and read in full; results from
+ * the cache and items kept back are not answers. A call that completes with a count above zero is
+ * one the engine itself answered.
+ */
+export interface RemoteAnswers {
+	count: number;
 }
 
 export interface RemoteValidateOptions {
@@ -194,12 +198,16 @@ export interface RemoteValidateOptions {
 	isCurrent?: () => boolean;
 	/** An earlier deadline for this call than the engine's own; aborting it counts as a timeout. */
 	signal?: AbortSignal;
+	/** Counts this call's answers from the network. */
+	answers?: RemoteAnswers;
 }
 
 export interface RemoteSuggestOptions {
 	schema: string;
 	top?: number;
 	semantic?: boolean;
+	/** Counts this call's answers from the network. */
+	answers?: RemoteAnswers;
 }
 
 /** The result of a remote suggestion request. */
@@ -379,7 +387,6 @@ export class RemoteEngine {
 	private readonly timeoutMs: number;
 	private readonly now: () => number;
 	private readonly log: (line: string) => void;
-	private readonly onAnswer: () => void;
 	private readonly invalidUrl: boolean;
 	/** Per route: no request is sent before this time, after a failure; the failure it repeats. */
 	private readonly routePauses = new Map<string, { until: number; reason: FallbackReason }>();
@@ -393,7 +400,6 @@ export class RemoteEngine {
 		this.timeoutMs = options.timeoutMs ?? REMOTE_TIMEOUT_MS;
 		this.now = options.now ?? (() => performance.now());
 		this.log = options.log ?? (() => {});
-		this.onAnswer = options.onAnswer ?? (() => {});
 		let protocol = '';
 		try {
 			protocol = new URL(this.url).protocol;
@@ -439,7 +445,9 @@ export class RemoteEngine {
 				isCurrent: options.isCurrent,
 			});
 			const issuesByItem = this.parse(VALIDATE_ROUTE, () => answerItems(body, group.length).map(itemIssues));
-			this.onAnswer();
+			if (options.answers) {
+				options.answers.count++;
+			}
 			for (const [index, issues] of issuesByItem.entries()) {
 				results.set(group[index], issues);
 				if (issues) {
@@ -484,7 +492,9 @@ export class RemoteEngine {
 			}
 			const body = await this.post(SUGGEST_ROUTE, request, options.schema, group.length, { deadline });
 			const tagsByItem = this.parse(SUGGEST_ROUTE, () => answerItems(body, group.length).map(itemTags));
-			this.onAnswer();
+			if (options.answers) {
+				options.answers.count++;
+			}
 			for (const [index, tags] of tagsByItem.entries()) {
 				if (tags) {
 					entries.push([group[index], tags]);
@@ -714,12 +724,13 @@ export async function validateDocumentRemote(
 	regions: HedRegion[],
 	schemaVersion: string | undefined,
 	isCurrent?: () => boolean,
+	answers?: RemoteAnswers,
 ): Promise<Diagnostic[]> {
 	const spec = await documentSchemaSpec(document.uri, schemaVersion);
 	const results = await engine.validate(
 		regions.map((region) => region.content),
 		spec,
-		{ isCurrent },
+		{ isCurrent, answers },
 	);
 	const diagnostics: Diagnostic[] = [];
 	for (const [index, region] of regions.entries()) {
