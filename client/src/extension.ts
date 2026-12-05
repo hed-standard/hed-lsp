@@ -18,17 +18,16 @@ import {
 	LanguageClient,
 	type LanguageClientOptions,
 	type ServerOptions,
+	State,
 	TransportKind,
 } from 'vscode-languageclient/node';
+import { engineIndicator, type IndicatorState } from './engineIndicator.js';
 
 let client: LanguageClient;
 let statusBarItem: StatusBarItem;
 let engineStatusItem: StatusBarItem;
 
 const SEMANTIC_SEARCH_PROMPT_KEY = 'hed.semanticSearchPromptShown';
-
-/** The privacy statement of the public engine, in the README. */
-const PRIVACY_URL = 'https://github.com/hed-standard/hed-lsp#privacy-statement-of-the-public-engine';
 
 /**
  * Sent by the server once per session, when a request in remote mode was answered by the local engine
@@ -64,36 +63,31 @@ async function isLocalEngine(): Promise<boolean> {
 	return (await engineMode())?.mode === 'local';
 }
 
-/** The host of an engine URL, such as hedtools.org, or the URL itself when it cannot be parsed. */
-function engineHost(url: string): string {
-	try {
-		return new URL(url).host;
-	} catch {
-		return url;
-	}
+/** What the engine indicator shows: the engine last read from the server, and a fallback notice. */
+const indicator: IndicatorState = {};
+/** Counts calls of `showEngine`, so the answer of an older call never overwrites a newer one. */
+let indicatorGeneration = 0;
+
+/** Draw the engine indicator from its state. */
+function renderEngine(): void {
+	const view = engineIndicator(indicator);
+	engineStatusItem.text = view.text;
+	engineStatusItem.tooltip = view.markdown ? new MarkdownString(view.tooltip) : view.tooltip;
+	engineStatusItem.show();
 }
 
 /**
- * Show the engine in effect in the status bar, where it stays while the extension runs. A fallback
- * notice replaces it until the server says the engine answers again or the settings change.
+ * Read the engine in effect from the server and show it. When the server cannot say, the indicator
+ * shows that the engine is unknown rather than an older state.
  */
 async function showEngine(): Promise<void> {
+	const generation = ++indicatorGeneration;
 	const engine = await engineMode();
-	if (!engine) {
+	if (generation !== indicatorGeneration) {
 		return;
 	}
-	if (engine.mode === 'remote') {
-		engineStatusItem.text = `$(cloud) HED: ${engineHost(engine.url)}`;
-		const tooltip = new MarkdownString(
-			`HED engine: **remote**. The HED strings in the files you edit are sent to ${engine.url} for validation and tag suggestions. See the [privacy statement](${PRIVACY_URL}). Click to open the engine settings; set \`hed.engine.mode\` to \`local\` to keep them on this computer.`,
-		);
-		engineStatusItem.tooltip = tooltip;
-	} else {
-		engineStatusItem.text = '$(device-desktop) HED: local';
-		engineStatusItem.tooltip =
-			'HED engine: local. Validation and tag suggestions run on this computer, and no HED strings are sent anywhere. Click to open the engine settings.';
-	}
-	engineStatusItem.show();
+	indicator.engine = engine;
+	renderEngine();
 }
 
 /**
@@ -202,6 +196,21 @@ export function activate(context: ExtensionContext) {
 	// Create the language client
 	client = new LanguageClient('hedLanguageServer', 'HED Language Server', serverOptions, clientOptions);
 
+	// The indicator follows the server: every time it is running, after the start or a restart, the
+	// engine is read again and a fallback notice of an earlier server is dropped.
+	context.subscriptions.push(
+		client.onDidChangeState((event) => {
+			if (event.newState === State.Running) {
+				indicator.fallback = undefined;
+				showEngine();
+			} else if (event.newState === State.Stopped) {
+				indicator.engine = undefined;
+				indicatorGeneration++;
+				renderEngine();
+			}
+		}),
+	);
+
 	// Start the client (also launches the server)
 	client.start().then(() => {
 		// Listen for model progress notifications
@@ -212,9 +221,9 @@ export function activate(context: ExtensionContext) {
 			handleEngineFallback(fallback);
 		});
 		client.onNotification('hed/engineRecovered', () => {
+			indicator.fallback = undefined;
 			showEngine();
 		});
-		showEngine();
 
 		// The semantic search model is downloaded only in local mode, so the download prompt is offered
 		// only there, at startup or when the user switches to local mode.
@@ -223,6 +232,7 @@ export function activate(context: ExtensionContext) {
 	context.subscriptions.push(
 		workspace.onDidChangeConfiguration((event) => {
 			if (event.affectsConfiguration('hed.engine')) {
+				indicator.fallback = undefined;
 				showEngine();
 			}
 			if (event.affectsConfiguration('hed.engine.mode')) {
@@ -240,13 +250,12 @@ export function activate(context: ExtensionContext) {
 
 /**
  * Show that the local engine answered because the remote engine could not. The server sends this
- * notification once per session, and `hed/engineRecovered` once the engine answers again, which
- * restores the remote text; the details are in the HED Language Server output.
+ * notification once per session, and `hed/engineRecovered` the first time the engine answers again,
+ * which restores the remote text; the details are in the HED Language Server output.
  */
 function handleEngineFallback(fallback: EngineFallback): void {
-	engineStatusItem.text = '$(cloud-offline) HED: local (engine unreachable)';
-	engineStatusItem.tooltip = `HED validation and suggestions used the local engine because the engine at ${fallback.url} could not answer: ${fallback.message}. Remote requests resume on their own. Details are in the "HED Language Server" output. Click to open the engine settings.`;
-	engineStatusItem.show();
+	indicator.fallback = { url: fallback.url, message: fallback.message };
+	renderEngine();
 }
 
 /**
