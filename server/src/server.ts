@@ -6,6 +6,7 @@
 import {
 	type CompletionItem,
 	createConnection,
+	type Diagnostic,
 	DidChangeConfigurationNotification,
 	type Hover,
 	type InitializeParams,
@@ -28,6 +29,13 @@ import { schemaManager } from './engine/schemaManager.js';
 import { resolveSchemaOption } from './engine/schemaVersion.js';
 import { suggestBatch } from './engine/suggestionEngine.js';
 import { provideHover } from './hover.js';
+import {
+	RemoteEngine,
+	RemoteEngineUnavailable,
+	resolveEngineSettings,
+	suggestRemote,
+	validateDocumentRemote,
+} from './remoteEngine.js';
 import { provideSemanticTokens, semanticTokensLegend } from './semanticTokens.js';
 import { isTsvDocument, parseTsvForHedStrings } from './tsvParser.js';
 import { defaultSettings, type HedLspSettings, type HedRegion } from './types.js';
@@ -62,9 +70,82 @@ const documents = new TextDocuments(TextDocument);
 let hasConfigurationCapability = false;
 let hasWorkspaceFolderCapability = false;
 
+/** The settings of the `hed` section, with the engine settings that only the server reads. */
+type ServerSettings = HedLspSettings & { engine?: unknown };
+
 // Settings
-let globalSettings: HedLspSettings = defaultSettings;
-const documentSettings = new Map<string, Thenable<HedLspSettings>>();
+let globalSettings: ServerSettings = defaultSettings;
+const documentSettings = new Map<string, Thenable<ServerSettings>>();
+
+/** The client of the configured remote engine, replaced when the URL changes. */
+let remoteEngine: RemoteEngine | undefined;
+/** Whether the client has been told, once per session, that a request fell back to the local engine. */
+let fallbackNoticeSent = false;
+/** Whether the last remote request failed, so recovery is logged once. */
+let remoteFailing = false;
+
+/**
+ * The remote engine for these settings, or undefined in local mode. Each request carries its own
+ * settings, so a change of mode or URL applies to the next request.
+ */
+function engineFor(settings: ServerSettings): RemoteEngine | undefined {
+	const engine = resolveEngineSettings(settings.engine);
+	if (engine.mode !== 'remote') {
+		return undefined;
+	}
+	if (remoteEngine?.url !== engine.url) {
+		remoteEngine = new RemoteEngine(engine.url, { log: (line) => connection.console.log(line) });
+	}
+	return remoteEngine;
+}
+
+/**
+ * Record a request that the local engine answered because the remote one could not. Each failure
+ * that reached the network is logged; the client gets one `hed/engineFallback` notification per
+ * session, which the VS Code extension shows in the status bar. Any other error is rethrown.
+ */
+function noteFallback(engine: RemoteEngine, error: unknown, what: string): void {
+	if (!(error instanceof RemoteEngineUnavailable)) {
+		throw error;
+	}
+	remoteFailing = true;
+	if (error.fromNetwork || error.reason === 'invalid-url') {
+		connection.console.log(`[HED] engine ${engine.url}: ${error.message}; ${what} ran on the local engine`);
+	}
+	if (!fallbackNoticeSent) {
+		fallbackNoticeSent = true;
+		connection.sendNotification('hed/engineFallback', {
+			url: engine.url,
+			reason: error.reason,
+			message: error.message,
+		});
+	}
+}
+
+/** Log once that the remote engine answers again after a failure. */
+function noteRemoteSuccess(engine: RemoteEngine): void {
+	if (remoteFailing) {
+		remoteFailing = false;
+		connection.console.log(`[HED] engine ${engine.url} answers again`);
+	}
+}
+
+/** The `hed` settings for requests that have no document, such as `hed/suggest`. */
+async function getGlobalSettings(): Promise<ServerSettings> {
+	if (!hasConfigurationCapability) {
+		return globalSettings;
+	}
+	return (await connection.workspace.getConfiguration('hed')) ?? defaultSettings;
+}
+
+/**
+ * Whether the local embedding model should be used: semantic search is on and the engine is local.
+ * In remote mode the setting asks the remote engine for semantic results instead, so the model is
+ * never downloaded.
+ */
+function localSemanticSearch(settings: Partial<ServerSettings> | undefined): boolean {
+	return settings?.enableSemanticSearch === true && resolveEngineSettings(settings.engine).mode === 'local';
+}
 
 // Debounce timer for validation
 const validationDebounceTimers = new Map<string, NodeJS.Timeout>();
@@ -116,9 +197,10 @@ connection.onInitialized(async () => {
 		try {
 			const config = await connection.workspace.getConfiguration('hed');
 			if (config?.enableSemanticSearch !== undefined) {
-				embeddingsManager.setEnabled(config.enableSemanticSearch);
+				const local = localSemanticSearch(config);
+				embeddingsManager.setEnabled(local);
 				connection.console.log(
-					`[HED] Initial semantic search setting: ${config.enableSemanticSearch ? 'enabled' : 'disabled'}`,
+					`[HED] Initial semantic search setting: ${config.enableSemanticSearch ? 'enabled' : 'disabled'}, engine ${resolveEngineSettings(config.engine).mode}`,
 				);
 			}
 		} catch (_error) {
@@ -136,7 +218,7 @@ connection.onInitialized(async () => {
 	if (hasConfigurationCapability) {
 		try {
 			const config = await connection.workspace.getConfiguration('hed');
-			if (config?.enableSemanticSearch === true) {
+			if (localSemanticSearch(config)) {
 				connection.console.log('[HED] Semantic search enabled at startup, initiating model download...');
 				embeddingsManager.initializeModel();
 			}
@@ -159,7 +241,7 @@ connection.onInitialized(async () => {
 /**
  * Get settings for a document.
  */
-function getDocumentSettings(resource: string): Thenable<HedLspSettings> {
+function getDocumentSettings(resource: string): Thenable<ServerSettings> {
 	if (!hasConfigurationCapability) {
 		return Promise.resolve(globalSettings);
 	}
@@ -191,14 +273,18 @@ connection.onDidChangeConfiguration((change) => {
 		schemaManager.setCurrentVersion(newVersion);
 	}
 
-	// Update semantic search setting
+	// Update semantic search setting. The local model is used only in local mode; in remote mode the
+	// setting asks the remote engine for semantic results.
 	const enableSemanticSearch = change.settings?.hed?.enableSemanticSearch;
 	if (enableSemanticSearch !== undefined) {
-		embeddingsManager.setEnabled(enableSemanticSearch);
-		connection.console.log(`[HED] Semantic search ${enableSemanticSearch ? 'enabled' : 'disabled'}`);
+		const local = localSemanticSearch(change.settings.hed);
+		embeddingsManager.setEnabled(local);
+		connection.console.log(
+			`[HED] Semantic search ${enableSemanticSearch ? 'enabled' : 'disabled'}, engine ${resolveEngineSettings(change.settings.hed.engine).mode}`,
+		);
 
 		// Start model download immediately when enabled
-		if (enableSemanticSearch) {
+		if (local) {
 			connection.console.log('[HED] Starting model download...');
 			embeddingsManager.initializeModel().then((success) => {
 				if (success) {
@@ -278,6 +364,11 @@ async function validateDocumentNow(document: TextDocument): Promise<void> {
 		return;
 	}
 
+	// A later edit may finish validating first, above all with the remote engine; the diagnostics of
+	// an older version of the document are dropped instead of replacing newer ones.
+	const version = document.version;
+	const isCurrent = () => documents.get(document.uri)?.version === version;
+
 	try {
 		const settings = await getDocumentSettings(document.uri);
 
@@ -290,8 +381,23 @@ async function validateDocumentNow(document: TextDocument): Promise<void> {
 			return;
 		}
 
-		// Validate
-		const diagnostics = await validateDocument(document, regions, settings.schemaVersion);
+		// Validate with the remote engine in remote mode, and with the local one in local mode or when
+		// the remote engine cannot answer.
+		const engine = engineFor(settings);
+		let diagnostics: Diagnostic[] | undefined;
+		if (engine) {
+			try {
+				diagnostics = await validateDocumentRemote(engine, document, regions, settings.schemaVersion);
+				noteRemoteSuccess(engine);
+			} catch (error) {
+				noteFallback(engine, error, 'validation');
+			}
+		}
+		diagnostics ??= await validateDocument(document, regions, settings.schemaVersion);
+
+		if (!isCurrent()) {
+			return;
+		}
 
 		// Limit number of problems
 		const limitedDiagnostics = diagnostics.slice(0, settings.maxNumberOfProblems);
@@ -397,6 +503,22 @@ connection.onRequest('hed/suggest', async (params: HedSuggestParams): Promise<Re
 		// That schema is resolved to the version that actually loaded, so the bundled library fallback
 		// serves it offline; an explicit spec would load exactly or fail.
 		const requested = resolveSchemaOption(params.schema, '');
+		const settings = await getGlobalSettings();
+		const engine = engineFor(settings);
+		if (engine) {
+			try {
+				// The remote engine loads a spec exactly, so it is asked for the configured schema itself.
+				const remote = await suggestRemote(engine, params.queries, {
+					schema: requested || schemaManager.getCurrentVersion(),
+					top: params.top,
+					semantic: params.semantic ?? settings.enableSemanticSearch === true,
+				});
+				noteRemoteSuccess(engine);
+				return remote;
+			} catch (error) {
+				noteFallback(engine, error, 'suggestions');
+			}
+		}
 		return await suggestBatch(params.queries, {
 			schema: requested || (await schemaManager.schemaVersionUsed()),
 			top: params.top,
