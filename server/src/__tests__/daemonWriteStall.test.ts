@@ -138,11 +138,96 @@ function slowClient(daemon: RunningDaemon, body: string, reading: Reading = {}):
 	};
 }
 
+/**
+ * A probe on the response the daemon writes to `client`: a timer of `limitMs - 1` ms whose callback
+ * records whether `message` was already logged. It starts when the daemon writes the head of that
+ * response, which is where the daemon arms both of its write timers, and, with `progress` set, starts
+ * again at each progress of the write as the daemon defines it (a drain, or a piece written out),
+ * where the daemon rearms its stall timer. The probe is restarted just before the daemon's handler
+ * runs, in the same turn of the event loop, and Node starts a timer from the time of the current turn
+ * rather than from the moment it is set, so the daemon's timer of `limitMs` cannot be due before the
+ * probe of `limitMs - 1`. The probe therefore fires first unless the daemon cut the write short of its
+ * limit, however busy the event loop is. A clock read by the client cannot give this guarantee: the
+ * turn in which the daemon last armed its timer may begin well before the client sees data, for
+ * example while the daemon serializes the answer, and on CI runners the cutoff measured from the
+ * client's first data came 100 to 185 ms short of WRITE_STALL_MS (issue #96). The probe only observes:
+ * every call is passed on unchanged.
+ */
+interface WriteProbe {
+	/** When the daemon wrote the head of the response, by the wall clock; zero until then. */
+	headAt(): number;
+	/** Whether `message` had been logged when the probe fired; undefined until it fires. */
+	loggedAtProbe(): boolean | undefined;
+	dispose(): void;
+}
+
+function probeWrite(
+	daemon: RunningDaemon,
+	client: () => SlowClient,
+	limits: { limitMs: number; message: string; progress: boolean },
+): WriteProbe {
+	let headAt = 0;
+	let loggedAtProbe: boolean | undefined;
+	let probe: NodeJS.Timeout | undefined;
+	const restart = (): void => {
+		clearTimeout(probe);
+		probe = setTimeout(() => {
+			loggedAtProbe = daemon.rawLines.some((line) => line.includes(limits.message));
+		}, limits.limitMs - 1);
+	};
+	/** Restart the probe before a write callback of the daemon runs. */
+	const beforeCallback = (args: unknown[]): unknown[] => {
+		const last = args.at(-1);
+		if (typeof last !== 'function') {
+			return args;
+		}
+		return [
+			...args.slice(0, -1),
+			(...callbackArgs: unknown[]) => {
+				restart();
+				return last(...callbackArgs);
+			},
+		];
+	};
+	const onRequest = (req: http.IncomingMessage, res: http.ServerResponse): void => {
+		if (headAt !== 0 || req.socket.remotePort !== client().socket.localPort) {
+			return;
+		}
+		const { writeHead, write, end } = res;
+		res.writeHead = function (this: http.ServerResponse, ...args: unknown[]) {
+			headAt = Date.now();
+			restart();
+			return Reflect.apply(writeHead, this, args);
+		} as typeof writeHead;
+		if (limits.progress) {
+			// Registered now, before the daemon writes, so it runs before the daemon's own drain handlers.
+			res.on('drain', restart);
+			res.write = function (this: http.ServerResponse, ...args: unknown[]) {
+				return Reflect.apply(write, this, beforeCallback(args));
+			} as typeof write;
+			res.end = function (this: http.ServerResponse, ...args: unknown[]) {
+				return Reflect.apply(end, this, beforeCallback(args));
+			} as typeof end;
+		}
+	};
+	daemon.daemon.server.prependListener('request', onRequest);
+	return {
+		headAt: () => headAt,
+		loggedAtProbe: () => loggedAtProbe,
+		dispose: () => {
+			clearTimeout(probe);
+			daemon.daemon.server.off('request', onRequest);
+		},
+	};
+}
+
 describe('connections that move no bytes', () => {
 	it.concurrent('closes the connection of a client that stops reading a large response within WRITE_STALL_MS, and serves the others', async () => {
 		const stallMs = 500;
 		const daemon = await startDaemon({ ...LARGE_ANSWER_LIMITS, HED_LSP_WRITE_STALL_MS: String(stallMs) });
 		expect(daemon.config.writeStallMs).toBe(stallMs);
+		const stalledMessage = 'connection closed because a response write stalled';
+		const probe = probeWrite(daemon, () => client, { limitMs: stallMs, message: stalledMessage, progress: true });
 		const client = slowClient(daemon, LARGE_ANSWER);
 
 		try {
@@ -154,17 +239,18 @@ describe('connections that move no bytes', () => {
 				10_000,
 				'the stalled connection to be closed',
 			);
-			const closedAfter = Date.now() - client.firstDataAt();
-			const stall = daemon
-				.logLines()
-				.find((entry) => entry.msg === 'connection closed because a response write stalled');
+			const closedAfter = Date.now() - probe.headAt();
+			const stall = daemon.logLines().find((entry) => entry.msg === stalledMessage);
 			const request = daemon.logLines().find((entry) => entry.msg === 'request' && entry.aborted === true);
 
 			// The premise: the answer is about 11 MB, and far more than the client read.
 			expect(client.expected()).toBeGreaterThan(10_000_000);
 			expect(client.received()).toBeLessThan(client.expected());
 			expect(during.status).toBe(200);
-			expect(closedAfter).toBeGreaterThanOrEqual(0.8 * stallMs);
+			// Not cut off before WRITE_STALL_MS: the probe of WRITE_STALL_MS - 1 ms after the last progress fired first (see probeWrite).
+			await waitFor(() => probe.loggedAtProbe() !== undefined, 5000, 'the probe to fire');
+			expect(probe.loggedAtProbe()).toBe(false);
+			// Cut off at all, and soon: without the stall timer, only the socket timeout of minutes would end it.
 			expect(closedAfter).toBeLessThan(stallMs + 2000);
 			expect(stall).toMatchObject({ level: 'warn' });
 			expect(request).toMatchObject({ method: 'POST', path: '/v1/validate', aborted: true });
@@ -182,6 +268,7 @@ describe('connections that move no bytes', () => {
 			expect(after.status).toBe(200);
 			expect(after.json.results[0].valid).toBe(true);
 		} finally {
+			probe.dispose();
 			client.socket.destroy();
 			await daemon.stop();
 		}
@@ -228,6 +315,8 @@ describe('connections that move no bytes', () => {
 			HED_LSP_WRITE_TOTAL_MS: String(totalMs),
 		});
 		expect(daemon.config.writeTotalMs).toBe(totalMs);
+		const tooLongMessage = 'connection closed because a response write took too long';
+		const probe = probeWrite(daemon, () => client, { limitMs: totalMs, message: tooLongMessage, progress: false });
 		const client = slowClient(daemon, LARGE_ANSWER, { paced: { everyBytes: 1_000_000, pauseMs: 400 } });
 
 		try {
@@ -237,14 +326,15 @@ describe('connections that move no bytes', () => {
 				30_000,
 				'the connection to be reset',
 			);
-			const closedAfter = Date.now() - client.firstDataAt();
-			const total = daemon
-				.logLines()
-				.find((entry) => entry.msg === 'connection closed because a response write took too long');
+			const closedAfter = Date.now() - probe.headAt();
+			const total = daemon.logLines().find((entry) => entry.msg === tooLongMessage);
 			const request = daemon.logLines().find((entry) => entry.msg === 'request' && entry.aborted === true);
 
 			expect(client.expected()).toBeGreaterThan(10_000_000);
-			expect(closedAfter).toBeGreaterThanOrEqual(0.8 * totalMs);
+			// Not cut off before WRITE_TOTAL_MS: the probe of WRITE_TOTAL_MS - 1 ms after the head fired first (see probeWrite).
+			await waitFor(() => probe.loggedAtProbe() !== undefined, 5000, 'the probe to fire');
+			expect(probe.loggedAtProbe()).toBe(false);
+			// Cut off soon after: the paced client would otherwise read on for several seconds.
 			expect(closedAfter).toBeLessThan(totalMs + 2500);
 			expect(total).toMatchObject({ level: 'warn' });
 			expect(request?.requestId).toBe(total?.requestId);
@@ -259,6 +349,7 @@ describe('connections that move no bytes', () => {
 			// The daemon is still running and answers a new client.
 			expect((await postJson(daemon.url, '/v1/validate', { strings: [VALID], schema: '8.4.0' })).status).toBe(200);
 		} finally {
+			probe.dispose();
 			client.socket.destroy();
 			await daemon.stop();
 		}
