@@ -180,6 +180,18 @@ jobs:
       # measure.sh, and the stop of a measurement by SIGTERM. The smoke containers go first, because they publish the
       # port 38530 that hed-lsp publishes too. Every step uses the real scripts and a real daemon; the one neighbor
       # is a plain HTTP server. The last two steps remove what these made.
+      # The deploy scripts run under jq 1.6 on the hedtools host (Ubuntu 22.04), and the runner has jq 1.7,
+      # which accepts filters that 1.6 refuses (a keyword such as end as a variable name broke the host
+      # report, #84). Put the host's version first on PATH for every deploy check below.
+      - name: Use jq 1.6, the version on the hedtools host
+        run: |
+          mkdir -p "$RUNNER_TEMP/jq16"
+          curl -fsSL -o "$RUNNER_TEMP/jq16/jq" https://github.com/jqlang/jq/releases/download/jq-1.6/jq-linux64
+          echo "af986793a515d500ab2d35f8d2aecd656e764504b789b66d7e1a0b727a124c44  $RUNNER_TEMP/jq16/jq" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/jq16/jq"
+          echo "$RUNNER_TEMP/jq16" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/jq16/jq" --version | grep -Fx jq-1.6
+
       - name: Prepare the deploy checks
         run: |
           set -euo pipefail
