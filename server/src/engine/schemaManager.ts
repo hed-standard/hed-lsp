@@ -149,7 +149,7 @@ export class SchemaManager {
 			try {
 				const schemas = await this.getSchema(fallback);
 				log.error(
-					`[HED] Could not load HED ${version} (${reason}); using bundled ${fallback}. Tags of the newer releases are unavailable until it loads.`,
+					`[HED] Could not load HED ${version} (${reason}); using bundled ${fallback}. Tags of the newer releases are unavailable until the language server restarts.`,
 				);
 				return schemas;
 			} catch {
