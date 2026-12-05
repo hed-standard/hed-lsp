@@ -30,7 +30,7 @@ let engineStatusItem: StatusBarItem;
 const SEMANTIC_SEARCH_PROMPT_KEY = 'hed.semanticSearchPromptShown';
 
 /**
- * Sent by the server once per session, when a request in remote mode was answered by the local engine
+ * Sent by the server once per outage, when a request in remote mode was answered by the local engine
  * because the remote engine could not answer it.
  */
 interface EngineFallback {
@@ -68,6 +68,11 @@ const indicator: IndicatorState = {};
 /** Counts calls of `showEngine`, so the answer of an older call never overwrites a newer one. */
 let indicatorGeneration = 0;
 
+/** Whether two answers of `hed/engineMode` name the same engine in effect. */
+function sameEngine(a: IndicatorState['engine'], b: IndicatorState['engine']): boolean {
+	return a?.mode === b?.mode && a?.url === b?.url;
+}
+
 /** Draw the engine indicator from its state. */
 function renderEngine(): void {
 	const view = engineIndicator(indicator);
@@ -85,6 +90,10 @@ async function showEngine(): Promise<void> {
 	const engine = await engineMode();
 	if (generation !== indicatorGeneration) {
 		return;
+	}
+	if (!sameEngine(engine, indicator.engine)) {
+		// A fallback was about the earlier engine; the server starts its notices over on the same change.
+		indicator.fallback = undefined;
 	}
 	indicator.engine = engine;
 	renderEngine();
@@ -232,7 +241,6 @@ export function activate(context: ExtensionContext) {
 	context.subscriptions.push(
 		workspace.onDidChangeConfiguration((event) => {
 			if (event.affectsConfiguration('hed.engine')) {
-				indicator.fallback = undefined;
 				showEngine();
 			}
 			if (event.affectsConfiguration('hed.engine.mode')) {
@@ -250,7 +258,7 @@ export function activate(context: ExtensionContext) {
 
 /**
  * Show that the local engine answered because the remote engine could not. The server sends this
- * notification once per session, and `hed/engineRecovered` the first time the engine answers again,
+ * notification once per outage, and `hed/engineRecovered` when a whole call is answered again,
  * which restores the remote text; the details are in the HED Language Server output.
  */
 function handleEngineFallback(fallback: EngineFallback): void {
