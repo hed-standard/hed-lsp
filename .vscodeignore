@@ -66,8 +66,9 @@ server/node_modules/**
 # Exclude transformers cache if present
 server/node_modules/@huggingface/transformers/.cache/**
 
-# Package-manager files
+# Package-manager files and built packages
 *.vsix
+dist/**
 bun.lock
 
 # Documentation (keep README for marketplace)

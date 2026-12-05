@@ -154,6 +154,7 @@
 	"packageManager": "bun@1.4.3",
 	"scripts": {
 		"vscode:prepublish": "bun run esbuild-base -- --production",
+		"package:platforms": "scripts/package-vsix.sh",
 		"compile": "tsc -b",
 		"watch": "tsc -b -w",
 		"esbuild-base": "node esbuild.config.mjs",
