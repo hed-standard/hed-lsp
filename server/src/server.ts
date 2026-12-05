@@ -89,6 +89,12 @@ let fallbackNoticeSent = false;
 /** Whether the last remote request failed, so recovery is logged once. */
 let remoteFailing = false;
 /**
+ * Whether the client was told of a fallback and not yet of the recovery. The client shows the
+ * fallback in its engine indicator until `hed/engineRecovered` arrives, so each session has at most
+ * one fallback notification and one recovery notification.
+ */
+let recoveryOwed = false;
+/**
  * Counts configuration changes. A validation that started under earlier settings is stale: one still
  * waiting for a free request slot is not sent, so a switch to local mode stops every queued request,
  * and its diagnostics are dropped; the change revalidates every open document.
@@ -129,6 +135,7 @@ function noteFallback(engine: RemoteEngine, error: unknown, what: string): void 
 	}
 	if (!fallbackNoticeSent) {
 		fallbackNoticeSent = true;
+		recoveryOwed = true;
 		connection.sendNotification('hed/engineFallback', {
 			url: engine.url,
 			reason: error.reason,
@@ -137,11 +144,18 @@ function noteFallback(engine: RemoteEngine, error: unknown, what: string): void 
 	}
 }
 
-/** Log once that the remote engine answers again after a failure. */
+/**
+ * Log once that the remote engine answers again after a failure, and tell the client, once, that the
+ * engine it was told had failed answers again (`hed/engineRecovered`).
+ */
 function noteRemoteSuccess(engine: RemoteEngine): void {
 	if (remoteFailing) {
 		remoteFailing = false;
 		connection.console.log(`[HED] engine ${engine.url} answers again`);
+	}
+	if (recoveryOwed) {
+		recoveryOwed = false;
+		connection.sendNotification('hed/engineRecovered', { url: engine.url });
 	}
 }
 

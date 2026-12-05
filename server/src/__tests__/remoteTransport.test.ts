@@ -42,6 +42,7 @@ interface Session {
 	logs: string[];
 	published: PublishedDiagnostics[];
 	fallbacks: { url: string; reason: string; message: string }[];
+	recoveries: { url: string }[];
 	progress: { status: string }[];
 }
 
@@ -63,7 +64,16 @@ function startServer(options: { home?: string; configuration?: () => Record<stri
 		new StreamMessageReader(child.stdout!),
 		new StreamMessageWriter(child.stdin!),
 	);
-	const session: Session = { child, connection, home, logs: [], published: [], fallbacks: [], progress: [] };
+	const session: Session = {
+		child,
+		connection,
+		home,
+		logs: [],
+		published: [],
+		fallbacks: [],
+		recoveries: [],
+		progress: [],
+	};
 	connection.onNotification('window/logMessage', (params: { message: string }) => {
 		session.logs.push(params.message);
 	});
@@ -72,6 +82,9 @@ function startServer(options: { home?: string; configuration?: () => Record<stri
 	});
 	connection.onNotification('hed/engineFallback', (params: Session['fallbacks'][number]) => {
 		session.fallbacks.push(params);
+	});
+	connection.onNotification('hed/engineRecovered', (params: { url: string }) => {
+		session.recoveries.push(params);
 	});
 	connection.onNotification('hed/modelProgress', (params: { status: string }) => {
 		session.progress.push(params);
@@ -325,9 +338,20 @@ describe('language server in remote mode, against the compiled daemon', () => {
 			expect(semantic['button press'].length).toBeGreaterThan(0);
 			expect(session.logs.some((line) => line.includes('[HED Embeddings] Loading'))).toBe(false);
 
-			// Back to the daemon: remote again, no further notification.
+			expect(session.recoveries).toEqual([]);
+
+			// Back to the daemon: remote again, no further fallback, and one recovery notification,
+			// which the extension's indicator waits for to show the remote engine again.
 			expect(await configure(session, { mode: 'remote', url: daemonUrl })).toEqual(local);
 			expect(session.fallbacks).toHaveLength(1);
+			expect(session.recoveries).toEqual([{ url: daemonUrl }]);
+			expect(await session.connection.sendRequest('hed/engineMode')).toEqual({ mode: 'remote', url: daemonUrl });
+
+			// A second failure and recovery in the same session send nothing more.
+			expect(await configure(session, { mode: 'remote', url: refused })).toEqual(local);
+			expect(await configure(session, { mode: 'remote', url: daemonUrl })).toEqual(local);
+			expect(session.fallbacks).toHaveLength(1);
+			expect(session.recoveries).toHaveLength(1);
 		} finally {
 			await stopServer(session);
 		}
