@@ -78,6 +78,16 @@ describe('issues that name a tag that occurs more than once, or not as a tag', (
 		]);
 	});
 
+	it('keeps the occurrence that gives the issue alone, and gives no bounds when none or several do', async () => {
+		// The bare Duration lacks its value; Duration/2 s is fine.
+		expect(await validate('Duration, Duration/2 s', { schema: '8.4.0' })).toMatchObject([
+			{ hedCode: 'TAG_REQUIRES_CHILD', bounds: [0, 8] },
+		]);
+		// Neither Event-context is wrong alone; which one breaks uniqueness cannot be told, so no guess.
+		const issues = await validate('Event-context, (Event-context, Red)', { schema: '8.4.0' });
+		expect(issues.map((issue) => [issue.hedCode, issue.bounds])).toEqual([['TAG_NOT_UNIQUE', undefined]]);
+	});
+
 	it('gives no bounds, without throwing, when the named tag is not a tag of the string', async () => {
 		for (const hed of ['la:Word/Bogus-x', 'Item/Bogus-x']) {
 			const issues = await validate(hed, { schema: LANG });
