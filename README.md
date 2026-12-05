@@ -91,7 +91,7 @@ The extension validates HED strings and suggests tags with a HED engine, and `he
 - **`remote`, the default.**
   Diagnostics and tag suggestions come from the engine at `hed.engine.url`, by default the public engine at `https://hedtools.org/hed-lsp`.
   **In this mode the HED strings in the files you edit are sent to that server**, with the schema version they are validated against.
-  When the engine cannot answer, because it cannot be reached, does not answer within 5 seconds, is busy, asks to slow down, or does not serve the schema, the local engine answers that request instead, and the status bar says so once per session.
+  When the engine cannot answer, because it cannot be reached, does not answer within 5 seconds, is busy, asks to slow down, or does not serve the schema, the local engine answers that request instead, and the status bar says so, once per outage.
 - **`local`.**
   Everything runs on your computer, and no HED strings leave it.
   Schemas that are not bundled, such as 8.5.0 and the current library releases, are still downloaded from GitHub the first time they are needed; those downloads carry no HED strings.
@@ -104,7 +104,7 @@ The status bar always shows which engine is in use, while the extension is activ
 |---|---|
 | A cloud icon and `HED: hedtools.org` | Remote mode; the host of the engine your HED strings are sent to. The tooltip names the full URL and links the privacy statement. |
 | A computer icon and `HED: local` | Local mode; nothing is sent. |
-| A crossed-out cloud icon and `HED: hedtools.org (local fallback)` | Remote mode, but the engine could not answer, so the local engine answered; the tooltip gives the reason. Strings still go to the engine once it answers. The indicator returns to the remote text the first time in a session that the engine answers again, or when the settings change. |
+| A crossed-out cloud icon and `HED: hedtools.org (local fallback)` | Remote mode, but the engine could not answer, so the local engine answered; the tooltip gives the reason. Strings still go to the engine once it answers. The indicator returns to the remote text when the engine answers a whole request again, or when the engine in use changes; a later failure shows the fallback again (one notice per outage). |
 | A question mark icon and `HED: engine unknown` | The language server did not say which engine is in use, for example while it restarts. |
 
 The indicator shows the mode the language server actually uses, so a workspace setting of `remote` that is ignored (see below) never shows as remote, and it is read again whenever the language server starts or restarts.
