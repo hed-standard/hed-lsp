@@ -15,6 +15,8 @@
 # The checks: health answers 200 with a status of ok or degraded; /v1/schemas lists the default
 # allowlist; validate tells a valid string from an invalid one; suggest returns tags; a body over
 # the limit gets 413; an unknown field gets 400; and dataDir() is where the image puts the data.
+# Online, every allowlisted schema has also loaded as itself, and a LANG string validates under
+# 8.5.0,la:lang_1.2.0.
 #
 # --offline expects a daemon with no network, such as one run with `docker run --network none`, where
 # the container publishes no port: copy this script into the container and run it there with
@@ -228,6 +230,9 @@ if [ "$OFFLINE" = 1 ]; then
 				&& libraries.every((spec) => by[spec].status === "failed")
 				&& bundled.every((spec) => by[spec].status === "loaded" && by[spec].used === spec);
 		})()'
+else
+	check_json "every allowlisted schema has loaded as itself" \
+		'j.schemas.every((s) => s.status === "loaded" && s.used === s.spec)'
 fi
 
 # Validate: one valid and one invalid string, against a schema that ships with the validator.
@@ -235,6 +240,14 @@ write_json "$TMP/validate.json" '{"strings":["Sensory-event, Visual-presentation
 request POST /v1/validate "$TMP/validate.json"
 check_answer "validate tells a valid string from an invalid one" 200 \
 	'j.results.length === 2 && j.results[0].valid === true && j.results[1].valid === false && j.results[1].issues[0].code === "TAG_INVALID" && j.schema.used === "8.4.0"'
+
+# Online: a library schema validates its own tags.
+if [ "$OFFLINE" = 0 ]; then
+	write_json "$TMP/lang.json" '{"strings":["Sensory-event, (la:Word, la:Noun)"],"schema":"8.5.0,la:lang_1.2.0"}'
+	request POST /v1/validate "$TMP/lang.json"
+	check_answer "a LANG string validates under 8.5.0,la:lang_1.2.0" 200 \
+		'j.schema.used === "8.5.0,la:lang_1.2.0" && j.results.length === 1 && j.results[0].valid === true'
+fi
 
 # Suggest.
 write_json "$TMP/suggest.json" '{"queries":["button press"],"top":5}'
