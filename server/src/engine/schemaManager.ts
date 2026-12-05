@@ -18,7 +18,7 @@ import type { HedTag, HedTagAttributes } from './types.js';
  * This ensures autocomplete works for all HED tags out of the box.
  */
 const DEFAULT_BASE_VERSION = DEFAULT_HED_SCHEMA;
-const LIBRARY_SCHEMAS = ['sc:score_2.1.0', 'la:lang_1.1.0'];
+const LIBRARY_SCHEMAS = ['sc:score_2.2.0', 'la:lang_1.2.0', 'mo:mouse_1.0.0'];
 const DEFAULT_FULL_VERSION = [DEFAULT_BASE_VERSION, ...LIBRARY_SCHEMAS].join(',');
 
 /**

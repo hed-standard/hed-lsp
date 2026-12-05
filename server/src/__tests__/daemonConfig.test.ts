@@ -18,7 +18,7 @@ import {
 	parseSchemaSpec,
 	readPackageVersion,
 } from '../daemon/config.js';
-import { DEFAULT_HED_SCHEMA } from '../engine/index.js';
+import { DEFAULT_HED_SCHEMA, schemaVersionUsed, validate } from '../engine/index.js';
 
 function failure(env: Record<string, string>): ConfigError {
 	try {
@@ -82,12 +82,24 @@ describe('loadConfig defaults', () => {
 		expect(DEFAULT_SCHEMA).toBe(DEFAULT_HED_SCHEMA);
 		expect(DEFAULT_SCHEMAS).toEqual([
 			'8.5.0',
-			'8.5.0,sc:score_2.1.0,la:lang_1.1.0',
+			'8.5.0,sc:score_2.2.0,la:lang_1.2.0,mo:mouse_1.0.0',
+			'8.5.0,la:lang_1.2.0',
+			'8.5.0,sc:score_2.2.0',
 			'8.4.0',
-			'8.4.0,sc:score_2.1.0,la:lang_1.1.0',
 			'8.3.0',
 		]);
 	});
+
+	// Real loads: 8.5.0 and the current library releases are fetched from GitHub, so this needs the
+	// network. Each entry must load as itself, not as the bundled fallback, and accept a base tag.
+	it.each(DEFAULT_SCHEMAS)(
+		'loads %s through the engine and validates Sensory-event under it',
+		async (spec) => {
+			expect(await schemaVersionUsed(spec)).toBe(spec);
+			expect(await validate('Sensory-event', { schema: spec })).toEqual([]);
+		},
+		120000,
+	);
 
 	it('reads the process environment when none is given', () => {
 		const before = process.env.HED_LSP_PORT;

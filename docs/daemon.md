@@ -114,9 +114,10 @@ A failed schema carries `retryAfterSeconds`, the time until a request may try it
  "default": "8.5.0",
  "schemas": [
   { "spec": "8.5.0", "status": "loaded", "used": "8.5.0" },
-  { "spec": "8.5.0,sc:score_2.1.0,la:lang_1.1.0", "status": "loaded", "used": "8.5.0,sc:score_2.1.0,la:lang_1.1.0" },
+  { "spec": "8.5.0,sc:score_2.2.0,la:lang_1.2.0,mo:mouse_1.0.0", "status": "loaded", "used": "8.5.0,sc:score_2.2.0,la:lang_1.2.0,mo:mouse_1.0.0" },
+  { "spec": "8.5.0,la:lang_1.2.0", "status": "loaded", "used": "8.5.0,la:lang_1.2.0" },
+  { "spec": "8.5.0,sc:score_2.2.0", "status": "loaded", "used": "8.5.0,sc:score_2.2.0" },
   { "spec": "8.4.0", "status": "loaded", "used": "8.4.0" },
-  { "spec": "8.4.0,sc:score_2.1.0,la:lang_1.1.0", "status": "loaded", "used": "8.4.0,sc:score_2.1.0,la:lang_1.1.0" },
   { "spec": "8.3.0", "status": "loaded", "used": "8.3.0" }
  ]
 }
@@ -125,13 +126,15 @@ A failed schema carries `retryAfterSeconds`, the time until a request may try it
 #### Choosing a schema
 
 Both POST endpoints take an optional `schema`.
-Only the five schemas of the allowlist are served, because each loaded schema stays in memory.
+Only the six schemas of the allowlist are served, because each loaded schema stays in memory.
+The default allowlist is the standard schema 8.5.0 alone; 8.5.0 with SCORE 2.2.0, LANG 1.2.0, and MOUSE 1.0.0; 8.5.0 with LANG alone; 8.5.0 with SCORE alone; and the earlier standard schemas 8.4.0 and 8.3.0.
+The library releases are the current ones in hed-schemas, all partnered with 8.5.0, and like 8.5.0 they are fetched from GitHub when they first load.
 A request without `schema` uses `8.5.0`, the standard schema alone, so a bare request does not accept library tags such as `sc:Modulator`.
 `schema` may be a string or an array of strings.
-It is split on commas, trimmed, and compared as a case-sensitive set, so `"8.4.0,sc:score_2.1.0,la:lang_1.1.0"`, `["la:lang_1.1.0", "sc:score_2.1.0", "8.4.0"]`, and a different order of the same parts name the same schema.
+It is split on commas, trimmed, and compared as a case-sensitive set, so `"8.5.0,sc:score_2.2.0,la:lang_1.2.0,mo:mouse_1.0.0"`, `["mo:mouse_1.0.0", "la:lang_1.2.0", "sc:score_2.2.0", "8.5.0"]`, and a different order of the same parts name the same schema.
 A value of another type gets 400 `INVALID_REQUEST`, and a spec outside the allowlist gets 400 `UNKNOWN_SCHEMA`, with the allowed specs in `details.allowed`.
 A `schema` longer than 256 characters, or an array whose parts joined with commas are longer, gets 400 `UNKNOWN_SCHEMA` as well, without being parsed, because parsing costs time in proportion to its length.
-The longest default entry is 34 characters.
+The longest default entry is 49 characters.
 The response names the schema as `schema: { requested, used }`.
 
 ### `POST /v1/validate`
