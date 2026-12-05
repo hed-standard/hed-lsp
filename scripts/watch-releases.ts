@@ -12,7 +12,8 @@
  *                 The loads always use the built engine of the repository that holds this script.
  *   --no-load     Compare only; do not load the newer parts (the outcome is then `raise` or `current`).
  *   --apply       When every newer part loads, rewrite the static lists in place (see below).
- *   --closed FILE The closed pull requests, as `gh pr list --state closed --json number,headRefName,mergedAt,body`
+ *   --closed FILE The closed pull requests, as `gh pr list --state closed --json
+ *                 number,headRefName,mergedAt,body,isCrossRepository,author`
  *                 writes them. A closed, unmerged raise pull request that proposed the same lists (its body
  *                 carries the same `schema-floor-target` marker) suppresses the raise: `suppressedBy` names it,
  *                 nothing is loaded or applied, and the outcome stays `raise`.
@@ -360,10 +361,15 @@ export function targetMarker(after: { defaultSchemas: string[]; librarySchemas: 
 	return `<!-- schema-floor-target: ${[...after.defaultSchemas, '|', ...after.librarySchemas].join(';')} -->`;
 }
 
+/** The login gh reports for a pull request that the workflow token opened. */
+export const BOT_LOGIN = 'app/github-actions';
+
 /**
  * The number of a closed, unmerged raise pull request that proposed the same lists, from the output of
- * `gh pr list --state closed --json number,headRefName,mergedAt,body`, or undefined. A person who closed
- * it decided against those lists, so the same raise is not proposed again until a newer release appears.
+ * `gh pr list --state closed --json number,headRefName,mergedAt,body,isCrossRepository,author`, or undefined.
+ * A person who closed it decided against those lists, so the same raise is not proposed again until a newer
+ * release appears. Only a pull request the workflow opened counts: from a branch of this repository, by the
+ * workflow token, because anyone can name a fork branch `bot/schema-floor-*`.
  */
 export function closedRaise(closed: unknown, marker: string): number | undefined {
 	if (!Array.isArray(closed)) {
@@ -373,6 +379,8 @@ export function closedRaise(closed: unknown, marker: string): number | undefined
 		(pr) =>
 			typeof pr?.headRefName === 'string' &&
 			pr.headRefName.startsWith('bot/schema-floor-') &&
+			pr.isCrossRepository === false &&
+			pr.author?.login === BOT_LOGIN &&
 			!pr.mergedAt &&
 			typeof pr.body === 'string' &&
 			pr.body.includes(marker),
