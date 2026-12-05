@@ -7,12 +7,13 @@
  * have to re-implement the order or re-load the schema per query.
  */
 
+import type { Schemas } from 'hed-validator';
 import type { QueryFormat } from './embeddingConfig.js';
-import { embeddingsManager } from './embeddings.js';
+import { embeddingsManager, type SemanticMatch } from './embeddings.js';
 import { lookupOwn } from './keywordLookup.js';
 import { log } from './log.js';
 import { schemaManager } from './schemaManager.js';
-import { DEFAULT_HED_SCHEMA, resolveSchemaOption } from './schemaVersion.js';
+import { DEFAULT_HED_SCHEMA, EMBEDDING_SCHEMA_VERSION, resolveSchemaOption } from './schemaVersion.js';
 import { SEMANTIC_MAPPINGS } from './semanticMappings.js';
 
 export interface SuggestionOptions {
@@ -46,6 +47,105 @@ function errorText(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
 
+/** A standard schema in a version spec: `8.5.0`. */
+const STANDARD_PART = /^\d+\.\d+\.\d+$/;
+/** A library schema in a version spec, with an optional prefix: `sc:score_2.1.0`, `score_2.1.0`. */
+const LIBRARY_PART = /^(?:([A-Za-z0-9]+):)?([A-Za-z][A-Za-z0-9]*)_\d+\.\d+\.\d+$/;
+
+/**
+ * The libraries each prefix of an index stands for, read from the spec the index is built for:
+ * `sc:score_2.1.0` makes `sc:` stand for `score`. No prefix stands for the standard schema, written
+ * `''`, and for every library the spec loads without a prefix. A part that is neither a standard
+ * version nor a library is logged as a warning, so the matches of a library the parse missed are
+ * not dropped without a word.
+ */
+export function parseIndexLibraries(spec: string): Map<string, string[]> {
+	const libraries = new Map<string, string[]>([['', ['']]]);
+	for (const raw of spec.split(',')) {
+		const part = raw.trim();
+		const named = LIBRARY_PART.exec(part);
+		if (named) {
+			const prefix = named[1] ? `${named[1]}:` : '';
+			libraries.set(prefix, [...(libraries.get(prefix) ?? []), named[2].toLowerCase()]);
+		} else if (!STANDARD_PART.test(part)) {
+			log.errorWithDetail('Warning: Embedding index spec part not understood; its matches are dropped', part);
+		}
+	}
+	return libraries;
+}
+
+let indexLibrariesCache: Map<string, string[]> | undefined;
+
+/** The libraries of the shipped index, parsed once, so a part it cannot read is logged once. */
+function indexLibraries(): Map<string, string[]> {
+	indexLibrariesCache ??= parseIndexLibraries(EMBEDDING_SCHEMA_VERSION);
+	return indexLibrariesCache;
+}
+
+/**
+ * A value child names the value-taking term above it (`Age-#` is the `#` child of `Age`), and `-#`
+ * is not valid HED, so the term itself is suggested in its place. The term may need a value
+ * (`Term/<value>`) before it validates.
+ */
+function withoutValueChild(tag: string): string {
+	return tag.endsWith('-#') ? tag.slice(0, -2) : tag;
+}
+
+/** Tags that are useless as a suggestion, because each needs the name of a definition. */
+const NEVER_SUGGESTED = new Set(['def', 'def-expand', 'definition']);
+
+/** Whether a tag, with or without a prefix, may be suggested. */
+function isSuggestible(tag: string): boolean {
+	return !NEVER_SUGGESTED.has(tag.slice(tag.indexOf(':') + 1).toLowerCase());
+}
+
+/** The library a schema entry belongs to, from its `inLibrary` attribute, or `''` for a standard tag. */
+function libraryOf(entry: { valueAttributeNames?: Map<string, unknown> }): string {
+	const value = entry.valueAttributeNames?.get('inLibrary');
+	const library = Array.isArray(value) ? value[0] : value;
+	return typeof library === 'string' ? library.toLowerCase() : '';
+}
+
+/**
+ * How a tag of a library is written under the requested schemas: with the prefix the request gives
+ * that library, or bare when the request loads it without one (a bare form wins over a prefixed one).
+ * Undefined when no requested schema holds the tag for that library. The schemas are the cached
+ * ones, so this is a map lookup per schema and never a load.
+ */
+function writtenIn(schemas: Schemas, library: string, tag: string): string | undefined {
+	const key = tag.toLowerCase();
+	let prefixed: string | undefined;
+	for (const [prefix, schema] of schemas.schemas) {
+		const tags = schema.entries.tags;
+		if (!tags.hasEntry(key) || libraryOf(tags.getEntry(key)) !== library) {
+			continue;
+		}
+		if (!prefix) {
+			return tag;
+		}
+		prefixed ??= `${prefix}:${tag}`;
+	}
+	return prefixed;
+}
+
+/**
+ * A match from the embedding index as the requested schemas write it (#70, #71), or undefined when
+ * it is not to be suggested. Its prefix is mapped through its library to the prefix the request
+ * gives that library, a value child becomes its term, and a match is dropped when the request does
+ * not load its library, the requested schema lacks the tag, or the tag needs a definition name.
+ * A match with no prefix is a standard tag or a tag of a library the index loads without a prefix.
+ */
+export function semanticSuggestion(schemas: Schemas, match: Pick<SemanticMatch, 'prefix' | 'tag'>): string | undefined {
+	const tag = withoutValueChild(match.tag);
+	for (const library of indexLibraries().get(match.prefix) ?? []) {
+		const written = writtenIn(schemas, library, tag);
+		if (written && isSuggestible(written)) {
+			return written;
+		}
+	}
+	return undefined;
+}
+
 const DEFAULT_OPTIONS: SuggestionOptions = {
 	schema: DEFAULT_HED_SCHEMA,
 	top: 10,
@@ -76,6 +176,11 @@ function withDefaults(options: Partial<SuggestionOptions> | null | undefined): S
  *   3. semantic embedding similarity (only if `semantic` is true and the
  *      model is loaded).
  *
+ * Every suggestion names a tag of the requested schema, written as that schema writes it: keyword
+ * and semantic tags the schema lacks are dropped, a semantic match carries the prefix the request
+ * gives its library, and a value child (`<term>-#`) is suggested as its term, which may need a value
+ * (`Term/<value>`) before it validates. `Def`, `Def-expand`, and `Definition` are never suggested.
+ *
  * The caller is responsible for loading the schema and warming the
  * embedding model. For multi-query workloads prefer `suggestBatch` which
  * does both once per batch. The result's `semanticStep` says whether the
@@ -89,23 +194,41 @@ export async function findSuggestions(
 	const normalizedQuery = query.toLowerCase().trim();
 	const suggestions: string[] = [];
 	let source: 'keyword' | 'schema' | 'semantic' = 'schema';
+	const add = (tag: string): boolean => {
+		if (!isSuggestible(tag) || suggestions.includes(tag)) {
+			return false;
+		}
+		suggestions.push(tag);
+		return true;
+	};
 
-	const words = normalizedQuery.split(/\s+/);
-	for (const word of words) {
-		const mapped = lookupOwn(SEMANTIC_MAPPINGS, word);
-		if (mapped) {
-			suggestions.push(...mapped);
-			source = 'keyword';
+	// Every step checks its tags against the requested schema, which callers load before they ask.
+	// Without it no tag can be checked, so the request gets no suggestions rather than unchecked ones.
+	let schemas: Schemas | undefined;
+	try {
+		schemas = await schemaManager.getSchema(opts.schema);
+	} catch (error) {
+		log.errorWithDetail('Warning: Schema search failed', errorText(error));
+	}
+
+	if (schemas) {
+		const words = normalizedQuery.split(/\s+/);
+		for (const word of words) {
+			for (const mapped of lookupOwn(SEMANTIC_MAPPINGS, word) ?? []) {
+				// The mappings name standard tags, and some of them are not in every standard version.
+				const tag = writtenIn(schemas, '', mapped);
+				if (tag && add(tag)) {
+					source = 'keyword';
+				}
+			}
 		}
 	}
 
-	if (suggestions.length < opts.top) {
+	if (schemas && suggestions.length < opts.top) {
 		try {
 			const schemaTags = await schemaManager.searchTagsContaining(normalizedQuery, opts.schema);
 			for (const tag of schemaTags) {
-				if (!suggestions.includes(tag.shortForm)) {
-					suggestions.push(tag.shortForm);
-				}
+				add(withoutValueChild(tag.shortForm));
 			}
 		} catch (error) {
 			log.errorWithDetail('Warning: Schema search failed', errorText(error));
@@ -117,7 +240,7 @@ export async function findSuggestions(
 		// Needed and asked for: it stays failed unless the step runs to completion.
 		semanticStep = 'failed';
 		try {
-			if (embeddingsManager.isAvailable()) {
+			if (schemas && embeddingsManager.isAvailable()) {
 				// findSimilar reports a failed embedding by returning no matches, which looks like an empty
 				// answer, so a rise in the manager's failure count across the call is how a failure is told
 				// apart. A failure of another semantic call running at the same time is counted here too, so a
@@ -126,8 +249,8 @@ export async function findSuggestions(
 				const failuresBefore = embeddingsManager.embedFailureCount();
 				const semanticResults = await embeddingsManager.findSimilar(normalizedQuery, opts.top, opts.queryFormat);
 				for (const result of semanticResults) {
-					if (!suggestions.includes(result.tag)) {
-						suggestions.push(result.tag);
+					const tag = semanticSuggestion(schemas, result);
+					if (tag && add(tag)) {
 						source = 'semantic';
 					}
 				}
@@ -142,7 +265,7 @@ export async function findSuggestions(
 
 	return {
 		query,
-		suggestions: [...new Set(suggestions)].slice(0, opts.top),
+		suggestions: suggestions.slice(0, opts.top),
 		source,
 		semanticStep,
 	};

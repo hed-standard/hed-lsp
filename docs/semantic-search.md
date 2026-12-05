@@ -149,6 +149,30 @@ Sound:
 
 **Result**: Animal ranks first with high confidence.
 
+## Checking Matches Against the Requested Schema
+
+The index is built for one schema set (`EMBEDDING_SCHEMA_VERSION`, currently `8.5.0,sc:score_2.1.0,la:lang_1.1.0`), but a request can name another.
+`findSuggestions` in `server/src/engine/suggestionEngine.ts` therefore checks every candidate against the requested schema before suggesting it:
+
+- A semantic match is mapped through its library: the index prefix `sc:` stands for SCORE and `la:` for LANG.
+  The match is suggested with the prefix the request gives that library, or bare when the request loads it without a prefix.
+  A request for `8.5.0,sc:score_2.2.0` gets `sc:Sharp-wave`, a request for `8.5.0,xs:score_2.2.0` gets `xs:Sharp-wave`, and a request for `8.4.0` gets no SCORE tag.
+- A match whose tag the requested schema lacks is dropped, so a tag added in 8.5.0 is not suggested under 8.4.0.
+- Keyword-mapping targets are checked the same way, so targets that the schema lacks, such as `Button`, are not suggested.
+- A value child (`Sharp-wave-#` in the index, `RGB-red-#` from the schema search) is suggested as its term (`Sharp-wave`), because `-#` is not valid HED.
+  Some such terms need a value before they validate: `Duration`, `Delay`, and `sc:Episode-event-count` fail with `TAG_REQUIRES_CHILD` alone, so write `Term/<value>`.
+- `Def`, `Def-expand`, and `Definition` are never suggested, because each needs the name of a definition.
+- The prefixes of the index are read from `EMBEDDING_SCHEMA_VERSION`. A part of that spec that is neither a standard version nor a library is logged once as a warning, and its matches are dropped.
+  A library loaded there without a prefix makes the unprefixed matches stand for that library as well as for the standard schema.
+
+The check looks each tag up in the schema the request already loaded, which the schema manager caches, so it never loads a schema per request.
+Editor completion of a partly typed tag works against the schema of the document (from its `dataset_description.json`, or the configured version).
+Its schema-search matches and extension suggestions come from that schema, with the prefixes it gives its libraries, and its semantic and keyword matches get the same check as above.
+When that schema cannot be loaded, completion uses the default schema instead and does not try the document's version again for 60 seconds.
+Completion offers no `<term>-#` form, neither for a partly typed tag nor after `Term/`.
+Completion at the top level and after `Term/` still lists tags of the configured schema, not the document's.
+A dropped match is not replaced, so a request under another schema can get fewer than `top` semantic suggestions.
+
 ## Score Calculation
 
 ```typescript
