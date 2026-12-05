@@ -173,6 +173,7 @@ describe('language server over stdio', () => {
 					queries: ['modulator'],
 					top: 10,
 				})) as Record<string, string[]>;
+				expect(byCurrent, `schema setting ${schemaVersion ?? 'default'}`).toHaveProperty('modulator');
 				expect(byCurrent.modulator, `schema setting ${schemaVersion ?? 'default'}`).toContain('sc:Modulator');
 			}
 			const fallbackLines = session.logs.filter((m) => m.startsWith('[HED] Could not load HED 8.5.0,sc:score_2.2.0'));

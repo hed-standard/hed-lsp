@@ -12,7 +12,7 @@
 #   HED_LSP_EXPECTED_COMMIT   When set, the commit in /v1/health must equal it.
 #   HED_LSP_SMOKE_WAIT_SECONDS  How long to wait for the daemon to answer (default 120).
 #
-# The checks: health answers 200 with a status of ok or degraded; /v1/schemas lists the default
+# The checks: health answers 200 with a status of ok (degraded offline); /v1/schemas lists the default
 # allowlist; validate tells a valid string from an invalid one; suggest returns tags; a body over
 # the limit gets 413; an unknown field gets 400; and dataDir() is where the image puts the data.
 # Online, every allowlisted schema has also loaded as itself, and a LANG string validates under
@@ -209,8 +209,8 @@ if [ "$OFFLINE" = 1 ]; then
 	check_answer "health is 200 and degraded, as it is without a network" 200 \
 		'j.apiVersion === "1.0" && j.status === "degraded" && j.schemas.default === "'"$DEFAULT_SCHEMA"'" && j.schemas.degraded.includes("'"$DEFAULT_SCHEMA"'")'
 else
-	check_answer "health is 200 with a status of ok or degraded" 200 \
-		'j.apiVersion === "1.0" && (j.status === "ok" || j.status === "degraded") && j.schemas.default === "'"$DEFAULT_SCHEMA"'"'
+	check_answer "health is 200 and ok, with every schema loaded" 200 \
+		'j.apiVersion === "1.0" && j.status === "ok" && j.schemas.degraded.length === 0 && j.schemas.default === "'"$DEFAULT_SCHEMA"'"'
 fi
 if [ -n "${HED_LSP_EXPECTED_COMMIT:-}" ]; then
 	check_json "health reports the commit ${HED_LSP_EXPECTED_COMMIT}" 'j.commit === "'"${HED_LSP_EXPECTED_COMMIT}"'"'
