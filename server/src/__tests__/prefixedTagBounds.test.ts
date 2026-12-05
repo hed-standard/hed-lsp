@@ -52,6 +52,41 @@ describe('bounds of issues about prefixed tags', () => {
 	});
 });
 
+describe('issues that name a tag that occurs more than once, or not as a tag', () => {
+	it('marks the invalid bare tag, not a valid prefixed tag of the same name', async () => {
+		expect(await marked('la:Noun, Noun', LANG)).toEqual([['TAG_INVALID', 'Noun']]);
+		expect(await validate('la:Noun, Noun', { schema: LANG })).toMatchObject([{ bounds: [9, 13] }]);
+		expect(await validate('Noun, la:Noun', { schema: LANG })).toMatchObject([{ bounds: [0, 4] }]);
+		expect(await validate('Item/Noun, la:Noun, Noun', { schema: LANG })).toMatchObject([{ bounds: [20, 24] }]);
+		expect(await validate('la:Noun, (Red, Noun)', { schema: LANG })).toMatchObject([{ bounds: [15, 19] }]);
+	});
+
+	it('gives issues of different codes about the same name their own tags', async () => {
+		const issues = await validate('xx:Bogus-x, Bogus-x', { schema: LANG });
+		expect(issues.map((issue) => [issue.hedCode, issue.bounds])).toEqual([
+			['TAG_NAMESPACE_PREFIX_INVALID', [0, 10]],
+			['TAG_INVALID', [12, 19]],
+		]);
+	});
+
+	it('never takes text inside a value for a tag', async () => {
+		expect(await validate('Description/note la:Bogus-x, la:Bogus-x', { schema: LANG })).toMatchObject([
+			{ hedCode: 'TAG_INVALID', bounds: [29, 39] },
+		]);
+		expect(await validate('Description/a Bogus-x here, Bogus-x', { schema: LANG })).toMatchObject([
+			{ hedCode: 'TAG_INVALID', bounds: [28, 35] },
+		]);
+	});
+
+	it('gives no bounds, without throwing, when the named tag is not a tag of the string', async () => {
+		for (const hed of ['la:Word/Bogus-x', 'Item/Bogus-x']) {
+			const issues = await validate(hed, { schema: LANG });
+			expect(issues.length, hed).toBeGreaterThan(0);
+			expect(issues.every((issue) => issue.bounds === undefined)).toBe(true);
+		}
+	});
+});
+
 describe('the daemon, which shares the engine', () => {
 	let daemon: RunningDaemon;
 

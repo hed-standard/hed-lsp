@@ -73,14 +73,17 @@ export async function validateHedString(hedString: string, schemas: Schemas): Pr
 		);
 
 		const allIssues = [...syntaxIssues, ...semanticIssues];
-		const occurrences = new Map<string, number>();
-		return allIssues.map((issue) => convertIssue(issue, hedString, occurrences));
+		return locateTags(
+			allIssues.map((issue) => convertIssue(issue, hedString)),
+			hedString,
+			schemas,
+		);
 	} catch (error) {
 		// The validator throws some HED issues instead of returning them, such as a repeated tag
 		// (TAG_EXPRESSION_REPEATED). Such an issue is reported as the validator's issue it is.
 		const thrown = thrownHedIssue(error);
 		if (thrown) {
-			return [convertIssue(thrown, hedString)];
+			return locateTags([convertIssue(thrown, hedString)], hedString, schemas);
 		}
 		// Return a generic error if parsing fails unexpectedly
 		return [
@@ -143,7 +146,7 @@ const WARNING_CODES = new Set(['SIDECAR_KEY_MISSING', 'TAG_EXTENDED', 'ELEMENT_D
  * Convert a hed-validator Issue to our ValidationIssue type.
  * Extracts position information from various parameter formats.
  */
-function convertIssue(issue: any, hedString: string, occurrences = new Map<string, number>()): ValidationIssue {
+function convertIssue(issue: any, hedString: string): ConvertedIssue {
 	// Parse parameters if it's a string (may be nested)
 	let params = issue.parameters || {};
 	if (typeof params === 'string') {
@@ -189,6 +192,7 @@ function convertIssue(issue: any, hedString: string, occurrences = new Map<strin
 
 	// Try to extract bounds from different parameter formats
 	let bounds: [number, number] | undefined = params.bounds;
+	let search: ConvertedIssue['search'];
 
 	if (!bounds) {
 		// Check for index (used by PARENTHESES_MISMATCH)
@@ -222,18 +226,13 @@ function convertIssue(issue: any, hedString: string, occurrences = new Map<strin
 				}
 			}
 
-			// If we have a tag name but no bounds yet, search for it. The validator names a library tag
-			// without its prefix (`Nonexistent-tag` for `la:Nonexistent-tag`), so a prefixed occurrence
-			// counts, with its prefix in the range. When several issues of one code name the same tag,
-			// the nth issue gets the nth occurrence, in the order the validator reports them.
+			// A tag named without bounds is looked for in the string afterwards, by `locateTags`, which
+			// sees every issue of the string at once.
 			if (!bounds && tagName) {
-				const found = findTagOccurrences(hedString, tagName);
-				if (found.length > 0) {
-					const key = `${hedCode}\n${tagName.toLowerCase()}`;
-					const seen = occurrences.get(key) ?? 0;
-					occurrences.set(key, seen + 1);
-					bounds = found[Math.min(seen, found.length - 1)];
-				}
+				search = {
+					tag: tagName,
+					library: typeof params.library === 'string' ? params.library : undefined,
+				};
 			}
 		}
 	}
@@ -263,42 +262,127 @@ function convertIssue(issue: any, hedString: string, occurrences = new Map<strin
 		level,
 		message,
 		bounds,
+		search,
 	};
 }
 
-/** A library prefix before a tag, such as `la:` or `sc:`, ending where the tag starts. */
-const PREFIX_BEFORE = /[A-Za-z][A-Za-z0-9_]*:$/;
+/** An issue, with the tag to look for in the string when the validator gave no bounds. */
+interface ConvertedIssue extends ValidationIssue {
+	search?: {
+		/** The tag as the validator names it: a library tag without its prefix. */
+		tag: string;
+		/** The prefix the issue is about, when the validator names it (TAG_NAMESPACE_PREFIX_INVALID). */
+		library?: string;
+	};
+}
+
+/** One tag as written in a HED string, between delimiters, with its library prefix if it has one. */
+interface TagToken {
+	start: number;
+	end: number;
+	/** The prefix without its colon, or the empty string. */
+	prefix: string;
+	/** The tag after the prefix. */
+	body: string;
+	/** The tag as written, prefix included. */
+	text: string;
+}
+
+const LIBRARY_PREFIX = /^([A-Za-z][A-Za-z0-9_]*):/;
 
 /**
- * The bounds of every whole occurrence of a tag in a HED string, in string order, compared without
- * regard to case. An occurrence may carry a library prefix (`la:Word` for the tag `Word`); its
- * bounds then start at the prefix, so the whole tag as written is marked. A whole occurrence stands
- * between delimiters (start or end, comma, parenthesis, or space), and may be followed by a slash.
+ * The tags of a HED string as written: the text between the start or end of the string, commas, and
+ * parentheses, without the spaces around it. A tag cannot contain those delimiters, so text inside a
+ * value, such as `Bogus` in `Description/a Bogus here`, is never a tag of its own.
  */
-function findTagOccurrences(hedString: string, tagName: string): [number, number][] {
-	const lowerHed = hedString.toLowerCase();
-	const lowerTag = tagName.toLowerCase();
-	const separators = /[,() ]/;
-	const found: [number, number][] = [];
-	if (!lowerTag) {
-		return found;
-	}
-	for (let index = lowerHed.indexOf(lowerTag); index !== -1; index = lowerHed.indexOf(lowerTag, index + 1)) {
-		const end = index + tagName.length;
-		const afterOk = end >= hedString.length || separators.test(hedString[end]) || hedString[end] === '/';
-		if (!afterOk) {
+function tagTokens(hedString: string): TagToken[] {
+	const tokens: TagToken[] = [];
+	let from = 0;
+	for (let index = 0; index <= hedString.length; index++) {
+		if (index < hedString.length && !',()'.includes(hedString[index])) {
 			continue;
 		}
-		let start = index;
-		const prefix = PREFIX_BEFORE.exec(hedString.slice(0, index));
-		if (prefix) {
-			start = index - prefix[0].length;
+		let start = from;
+		let end = index;
+		while (start < end && /\s/.test(hedString[start])) start++;
+		while (end > start && /\s/.test(hedString[end - 1])) end--;
+		if (end > start) {
+			const text = hedString.slice(start, end);
+			const prefix = LIBRARY_PREFIX.exec(text);
+			tokens.push({
+				start,
+				end,
+				prefix: prefix ? prefix[1] : '',
+				body: prefix ? text.slice(prefix[0].length) : text,
+				text,
+			});
 		}
-		if (start === 0 || separators.test(hedString[start - 1])) {
-			found.push([start, end]);
+		from = index + 1;
+	}
+	return tokens;
+}
+
+/**
+ * The tags as written that an issue can be about: the tag it names, with or without a prefix, alone
+ * or with a value after a slash, compared without regard to case. An issue that names a prefix
+ * matches only tags with that prefix.
+ */
+function candidateTokens(tokens: TagToken[], search: NonNullable<ConvertedIssue['search']>): TagToken[] {
+	const tag = search.tag.toLowerCase();
+	return tokens.filter((token) => {
+		const body = token.body.toLowerCase();
+		if (body !== tag && !body.startsWith(`${tag}/`)) {
+			return false;
+		}
+		return search.library === undefined || token.prefix.toLowerCase() === search.library.toLowerCase();
+	});
+}
+
+/** The HED codes of the issues a tag has when it is validated alone. */
+function codesAlone(text: string, schemas: Schemas): string[] {
+	try {
+		const [, syntaxIssues, semanticIssues] = parseHedString(text, schemas, true, true, true);
+		return [...syntaxIssues, ...semanticIssues].map((issue) => convertIssue(issue, text).hedCode);
+	} catch (error) {
+		const thrown = thrownHedIssue(error);
+		return thrown ? [convertIssue(thrown, text).hedCode] : [];
+	}
+}
+
+/**
+ * Give the issues that name a tag the range of that tag as written, prefix included. The validator
+ * names a library tag without its prefix (`Nonexistent-tag` for `la:Nonexistent-tag`) and gives no
+ * bounds, so the tag is looked for among the tags of the string. The issues of one code that name
+ * the same tag take its candidate occurrences in order, when there are as many of each. When there
+ * are more candidates, a candidate is kept only if validating it alone gives an issue of that code,
+ * which drops a valid `la:Noun` for an issue about `Noun`. When the candidates still do not match
+ * the issues one to one, the issues get no bounds, so the editor marks the whole string rather than
+ * a wrong tag.
+ */
+function locateTags(issues: ConvertedIssue[], hedString: string, schemas: Schemas): ValidationIssue[] {
+	const groups = new Map<string, ConvertedIssue[]>();
+	for (const issue of issues) {
+		if (issue.search) {
+			const key = `${issue.hedCode}\n${issue.search.tag.toLowerCase()}\n${issue.search.library ?? ''}`;
+			groups.set(key, [...(groups.get(key) ?? []), issue]);
 		}
 	}
-	return found;
+	if (groups.size > 0) {
+		const tokens = tagTokens(hedString);
+		for (const group of groups.values()) {
+			const search = group[0].search!;
+			let candidates = candidateTokens(tokens, search);
+			if (candidates.length > group.length) {
+				candidates = candidates.filter((token) => codesAlone(token.text, schemas).includes(group[0].hedCode));
+			}
+			if (candidates.length === group.length) {
+				group.forEach((issue, index) => {
+					issue.bounds = [candidates[index].start, candidates[index].end];
+				});
+			}
+		}
+	}
+	return issues.map(({ search: _search, ...issue }) => issue);
 }
 
 /**
