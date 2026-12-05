@@ -22,6 +22,27 @@ const LIBRARY_SCHEMAS = ['sc:score_2.2.0', 'la:lang_1.2.0', 'mo:mouse_1.0.0'];
 const DEFAULT_FULL_VERSION = [DEFAULT_BASE_VERSION, ...LIBRARY_SCHEMAS].join(',');
 
 /**
+ * The newest library schemas bundled inside hed-validator 4.2.0. The current releases in
+ * LIBRARY_SCHEMAS are fetched from GitHub, so when that fetch fails the language server falls back
+ * to these, the way the default standard schema falls back to FALLBACK_HED_SCHEMA.
+ */
+const BUNDLED_LIBRARY_SCHEMAS = ['sc:score_2.1.0', 'la:lang_1.1.0'];
+
+/**
+ * The bundled stand-in for a version the manager composed itself, a standard version followed by
+ * LIBRARY_SCHEMAS, or undefined for any other version. The default standard version is replaced by
+ * the bundled one; another standard version is kept, and its load fails if it is not bundled either.
+ */
+function bundledLibraryFallback(version: string): string | undefined {
+	const [standard, ...libraries] = version.split(',');
+	if (standard.includes(':') || standard.includes('_') || libraries.join(',') !== LIBRARY_SCHEMAS.join(',')) {
+		return undefined;
+	}
+	const bundledStandard = standard === DEFAULT_HED_SCHEMA ? FALLBACK_HED_SCHEMA : standard;
+	return [bundledStandard, ...BUNDLED_LIBRARY_SCHEMAS].join(',');
+}
+
+/**
  * Normalize a HED schema version string.
  * Handles multiple schemas separated by commas.
  */
@@ -76,13 +97,20 @@ export class SchemaManager {
 	private schemaCache: Map<string, Promise<Schemas>> = new Map();
 	private currentVersion: string = DEFAULT_FULL_VERSION;
 	private workspaceVersionCache: Map<string, string> = new Map();
+	/** Loads of versions the manager composed, which may run on the bundled library schemas. */
+	private composedCache: Map<string, Promise<Schemas>> = new Map();
 
 	/**
 	 * Get or load a schema for a given version. Concurrent callers share one load, so a version that
-	 * is not cached yet is fetched once even when several requests need it at the same time.
+	 * is not cached yet is fetched once even when several requests need it at the same time. Without a
+	 * version, the current version is loaded, with the bundled library fallback of `getComposedSchema`;
+	 * a version given explicitly, as the daemon gives it, loads exactly or fails.
 	 */
-	async getSchema(version: string = this.currentVersion): Promise<Schemas> {
-		const normalizedVersion = normalizeVersion(version) || this.currentVersion;
+	async getSchema(version?: string): Promise<Schemas> {
+		const normalizedVersion = version === undefined ? '' : normalizeVersion(version);
+		if (!normalizedVersion) {
+			return this.getComposedSchema(this.currentVersion);
+		}
 
 		const cached = this.schemaCache.get(normalizedVersion);
 		if (cached) {
@@ -95,6 +123,43 @@ export class SchemaManager {
 		pending.catch(() => {
 			if (this.schemaCache.get(normalizedVersion) === pending) {
 				this.schemaCache.delete(normalizedVersion);
+			}
+		});
+		return pending;
+	}
+
+	/**
+	 * Load a version the manager composed: the current version, or a detected version with
+	 * LIBRARY_SCHEMAS added. When a standard version followed by LIBRARY_SCHEMAS cannot be loaded, the
+	 * bundled library schemas stand in, as `bundledLibraryFallback` gives them, and one line names
+	 * what ran. The outcome is kept, so the fetch is not tried again for every keystroke; a failure
+	 * of the stand-in as well is not kept and reports the original error.
+	 */
+	private getComposedSchema(version: string): Promise<Schemas> {
+		const fallback = bundledLibraryFallback(version);
+		if (!fallback) {
+			return this.getSchema(version);
+		}
+		const cached = this.composedCache.get(version);
+		if (cached) {
+			return cached;
+		}
+		const pending = this.getSchema(version).catch(async (error: unknown) => {
+			const reason = error instanceof Error ? error.message : String(error);
+			try {
+				const schemas = await this.getSchema(fallback);
+				log.error(
+					`[HED] Could not load HED ${version} (${reason}); using bundled ${fallback}. Tags of the newer releases are unavailable until it loads.`,
+				);
+				return schemas;
+			} catch {
+				throw error;
+			}
+		});
+		this.composedCache.set(version, pending);
+		pending.catch(() => {
+			if (this.composedCache.get(version) === pending) {
+				this.composedCache.delete(version);
 			}
 		});
 		return pending;
@@ -198,7 +263,7 @@ export class SchemaManager {
 			// Add library schemas if only base version was detected
 			version = [version, ...LIBRARY_SCHEMAS].join(',');
 		}
-		return this.getSchema(version);
+		return this.getComposedSchema(normalizeVersion(version));
 	}
 
 	/**
@@ -586,6 +651,7 @@ export class SchemaManager {
 	 */
 	clearCache(): void {
 		this.schemaCache.clear();
+		this.composedCache.clear();
 	}
 }
 

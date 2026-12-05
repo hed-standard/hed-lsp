@@ -3,8 +3,9 @@
  * speaking JSON-RPC over stdio, and the compiled hed-suggest CLI. They need `bun run compile`
  * first; they fail with a clear message if the build output is missing. The language server is
  * configured to the bundled 8.4.0, to which it adds the current library releases; those are fetched
- * from GitHub, so the language server test needs the network. The CLI uses the default 8.5.0, which
- * falls back to the bundled 8.4.0 when offline, so its assertions are structural. No mocks.
+ * from GitHub, and offline the bundled library schemas stand in, so these tests run offline too. The
+ * CLI uses the default 8.5.0, which falls back to the bundled 8.4.0 when offline, so its
+ * assertions are structural. No mocks.
  */
 
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
