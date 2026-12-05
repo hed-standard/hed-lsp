@@ -3,13 +3,15 @@
  * Provides schema-aware autocomplete for HED strings.
  */
 
+import type { Schemas } from 'hed-validator';
 import { type CompletionItem, CompletionItemKind, InsertTextFormat, type Position } from 'vscode-languageserver';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
 import { getContentOffset, getHedRegionAtPosition, getTagAtOffset, parseJsonForHedStrings } from './documentParser.js';
 import { embeddingsManager, type SemanticMatch } from './engine/embeddings.js';
 import { lookupOwn } from './engine/keywordLookup.js';
-import { schemaManager } from './engine/schemaManager.js';
+import { SchemaManager, schemaManager } from './engine/schemaManager.js';
 import { SEMANTIC_MAPPINGS } from './engine/semanticMappings.js';
+import { semanticSuggestion } from './engine/suggestionEngine.js';
 import { getTsvHedRegionAtPosition, isTsvDocument, parseTsvForHedStrings } from './tsvParser.js';
 import type { HedRegion, HedTag } from './types.js';
 
@@ -21,6 +23,56 @@ function getRegionAtPosition(document: TextDocument, position: Position): HedReg
 		return getTsvHedRegionAtPosition(document, position);
 	}
 	return getHedRegionAtPosition(document, position);
+}
+
+/** How long completion leaves a document schema that failed to load before trying it again. */
+export const FAILED_SCHEMA_RETRY_MS = 60_000;
+
+/** When each document schema version last failed to load, so a keystroke does not refetch it. */
+const failedSchemaLoads = new Map<string, number>();
+
+/**
+ * Composes a detected version the way `getSchemaForDocument` does (a standard version given alone
+ * gets the default libraries) without loading anything; only its current version is used.
+ */
+const versionComposer = new SchemaManager();
+
+/** The schema version of a document: from its dataset_description.json, or the configured version. */
+async function documentSchemaVersion(uri: string): Promise<string> {
+	const detected = await schemaManager.detectSchemaVersion(uri);
+	if (!detected) {
+		return schemaManager.getCurrentVersion();
+	}
+	versionComposer.setCurrentVersion(detected);
+	return versionComposer.getCurrentVersion();
+}
+
+/** The schema completion works against, and the version to search it by (undefined for the default). */
+interface DocumentSchema {
+	schemas: Schemas;
+	version: string | undefined;
+}
+
+/**
+ * The schema of a document. When it cannot be loaded, the default schema stands in (it falls back to
+ * the bundled schema), so the direct matches still come back, and the failure is remembered for
+ * FAILED_SCHEMA_RETRY_MS so that each keystroke does not fetch the version again.
+ */
+async function documentSchema(uri: string): Promise<DocumentSchema> {
+	const version = await documentSchemaVersion(uri);
+	const failedAt = failedSchemaLoads.get(version);
+	if (failedAt === undefined || Date.now() - failedAt >= FAILED_SCHEMA_RETRY_MS) {
+		try {
+			const schemas = await schemaManager.getSchema(version);
+			failedSchemaLoads.delete(version);
+			return { schemas, version };
+		} catch (error) {
+			failedSchemaLoads.set(version, Date.now());
+			const reason = error instanceof Error ? error.message : String(error);
+			console.log(`[HED] Completion could not load ${version} (${reason}); using the default schema for 60 seconds`);
+		}
+	}
+	return { schemas: await schemaManager.getSchema(), version: undefined };
 }
 
 /**
@@ -289,9 +341,13 @@ async function getCompletionsForContext(context: CompletionContext, document: Te
 					break;
 				}
 
-				// Normal child tag completion
+				// Normal child tag completion. A value child (`Duration-#`) is not valid HED as it is; the
+				// value is typed after the slash.
 				const childTags = await schemaManager.getChildTags(context.parentTag);
 				for (const tag of childTags) {
+					if (tag.shortForm.endsWith('-#')) {
+						continue;
+					}
 					if (!context.prefix || matchesPrefix(tag.shortForm, context.prefix)) {
 						items.push(createCompletionItem(tag, context.afterSeparator, context.parentTag));
 					}
@@ -301,30 +357,37 @@ async function getCompletionsForContext(context: CompletionContext, document: Te
 
 		case 'partial':
 			if (context.prefix) {
-				// Use enhanced search that finds tags containing the query anywhere
-				const matchingTags = await schemaManager.searchTagsContaining(context.prefix);
+				// Every match comes from, or is checked against, the document's schema, written with the
+				// prefixes that schema gives its libraries.
+				const { schemas, version } = await documentSchema(document.uri);
 
-				if (matchingTags.length > 0) {
-					// Add exact and partial matches
-					for (const tag of matchingTags) {
+				// Use enhanced search that finds tags containing the query anywhere
+				const matchingTags = await schemaManager.searchTagsContaining(context.prefix, version);
+
+				// Add exact and partial matches. A value child (`RGB-red-#`) is not valid HED as it is, and
+				// its term matches the same search, so only the term is offered.
+				for (const tag of matchingTags) {
+					if (!tag.shortForm.endsWith('-#')) {
 						items.push(createCompletionItem(tag, false));
 					}
 				}
 
 				// Always run semantic search (fast with pre-loaded embeddings)
-				// Direct matches are ranked higher via sortText priority
+				// Direct matches are ranked higher via sortText priority. Each match is checked against the
+				// document's schema, as the suggestion engine checks it: written with the prefix the document
+				// gives its library, dropped when the schema lacks it, and a value child offered as its term.
 				const semanticMatches = await getSemanticSuggestions(context.prefix);
 				for (const match of semanticMatches) {
+					const fullTag = semanticSuggestion(schemas, match);
 					// Skip if already in items (direct match takes precedence)
-					const fullTag = match.prefix + match.tag;
-					if (!items.some((item) => item.label === fullTag)) {
-						items.push(createSemanticSuggestionFromMatch(match, context.prefix));
+					if (fullTag && !items.some((item) => item.label === fullTag)) {
+						items.push(createSemanticSuggestionFromMatch(match, fullTag, context.prefix));
 					}
 				}
 
 				// If few or no matches, suggest extensible parent tags
 				if (matchingTags.length < 5) {
-					const extensibleParents = await schemaManager.findExtensibleParents(context.prefix);
+					const extensibleParents = await schemaManager.findExtensibleParents(context.prefix, version);
 					for (const parent of extensibleParents) {
 						// Don't add if already in items
 						if (!items.some((item) => item.label === parent.shortForm)) {
@@ -496,7 +559,8 @@ async function getSemanticSuggestions(query: string): Promise<SemanticMatch[]> {
 }
 
 /**
- * Static keyword matches from SEMANTIC_MAPPINGS, used when embedding search fails.
+ * Static keyword matches from SEMANTIC_MAPPINGS, used when embedding search fails. They are not
+ * checked against a schema here; the caller checks them with `semanticSuggestion`.
  */
 export function staticMappingMatches(query: string): SemanticMatch[] {
 	const mapped = lookupOwn(SEMANTIC_MAPPINGS, query.toLowerCase());
@@ -514,15 +578,14 @@ export function staticMappingMatches(query: string): SemanticMatch[] {
 /**
  * Create a completion item from an embedding search match.
  */
-function createSemanticSuggestionFromMatch(match: SemanticMatch, searchTerm: string): CompletionItem {
-	const fullTag = match.prefix + match.tag;
+function createSemanticSuggestionFromMatch(match: SemanticMatch, fullTag: string, searchTerm: string): CompletionItem {
 	const similarityPercent = Math.round(match.similarity * 100);
 
 	return {
 		label: fullTag,
 		kind: CompletionItemKind.Reference,
 		detail: `${similarityPercent}% similar to "${searchTerm}"`,
-		documentation: formatSemanticMatchDocumentation(match, searchTerm),
+		documentation: formatSemanticMatchDocumentation(match, fullTag, searchTerm),
 		insertText: fullTag,
 		insertTextFormat: InsertTextFormat.PlainText,
 		// Priority 4 = after direct matches (2) and extension suggestions (3)
@@ -537,11 +600,11 @@ function createSemanticSuggestionFromMatch(match: SemanticMatch, searchTerm: str
 /**
  * Format documentation for an embedding-based semantic match.
  */
-function formatSemanticMatchDocumentation(match: SemanticMatch, searchTerm: string): string {
+function formatSemanticMatchDocumentation(match: SemanticMatch, fullTag: string, searchTerm: string): string {
 	const lines: string[] = [];
 	const similarityPercent = Math.round(match.similarity * 100);
 
-	lines.push(`**Semantic Match: \`${match.prefix}${match.tag}\`**`);
+	lines.push(`**Semantic Match: \`${fullTag}\`**`);
 	lines.push('');
 	lines.push(`The term "${searchTerm}" is similar to this HED tag (${similarityPercent}% match).`);
 	lines.push('');

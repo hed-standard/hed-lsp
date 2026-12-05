@@ -267,7 +267,7 @@ Three limits apply, and none of them changes `valid` or `issueCount`:
   {
    "index": 0,
    "query": "button press",
-   "suggestions": [{ "tag": "Button" }, { "tag": "Response-button" }, { "tag": "Mouse-button" }, { "tag": "Press" }, { "tag": "Push" }]
+   "suggestions": [{ "tag": "Mouse-button" }, { "tag": "Press" }, { "tag": "Push" }, { "tag": "Press-foot" }, { "tag": "Push-button" }]
   },
   { "index": 1, "query": "", "error": { "code": "INVALID_QUERY", "message": "must be a non-empty string of at most 512 characters" } },
   { "index": 2, "error": { "code": "INVALID_QUERY", "message": "must be a non-empty string of at most 512 characters" } }
@@ -276,6 +276,9 @@ Three limits apply, and none of them changes `valid` or `issueCount`:
 ```
 
 A suggestion is an object, so that more fields can be added later.
+Every suggestion is a tag of the requested schema, so a query can return fewer than `top` suggestions: matches that the requested schema lacks are dropped, not replaced.
+A value-taking term is suggested as the term itself, never as `<term>-#`, and some such terms need a value (`Term/<value>`) before they validate: `Duration`, `Delay`, and `sc:Episode-event-count` fail with `TAG_REQUIRES_CHILD` alone, and `sc:Episode-event-count/3` is valid.
+`Def`, `Def-expand`, and `Definition` are never suggested, because each needs the name of a definition.
 A query that fails inside the engine is an `INTERNAL_ERROR` on its own item, and the other queries still return.
 The `semantic` object is present only when the request set `semantic: true`.
 Its `status` says what happened to semantic search; see [Semantic search](#semantic-search).
@@ -538,7 +541,8 @@ The target honors the header only when the address of the machine running the ha
 
 The cost of a semantic request depends on how many of its queries reach the embedding model, and the daemon sends a query there only when its keyword and schema results are fewer than `top` tags.
 `--semantic-top` (1 to 50, default 10) and `--semantic-batch` (1 to 20, default 1) set the `top` and the number of queries of each semantic request.
-On the 206 evaluation queries with semantic search off, 27.2% return fewer than 10 tags and 97.1% return fewer than 50, so the default `top` of 10 understates the cost of the model by a factor of about 3.6.
+On the 206 evaluation queries with semantic search off, 34.5% return fewer than 10 tags and 97.1% return fewer than 50, so the default `top` of 10 understates the cost of the model by a factor of about 2.8.
+These shares were measured against a local daemon with `node out/daemon/loadTest.js --url http://127.0.0.1:38541 --reach-check --semantic-top 10 --duration 1 --concurrency 1 --mix suggest=1`, and the same with `--semantic-top 50`.
 `--reach-check` measures this before the run: it sends every corpus query as a suggest request with semantic search off and `top` set to `--semantic-top`, and adds a `reach` object to the report with the number of queries answered, the number below `top`, and their share.
 The check sends as one extra client address, so it does not spend the rate budget of the clients of the run.
 
@@ -554,8 +558,8 @@ The check sends as one extra client address, so it does not spend the rate budge
   The three specs of 8.5.0 with libraries are refused until GitHub is reachable again and their backoff, 30 seconds doubling to 10 minutes, has passed.
 - In auto mode the same holds for a schema file that was never fetched, or a cache volume that is empty, and the release list is empty until the first discovery succeeds, so only the allowlist is served.
   Which parts passed their canary is kept in memory only, so after a restart each part outside the allowlist runs its canary again on first use, from the files on disk.
-- Semantic suggestions come from the index built for 8.5.0 with SCORE and LANG, whichever schema the request names, and a library tag appears without its prefix.
-  Both are known defects of the semantic step and are outside this change.
+- Semantic suggestions come from the index built for 8.5.0 with SCORE 2.1.0 and LANG 1.1.0, whichever schema the request names.
+  Each match is checked against the requested schema and written with the prefix the request gives its library, but a tag that only a newer library release has can never be a semantic match until the index is rebuilt.
 - Semantic inference runs on the main thread.
   One embedding holds the event loop for about 20 milliseconds on a fast desktop computer, and an embedding already running always finishes, even when its request has timed out.
   Moving it to a worker thread is the remedy if non-semantic latency suffers.
