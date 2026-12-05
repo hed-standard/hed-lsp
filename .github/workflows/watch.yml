@@ -1,0 +1,180 @@
+name: Watch
+
+# Scheduled checks that open an issue without anyone looking (docs/daemon.md, "Monitoring"):
+# - health: every 6 hours, GET /v1/health of the public daemon; one open issue while it fails, closed when it passes.
+# - releases: every Monday 15:00 UTC, the hed-schemas releases against the static lists; a pull request that
+#   raises the static floor when every newer part loads, an issue naming the part when one does not.
+# Both use only the workflow token. The release job pushes only bot/schema-floor-* branches, never main.
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+    - cron: '0 15 * * 1'
+  workflow_dispatch:
+    inputs:
+      check:
+        description: Which check to run
+        type: choice
+        options: [health, releases, both]
+        default: health
+
+permissions: {}
+
+concurrency:
+  group: watch-${{ github.ref }}-${{ github.event.schedule || inputs.check }}
+  cancel-in-progress: false
+
+env:
+  DAEMON_URL: https://hedtools.org/hed-lsp
+  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+jobs:
+  health:
+    name: Public daemon health
+    if: ${{ github.repository == 'hed-standard/hed-lsp' && (github.event.schedule == '0 */6 * * *' || (github.event_name == 'workflow_dispatch' && inputs.check != 'releases')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.3
+
+      # The script needs no dependencies. Exit status 1 is a failed check, 2 a broken script.
+      - name: Check /v1/health
+        id: check
+        run: |
+          set +e
+          bun scripts/watch-health.ts --url "$DAEMON_URL" > "$RUNNER_TEMP/health.md"
+          status=$?
+          set -e
+          tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/health.md"
+          if [ "$status" -gt 1 ]; then exit "$status"; fi
+          if [ "$status" -eq 1 ]; then echo "failed=true" >> "$GITHUB_OUTPUT"; else echo "failed=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Open, update, or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FAILED: ${{ steps.check.outputs.failed }}
+          TITLE: Public daemon health check failed
+        run: |
+          set -euo pipefail
+          number="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label operations --limit 100 \
+            --json number,title --jq '[.[] | select(.title == env.TITLE)][0].number // empty')"
+          { cat "$RUNNER_TEMP/health.md"; echo; echo "Run: $RUN_URL"; } > "$RUNNER_TEMP/body.md"
+          if [ "$FAILED" = true ]; then
+            if ! gh api "repos/$GITHUB_REPOSITORY/labels/operations" > /dev/null 2>&1; then
+              gh label create operations --repo "$GITHUB_REPOSITORY" --color 5319E7 \
+                --description "Operations, monitoring, and observability"
+            fi
+            if [ -z "$number" ]; then
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --label operations --body-file "$RUNNER_TEMP/body.md"
+            else
+              gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/body.md"
+            fi
+          elif [ -n "$number" ]; then
+            gh issue close "$number" --repo "$GITHUB_REPOSITORY" --reason completed --comment "$(cat "$RUNNER_TEMP/body.md")"
+          else
+            echo "The check passed and no issue is open."
+          fi
+
+      - name: Fail the run when the check failed
+        if: steps.check.outputs.failed == 'true'
+        run: exit 1
+
+  releases:
+    name: hed-schemas releases
+    if: ${{ github.repository == 'hed-standard/hed-lsp' && (github.event.schedule == '0 15 * * 1' || (github.event_name == 'workflow_dispatch' && inputs.check != 'health')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      # No credentials in .git/config while bun install runs package scripts; the push below passes the token itself.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.3
+      - run: bun install --frozen-lockfile
+      - run: bun run compile
+
+      # --apply rewrites the static lists in the working tree only when every newer part loads.
+      - name: Compare releases and load the newer parts
+        id: check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          bun scripts/watch-releases.ts --apply --body "$RUNNER_TEMP/releases.md" > "$RUNNER_TEMP/releases.json"
+          status=$?
+          set -e
+          { echo '### hed-schemas releases'; echo; echo '```json'; cat "$RUNNER_TEMP/releases.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -gt 1 ]; then exit "$status"; fi
+          echo "outcome=$(jq -r .outcome "$RUNNER_TEMP/releases.json")" >> "$GITHUB_OUTPUT"
+          jq -r '.unlisted[] | "::notice::Released but not in the static lists: \(.)"' "$RUNNER_TEMP/releases.json"
+
+      # Only from main, so a dispatch on another branch is a dry run that changes nothing.
+      - name: Open the pull request that raises the floor
+        if: steps.check.outputs.outcome == 'raise' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          { echo; echo "Run: $RUN_URL"; } >> "$RUNNER_TEMP/releases.md"
+          open="$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --base main --limit 100 --json number,headRefName \
+            --jq '[.[] | select(.headRefName | startswith("bot/schema-floor-"))][0].number // empty')"
+          if [ -n "$open" ]; then
+            gh pr comment "$open" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/releases.md"
+            exit 0
+          fi
+          branch="bot/schema-floor-$(date -u +%Y-%m-%d)"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch --create "$branch"
+          git add server/src/daemon/config.ts server/src/engine/schemaManager.ts server/src/__tests__/daemonConfig.test.ts
+          git commit --message "Raise the static schema floor to the current hed-schemas releases"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$branch"
+          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
+            --title "Raise the static schema floor to the current hed-schemas releases" --body-file "$RUNNER_TEMP/releases.md"
+
+      - name: Open, update, or close the issue
+        if: steps.check.outputs.outcome != '' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUTCOME: ${{ steps.check.outputs.outcome }}
+          TITLE: A hed-schemas release does not load
+        run: |
+          set -euo pipefail
+          number="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label operations --limit 100 \
+            --json number,title --jq '[.[] | select(.title == env.TITLE)][0].number // empty')"
+          if [ "$OUTCOME" = fail ]; then
+            { cat "$RUNNER_TEMP/releases.md"; echo; echo "Run: $RUN_URL"; } > "$RUNNER_TEMP/body.md"
+            if ! gh api "repos/$GITHUB_REPOSITORY/labels/operations" > /dev/null 2>&1; then
+              gh label create operations --repo "$GITHUB_REPOSITORY" --color 5319E7 \
+                --description "Operations, monitoring, and observability"
+            fi
+            if [ -z "$number" ]; then
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --label operations --body-file "$RUNNER_TEMP/body.md"
+            else
+              gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/body.md"
+            fi
+          elif [ -n "$number" ]; then
+            gh issue close "$number" --repo "$GITHUB_REPOSITORY" --reason completed \
+              --comment "Every newer release loads now (outcome: $OUTCOME). Run: $RUN_URL"
+          fi
+
+      - name: Fail the run when a release does not load
+        if: steps.check.outputs.outcome == 'fail'
+        run: exit 1
