@@ -8,6 +8,7 @@
  */
 
 import * as net from 'node:net';
+import { performance } from 'node:perf_hooks';
 import { afterEach, describe, expect, it } from 'vitest';
 import { doorCost } from '../daemon/server.js';
 import {
@@ -1369,13 +1370,17 @@ describe('close', () => {
 		const startedAt = Date.now();
 		await daemon.daemon.close(2000);
 		const closedAfter = Date.now() - startedAt;
-		// Processor time of this process over the next 400 ms: work that was left running would use nearly all of it.
-		const before = process.cpuUsage();
+		// How busy the event loop of this thread is over the next 400 ms. The work runs on this loop and yields
+		// between items with setImmediate, so work that was left running keeps it busy for nearly all of the window,
+		// a utilization near 1. Processor time of the process would also count the threads of V8 and of the test
+		// runner, which used 102 ms of 400 on a CI runner with no work left (issue #96).
+		const before = performance.eventLoopUtilization();
 		await sleep(400);
-		const used = process.cpuUsage(before);
+		const loop = performance.eventLoopUtilization(before);
 
 		// Told to stop, the work ends after the item it is on, which is milliseconds; left to run it would take the rest of the batch.
 		expect(closedAfter).toBeLessThan(500);
-		expect((used.user + used.system) / 1000).toBeLessThan(100);
+		// Half the window: an idle loop with the runner's bookkeeping stays far under it, work left running far over it.
+		expect(loop.utilization).toBeLessThan(0.5);
 	}, 60_000);
 });
