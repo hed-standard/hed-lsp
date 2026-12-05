@@ -101,9 +101,10 @@ export interface DaemonConfig {
 /** The allowlist when `HED_LSP_SCHEMAS` is unset. */
 export const DEFAULT_SCHEMAS: readonly string[] = [
 	'8.5.0',
-	'8.5.0,sc:score_2.1.0,la:lang_1.1.0',
+	'8.5.0,sc:score_2.2.0,la:lang_1.2.0,mo:mouse_1.0.0',
+	'8.5.0,la:lang_1.2.0',
+	'8.5.0,sc:score_2.2.0',
 	'8.4.0',
-	'8.4.0,sc:score_2.1.0,la:lang_1.1.0',
 	'8.3.0',
 ];
 

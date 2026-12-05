@@ -114,9 +114,10 @@ A failed schema carries `retryAfterSeconds`, the time until a request may try it
  "default": "8.5.0",
  "schemas": [
   { "spec": "8.5.0", "status": "loaded", "used": "8.5.0" },
-  { "spec": "8.5.0,sc:score_2.1.0,la:lang_1.1.0", "status": "loaded", "used": "8.5.0,sc:score_2.1.0,la:lang_1.1.0" },
+  { "spec": "8.5.0,sc:score_2.2.0,la:lang_1.2.0,mo:mouse_1.0.0", "status": "loaded", "used": "8.5.0,sc:score_2.2.0,la:lang_1.2.0,mo:mouse_1.0.0" },
+  { "spec": "8.5.0,la:lang_1.2.0", "status": "loaded", "used": "8.5.0,la:lang_1.2.0" },
+  { "spec": "8.5.0,sc:score_2.2.0", "status": "loaded", "used": "8.5.0,sc:score_2.2.0" },
   { "spec": "8.4.0", "status": "loaded", "used": "8.4.0" },
-  { "spec": "8.4.0,sc:score_2.1.0,la:lang_1.1.0", "status": "loaded", "used": "8.4.0,sc:score_2.1.0,la:lang_1.1.0" },
   { "spec": "8.3.0", "status": "loaded", "used": "8.3.0" }
  ]
 }
@@ -125,13 +126,15 @@ A failed schema carries `retryAfterSeconds`, the time until a request may try it
 #### Choosing a schema
 
 Both POST endpoints take an optional `schema`.
-Only the five schemas of the allowlist are served, because each loaded schema stays in memory.
+Only the six schemas of the allowlist are served, because each loaded schema stays in memory.
+The default allowlist is the standard schema 8.5.0 alone; 8.5.0 with SCORE 2.2.0, LANG 1.2.0, and MOUSE 1.0.0; 8.5.0 with LANG alone; 8.5.0 with SCORE alone; and the earlier standard schemas 8.4.0 and 8.3.0.
+The library releases are the current ones in hed-schemas, all partnered with 8.5.0, and like 8.5.0 they are fetched from GitHub when they first load.
 A request without `schema` uses `8.5.0`, the standard schema alone, so a bare request does not accept library tags such as `sc:Modulator`.
 `schema` may be a string or an array of strings.
-It is split on commas, trimmed, and compared as a case-sensitive set, so `"8.4.0,sc:score_2.1.0,la:lang_1.1.0"`, `["la:lang_1.1.0", "sc:score_2.1.0", "8.4.0"]`, and a different order of the same parts name the same schema.
+It is split on commas, trimmed, and compared as a case-sensitive set, so `"8.5.0,sc:score_2.2.0,la:lang_1.2.0,mo:mouse_1.0.0"`, `["mo:mouse_1.0.0", "la:lang_1.2.0", "sc:score_2.2.0", "8.5.0"]`, and a different order of the same parts name the same schema.
 A value of another type gets 400 `INVALID_REQUEST`, and a spec outside the allowlist gets 400 `UNKNOWN_SCHEMA`, with the allowed specs in `details.allowed`.
 A `schema` longer than 256 characters, or an array whose parts joined with commas are longer, gets 400 `UNKNOWN_SCHEMA` as well, without being parsed, because parsing costs time in proportion to its length.
-The longest default entry is 34 characters.
+The longest default entry is 49 characters.
 The response names the schema as `schema: { requested, used }`.
 
 ### `POST /v1/validate`
@@ -441,6 +444,7 @@ docker run -d --name hed-lsp --restart unless-stopped \
 
 `scripts/daemon-smoke.sh` is the smoke test of a running daemon.
 It checks health, the schema list, a valid and an invalid string, a suggestion, a 413, a 400 for an unknown field, and that `dataDir()` resolves to `/app/server/data` in the container.
+Online, it also checks that every allowlisted schema has loaded as itself, and that a LANG string validates under `8.5.0,la:lang_1.2.0`.
 
 ```bash
 HED_LSP_DAEMON_URL=http://127.0.0.1:38530 HED_LSP_DAEMON_CONTAINER=hed-lsp scripts/daemon-smoke.sh
@@ -449,8 +453,8 @@ HED_LSP_DAEMON_URL=http://127.0.0.1:38530 HED_LSP_DAEMON_CONTAINER=hed-lsp scrip
 With `--offline` it expects a daemon that has no network, as when the container runs with `--network none`, which publishes no port: copy the script into the container with `docker cp` and run it with `docker exec`.
 Offline, the daemon is `degraded`.
 Schema 8.5.0 is served by the bundled 8.4.0 and says so in `used`.
-8.5.0 with the libraries is refused as `SCHEMA_UNAVAILABLE`.
-8.4.0, with or without the libraries, and 8.3.0 load from the bundled files.
+The three specs of 8.5.0 with libraries have failed, because the library releases they name are not bundled, and a request for 8.5.0 with all three libraries is refused as `SCHEMA_UNAVAILABLE`.
+8.4.0 and 8.3.0 load from the bundled files.
 
 Continuous integration builds the image and runs both smoke tests for a pull request into `main` and for a push to `main`.
 A push to `main` then publishes the tested image to `ghcr.io/hed-standard/hed-lsp-daemon`, tagged with the package version and `sha-<short commit>`, and never `latest`.
@@ -487,7 +491,7 @@ The check sends as one extra client address, so it does not spend the rate budge
   The daemon bounds its answer, and the language server does not; that is outside this change.
 - If GitHub cannot be reached when the daemon starts, the default schema `8.5.0` is served by the bundled 8.4.0, and the response says so in `used`, until the daemon restarts, because the engine keeps the fallback.
   Only the exact schema `8.5.0` has a fallback.
-  Schema 8.5.0 with the libraries is refused until GitHub is reachable again and its backoff, 30 seconds doubling to 10 minutes, has passed.
+  The three specs of 8.5.0 with libraries are refused until GitHub is reachable again and their backoff, 30 seconds doubling to 10 minutes, has passed.
 - Semantic suggestions come from the index built for 8.5.0 with SCORE and LANG, whichever schema the request names, and a library tag appears without its prefix.
   Both are known defects of the semantic step and are outside this change.
 - Semantic inference runs on the main thread.

@@ -295,6 +295,46 @@ describe('schema loading', () => {
 
 		expect(loads).toEqual(['[HED] Loading schema: 9.9.9', '[HED] Loading schema: 9.9.9']);
 	});
+
+	it('runs the language server default on the bundled libraries when the network refuses, and an explicit spec still fails', () => {
+		const dir = path.join(__dirname, '..', '..', 'out', 'engine');
+		const built = path.join(dir, 'schemaManager.js');
+		if (!existsSync(built)) {
+			throw new Error(`${built} is missing; run "bun run compile" before this test`);
+		}
+		// An HTTP fixture that refuses every request, in a process of its own, so the fetch of 8.5.0 and
+		// the current library releases fails as it does offline. The bundled schemas need no fetch.
+		const script = `
+			globalThis.fetch = async (url) => { throw new TypeError('fetch failed: refused by the test fixture for ' + url); };
+			const { schemaManager } = require(${JSON.stringify(built)});
+			(async () => {
+				const out = {};
+				out.current = schemaManager.getCurrentVersion();
+				out.defaultUsed = await schemaManager.schemaVersionUsed();
+				out.documentUsed = [...(await schemaManager.getSchemaForDocument('file:///nonexistent/x.json')).schemas.keys()].length;
+				try { await schemaManager.schemaVersionUsed(out.current); out.explicit = 'loaded'; } catch (error) { out.explicit = 'failed'; }
+				schemaManager.setCurrentVersion('8.4.0');
+				out.bundledStandardUsed = await schemaManager.schemaVersionUsed();
+				process.stdout.write(JSON.stringify(out));
+			})();
+		`;
+
+		const result = spawnSync(process.execPath, ['-e', script], { encoding: 'utf-8', timeout: 120000 });
+
+		expect(result.status, result.stderr).toBe(0);
+		const out = JSON.parse(result.stdout) as Record<string, unknown>;
+		expect(out.current).toBe('8.5.0,sc:score_2.2.0,la:lang_1.2.0,mo:mouse_1.0.0');
+		expect(out.defaultUsed).toBe('8.4.0,sc:score_2.1.0,la:lang_1.1.0');
+		expect(out.documentUsed).toBe(3);
+		expect(out.explicit).toBe('failed');
+		expect(out.bundledStandardUsed).toBe('8.4.0,sc:score_2.1.0,la:lang_1.1.0');
+		const fallbackLines = result.stderr
+			.split('\n')
+			.filter((line) => line.startsWith('[HED] Could not load HED 8.5.0,sc:score_2.2.0,la:lang_1.2.0,mo:mouse_1.0.0'));
+		expect(fallbackLines).toHaveLength(1);
+		expect(fallbackLines[0]).toContain('using bundled 8.4.0,sc:score_2.1.0,la:lang_1.1.0');
+		expect(result.stderr).toContain('[HED] Could not load HED 8.4.0,sc:score_2.2.0,la:lang_1.2.0,mo:mouse_1.0.0');
+	}, 150000);
 });
 
 describe('engine.schemaVersionUsed', () => {
