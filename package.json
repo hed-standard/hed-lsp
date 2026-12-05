@@ -132,7 +132,7 @@
 		"lint": "biome lint .",
 		"format": "biome format --write .",
 		"format:check": "biome format .",
-		"check": "biome check .",
+		"check": "biome check . && tsc -p scripts/tsconfig.json",
 		"spellcheck": "cspell \"**/*.{ts,md}\""
 	},
 	"devDependencies": {
