@@ -65,16 +65,17 @@ describe('suggestBatch', () => {
 });
 
 describe('characterization of suggestion output', () => {
-	// Frozen from the CLI output of unmodified code before the keyword-lookup changes.
+	// Frozen from the CLI output of unmodified code before the keyword-lookup changes, then with the
+	// keyword targets that 8.5.0 lacks (Button, Flash, Residence, ...) and the `-#` forms taken out (#88).
 	const expected: [string, string[]][] = [
-		['red square', ['Square', 'Rectangle', '2D-shape', 'Red-color', 'Red', 'RGB-red', 'RGB-red-#']],
-		['button press', ['Button', 'Response-button', 'Mouse-button', 'Press', 'Push', 'Press-foot', 'Push-button']],
-		['visual flash', ['Flash', 'Flickering', 'Visual-presentation', 'Visual-attribute']],
-		['house', ['Building', 'Residence', 'Structure']],
-		['walk', ['Walk', 'Ambulate', 'Move']],
-		['run', ['Run', 'Move-quickly', 'Runway']],
-		['click', ['Press', 'Click', 'Mouse-button-press']],
-		['stop', ['Offset', 'Stop', 'Termination', 'Stop-signal']],
+		['red square', ['Square', 'Rectangle', '2D-shape', 'Red-color', 'Red', 'RGB-red']],
+		['button press', ['Mouse-button', 'Press', 'Push', 'Press-foot', 'Push-button']],
+		['visual flash', ['Flickering', 'Visual-presentation', 'Visual-attribute']],
+		['house', ['Building']],
+		['walk', ['Walk', 'Move']],
+		['run', ['Run', 'Runway']],
+		['click', ['Press', 'Click']],
+		['stop', ['Offset', 'Stop-signal']],
 		['xyzzy nonsense', []],
 		[
 			'red',
@@ -91,12 +92,9 @@ describe('characterization of suggestion output', () => {
 				'OrangeRed',
 			],
 		],
-		['block', ['Block', 'Experimental-block', 'Textblock', 'Time-block', 'Time-block-#']],
-		['monitor', ['Screen', 'Computer-screen', 'Display']],
-		[
-			'stimulus response',
-			['Stimulus', 'Experimental-stimulus', 'Sensory-event', 'Response', 'Participant-response', 'Task-stimulus-role'],
-		],
+		['block', ['Textblock', 'Time-block']],
+		['monitor', ['Computer-screen']],
+		['stimulus response', ['Experimental-stimulus', 'Sensory-event', 'Participant-response', 'Task-stimulus-role']],
 	];
 
 	it.each(expected)('keeps the suggestions for %s', async (query, tags) => {
@@ -117,10 +115,10 @@ describe('suggestBatch result contract', () => {
 
 		expect(Object.keys(output)).toEqual(queries);
 		expect(output).toEqual({
-			walk: ['Walk', 'Ambulate', 'Move'],
+			walk: ['Walk', 'Move'],
 			'red square': ['Square', 'Rectangle', '2D-shape', 'Red-color', 'Red'],
-			'button press': ['Button', 'Response-button', 'Mouse-button', 'Press', 'Push'],
-			house: ['Building', 'Residence', 'Structure'],
+			'button press': ['Mouse-button', 'Press', 'Push', 'Press-foot', 'Push-button'],
+			house: ['Building'],
 		});
 		for (const query of queries) {
 			expect(output[query]).toEqual((await findSuggestions(query, opts)).suggestions);
@@ -141,12 +139,12 @@ describe('suggestBatch result contract', () => {
 		expect(Object.getPrototypeOf(output)).toBe(Object.prototype);
 		expect(Object.getOwnPropertyDescriptor(output, '__proto__')?.value).toEqual([]);
 		expect(Object.getOwnPropertyDescriptor(output, 'constructor')?.value).toEqual([]);
-		expect(output.walk).toEqual(['Walk', 'Ambulate', 'Move']);
+		expect(output.walk).toEqual(['Walk', 'Move']);
 	});
 
 	it('honors top', async () => {
 		const query = 'button press';
-		const full = ['Button', 'Response-button', 'Mouse-button', 'Press', 'Push', 'Press-foot', 'Push-button'];
+		const full = ['Mouse-button', 'Press', 'Push', 'Press-foot', 'Push-button'];
 
 		expect((await suggestBatch([query], { schema: '8.4.0', top: 1 }))[query]).toEqual(full.slice(0, 1));
 		expect((await suggestBatch([query], { schema: '8.4.0', top: 3 }))[query]).toEqual(full.slice(0, 3));
@@ -261,7 +259,8 @@ describe('engine log lines', () => {
 			setLogger(previousSink);
 		}
 
-		expect(result.suggestions.length).toBeGreaterThan(0);
+		// No tag can be checked against a schema that did not load, so none is suggested, not even a keyword match.
+		expect(result.suggestions).toEqual([]);
 		const warnings = lines.filter((line) => line.message.startsWith('Warning: Schema search failed'));
 		expect(warnings).toHaveLength(1);
 		// The text of the line is fixed. The message of the error, with the schema and the network in it, is the detail.
