@@ -9,7 +9,8 @@
  */
 
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createMessageConnection, StreamMessageReader, StreamMessageWriter } from 'vscode-languageserver/node';
@@ -32,9 +33,9 @@ interface Session {
 	logs: string[];
 }
 
-function startServer(): Session {
+function startServer(nodeArgs: string[] = []): Session {
 	requireBuilt(serverEntry);
-	const child = spawn(process.execPath, [serverEntry, '--stdio'], { stdio: ['pipe', 'pipe', 'pipe'] });
+	const child = spawn(process.execPath, [...nodeArgs, serverEntry, '--stdio'], { stdio: ['pipe', 'pipe', 'pipe'] });
 	const connection = createMessageConnection(
 		new StreamMessageReader(child.stdout!),
 		new StreamMessageWriter(child.stdin!),
@@ -145,6 +146,44 @@ describe('language server over stdio', () => {
 			expect(await stopServer(session)).toBe(0);
 		} finally {
 			session.child.kill();
+		}
+	}, 150000);
+
+	it('serves hed/suggest without a schema on the bundled libraries when the network refuses', async () => {
+		// An HTTP fixture that refuses every request, loaded into the server process before it starts, so
+		// the fetch of 8.5.0 and the current library releases fails as it does offline.
+		const dir = mkdtempSync(path.join(os.tmpdir(), 'hed-lsp-offline-'));
+		const preload = path.join(dir, 'refuse-fetch.cjs');
+		writeFileSync(
+			preload,
+			"globalThis.fetch = async (url) => { throw new TypeError('fetch failed: refused by the test fixture for ' + url); };\n",
+		);
+		const session = startServer(['--require', preload]);
+		try {
+			await session.connection.sendRequest('initialize', { processId: null, rootUri: null, capabilities: {} });
+			session.connection.sendNotification('initialized', {});
+
+			for (const schemaVersion of [undefined, '8.4.0']) {
+				if (schemaVersion) {
+					session.connection.sendNotification('workspace/didChangeConfiguration', {
+						settings: { hed: { ...defaultSettings, schemaVersion } },
+					});
+				}
+				const byCurrent = (await session.connection.sendRequest('hed/suggest', {
+					queries: ['modulator'],
+					top: 10,
+				})) as Record<string, string[]>;
+				expect(byCurrent.modulator, `schema setting ${schemaVersion ?? 'default'}`).toContain('sc:Modulator');
+			}
+			const fallbackLines = session.logs.filter((m) => m.startsWith('[HED] Could not load HED 8.5.0,sc:score_2.2.0'));
+			expect(fallbackLines).toHaveLength(1);
+			expect(fallbackLines[0]).toContain('using bundled 8.4.0,sc:score_2.1.0,la:lang_1.1.0');
+			expect(session.logs.some((m) => m.startsWith('[HED] Could not load HED 8.4.0,sc:score_2.2.0'))).toBe(true);
+
+			expect(await stopServer(session)).toBe(0);
+		} finally {
+			session.child.kill();
+			rmSync(dir, { recursive: true, force: true });
 		}
 	}, 150000);
 });

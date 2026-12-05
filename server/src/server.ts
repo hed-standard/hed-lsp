@@ -394,8 +394,11 @@ connection.onRequest('hed/suggest', async (params: HedSuggestParams): Promise<Re
 	}
 	try {
 		// A request without a schema means the schema this server is configured for, not the engine default.
+		// That schema is resolved to the version that actually loaded, so the bundled library fallback
+		// serves it offline; an explicit spec would load exactly or fail.
+		const requested = resolveSchemaOption(params.schema, '');
 		return await suggestBatch(params.queries, {
-			schema: resolveSchemaOption(params.schema, schemaManager.getCurrentVersion()),
+			schema: requested || (await schemaManager.schemaVersionUsed()),
 			top: params.top,
 			semantic: params.semantic,
 		});
