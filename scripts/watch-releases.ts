@@ -4,14 +4,20 @@
  * Compare the released hed-schemas parts with the static lists of this repository, as the weekly watch
  * (.github/workflows/watch.yml) does, and load each newer part with the built engine.
  *
- * Usage: bun scripts/watch-releases.ts [--tree FILE] [--root DIR] [--no-load] [--apply] [--body FILE]
+ * Usage: bun scripts/watch-releases.ts [--tree FILE] [--root DIR] [--no-load] [--apply] [--closed FILE] [--body FILE]
+ *        bun scripts/watch-releases.ts --lists [--root DIR]
  *
  *   --tree FILE   Read a recorded tree response instead of asking the GitHub API. Used by the tests.
  *   --root DIR    The repository whose lists are read and rewritten, by default the one that holds this script.
  *                 The loads always use the built engine of the repository that holds this script.
  *   --no-load     Compare only; do not load the newer parts (the outcome is then `raise` or `current`).
  *   --apply       When every newer part loads, rewrite the static lists in place (see below).
+ *   --closed FILE The closed pull requests, as `gh pr list --state closed --json number,headRefName,mergedAt,body`
+ *                 writes them. A closed, unmerged raise pull request that proposed the same lists (its body
+ *                 carries the same `schema-floor-target` marker) suppresses the raise: `suppressedBy` names it,
+ *                 nothing is loaded or applied, and the outcome stays `raise`.
  *   --body FILE   Write a Markdown body for the pull request or the issue to FILE.
+ *   --lists       Print the static lists of --root as JSON and exit. Used by the tests.
  *
  * The released parts come from one request, GET api.github.com/repos/hed-standard/hed-schemas/git/trees/main
  * (recursive), with GITHUB_TOKEN as the credential when it is set: `standard_schema/hedxml/HED<version>.xml`
@@ -21,9 +27,9 @@
  * The static lists are `DEFAULT_SCHEMAS` in server/src/daemon/config.ts, which the daemon serves, and
  * `LIBRARY_SCHEMAS` in server/src/engine/schemaManager.ts, which the language server adds to a standard
  * version. A newer part is a standard version above the newest one in `DEFAULT_SCHEMAS` with the same major
- * version, or a release of a library in `LIBRARY_SCHEMAS` above the version listed there. A new major
- * version and a library that is not listed are reported as unlisted, because adopting them is a decision
- * for a person, and do not change the outcome.
+ * version, or a release of a library in `LIBRARY_SCHEMAS` above the version listed there with the same major
+ * version. A new major version of the standard or of a library, and a library that is not listed, are reported
+ * as unlisted, because adopting them is a decision for a person, and do not change the outcome.
  *
  * Each newer part is loaded through the built engine (`bun run compile` first) and must validate
  * `Sensory-event`: a standard version alone, a library with the current standard version and its prefix.
@@ -37,8 +43,8 @@
  *
  * Prints the result as JSON. Outcome `current`: nothing newer. `raise`: newer parts that all load (or
  * `--no-load`). `fail`: a newer part or a raised entry that does not load.
- * Exit status: 0 for `current` and `raise`, 1 for `fail`, 2 for bad arguments, a tree that cannot be read,
- * or static lists that cannot be found.
+ * Exit status: 0 for `current` and `raise`, 1 for `fail`, 2 for anything else: bad arguments, a tree that
+ * cannot be fetched or read, static lists that cannot be found, or an unexpected error.
  */
 
 // cspell:words hedxml testlib
@@ -180,8 +186,13 @@ export function readStaticLists(root: string): StaticLists {
 		const { file, start } = ARRAYS[key];
 		return findArray(fs.readFileSync(path.join(root, file), 'utf8'), start, file).entries;
 	};
+	// Every list the raise rewrites is found before anything is written, so a moved marker stops the run.
 	const defaultSchemas = read('defaultSchemas');
 	const librarySchemas = read('librarySchemas');
+	const pinned = read('pinnedDefaultSchemas');
+	if (pinned.join(';') !== defaultSchemas.join(';')) {
+		throw new Error(`${FILES.configTest}: the pinned DEFAULT_SCHEMAS differs from the list in ${FILES.config}`);
+	}
 	const standards = defaultSchemas
 		.flatMap((entry) => entry.split(','))
 		.filter((part) => STANDARD_PART.test(part))
@@ -204,7 +215,7 @@ export interface Comparison {
 	standard?: { from: string; to: string };
 	/** Libraries with a newer release. */
 	libraries: (Library & { to: string })[];
-	/** Releases that need a person: a new major version, a library that is not listed. */
+	/** Releases that need a person: a new major version of the standard or a library, a library that is not listed. */
 	unlisted: string[];
 }
 
@@ -220,10 +231,17 @@ export function compare(lists: StaticLists, released: ReleasedParts): Comparison
 	if (newestMajor) {
 		result.unlisted.push(newestMajor);
 	}
+	// A library follows its listed major version; a newer major is for a person to adopt, as for the standard.
 	for (const library of lists.libraries) {
-		const newest = released.libraries[library.name]?.at(-1);
+		const libraryMajor = parseVersion(library.version)[0];
+		const versions = released.libraries[library.name] ?? [];
+		const newest = versions.filter((version) => parseVersion(version)[0] === libraryMajor).at(-1);
 		if (newest && compareVersions(newest, library.version) > 0) {
 			result.libraries.push({ ...library, to: newest });
+		}
+		const newerMajor = versions.filter((version) => parseVersion(version)[0] > libraryMajor).at(-1);
+		if (newerMajor) {
+			result.unlisted.push(`${library.name}_${newerMajor}`);
 		}
 	}
 	const listed = new Set(lists.libraries.map((library) => library.name));
@@ -283,10 +301,8 @@ export interface Load {
 	error?: string;
 }
 
-interface Engine {
-	schemaVersionUsed(spec: string): Promise<string>;
-	validate(hed: string, options: { schema: string }): Promise<unknown[]>;
-}
+/** The part of the engine facade the loads use; the script loads the compiled facade at run time. */
+type Engine = Pick<typeof import('../server/src/engine/index.js'), 'schemaVersionUsed' | 'validate'>;
 
 async function loadOne(engine: Engine, spec: string): Promise<Load> {
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -339,6 +355,31 @@ async function fetchTree(): Promise<unknown> {
 	return response.json();
 }
 
+/** The marker a raise pull request carries in its body, naming the lists it raises to. */
+export function targetMarker(after: { defaultSchemas: string[]; librarySchemas: string[] }): string {
+	return `<!-- schema-floor-target: ${[...after.defaultSchemas, '|', ...after.librarySchemas].join(';')} -->`;
+}
+
+/**
+ * The number of a closed, unmerged raise pull request that proposed the same lists, from the output of
+ * `gh pr list --state closed --json number,headRefName,mergedAt,body`, or undefined. A person who closed
+ * it decided against those lists, so the same raise is not proposed again until a newer release appears.
+ */
+export function closedRaise(closed: unknown, marker: string): number | undefined {
+	if (!Array.isArray(closed)) {
+		throw new Error('the closed pull request list is not a JSON list');
+	}
+	const match = closed.find(
+		(pr) =>
+			typeof pr?.headRefName === 'string' &&
+			pr.headRefName.startsWith('bot/schema-floor-') &&
+			!pr.mergedAt &&
+			typeof pr.body === 'string' &&
+			pr.body.includes(marker),
+	);
+	return match ? Number(match.number) : undefined;
+}
+
 function describe(comparison: Comparison): string[] {
 	return [
 		...(comparison.standard ? [`- HED ${comparison.standard.from} to ${comparison.standard.to}`] : []),
@@ -373,6 +414,8 @@ function body(
 			'`DEFAULT_SCHEMA`, the engine default, the documentation, and `CHANGELOG.md` are unchanged; update them in this branch if the release calls for it.',
 			'',
 			'A pull request opened with the workflow token does not start CI; close and reopen it to run the checks.',
+			'',
+			targetMarker(after),
 		);
 	}
 	if (loads.length > 0) {
@@ -388,18 +431,21 @@ function body(
 }
 
 function usage(message: string): never {
-	process.stderr.write(
-		`${message}\nUsage: bun scripts/watch-releases.ts [--tree FILE] [--root DIR] [--no-load] [--apply] [--body FILE]\n`,
-	);
+	process.stderr.write(`${message}\n${USAGE}\n`);
 	process.exit(2);
 }
+
+const USAGE =
+	'Usage: bun scripts/watch-releases.ts [--tree FILE] [--root DIR] [--no-load] [--apply] [--closed FILE] [--body FILE] | --lists [--root DIR]';
 
 async function main(argv: string[]): Promise<number> {
 	let treeFile: string | undefined;
 	let root = REPO;
 	let load = true;
 	let apply = false;
+	let lists = false;
 	let bodyFile: string | undefined;
+	let closedFile: string | undefined;
 	for (let i = 0; i < argv.length; i++) {
 		const value = argv[i + 1];
 		switch (argv[i]) {
@@ -418,41 +464,50 @@ async function main(argv: string[]): Promise<number> {
 				bodyFile = value;
 				i++;
 				break;
+			case '--closed':
+				if (!value) usage('--closed needs a file');
+				closedFile = value;
+				i++;
+				break;
 			case '--no-load':
 				load = false;
 				break;
 			case '--apply':
 				apply = true;
 				break;
+			case '--lists':
+				lists = true;
+				break;
 			default:
 				usage(`unknown argument ${argv[i]}`);
 		}
 	}
-
-	let lists: StaticLists;
-	let released: ReleasedParts;
-	try {
-		lists = readStaticLists(root);
-		released = releasedParts(treeFile ? JSON.parse(fs.readFileSync(treeFile, 'utf8')) : await fetchTree());
-	} catch (error) {
-		process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
-		return 2;
+	if (lists) {
+		process.stdout.write(`${JSON.stringify(readStaticLists(root), null, 2)}\n`);
+		return 0;
 	}
-	const comparison = compare(lists, released);
+
+	// Everything that can fail before a load is read first, so a bad input never reaches --apply.
+	const before = readStaticLists(root);
+	const released = releasedParts(treeFile ? JSON.parse(fs.readFileSync(treeFile, 'utf8')) : await fetchTree());
+	const closed = closedFile === undefined ? [] : JSON.parse(fs.readFileSync(closedFile, 'utf8'));
+	const comparison = compare(before, released);
+	const after = {
+		defaultSchemas: raiseDefaultSchemas(before.defaultSchemas, comparison),
+		librarySchemas: raiseLibrarySchemas(before.librarySchemas, comparison),
+	};
 	const newer = comparison.standard !== undefined || comparison.libraries.length > 0;
+	const suppressedBy = newer ? closedRaise(closed, targetMarker(after)) : undefined;
 	const loads: Load[] = [];
-	if (newer && load) {
+	if (newer && load && suppressedBy === undefined) {
 		const enginePath = path.join(REPO, 'server', 'out', 'engine', 'index.js');
 		let engine: Engine;
 		try {
 			engine = createRequire(enginePath)(enginePath) as Engine;
 		} catch (error) {
-			process.stderr.write(
-				`cannot load the built engine (run bun run compile first): ${error instanceof Error ? error.message : String(error)}\n`,
-			);
-			return 2;
+			throw new Error(`cannot load the built engine (run bun run compile first): ${message(error)}`);
 		}
-		const { parts, entries } = specsToLoad(lists, comparison);
+		const { parts, entries } = specsToLoad(before, comparison);
 		for (const spec of parts) {
 			loads.push(await loadOne(engine, spec));
 		}
@@ -463,20 +518,17 @@ async function main(argv: string[]): Promise<number> {
 		}
 	}
 	const outcome = !newer ? 'current' : loads.every((l) => l.ok) ? 'raise' : 'fail';
-	const after = {
-		defaultSchemas: raiseDefaultSchemas(lists.defaultSchemas, comparison),
-		librarySchemas: raiseLibrarySchemas(lists.librarySchemas, comparison),
-	};
-	if (apply && outcome === 'raise') {
+	const applied = apply && outcome === 'raise' && suppressedBy === undefined;
+	if (applied) {
 		applyRaise(root, comparison);
 	}
 	if (bodyFile) {
-		fs.writeFileSync(bodyFile, outcome === 'current' ? '' : body(outcome, comparison, loads, lists, after));
+		fs.writeFileSync(bodyFile, outcome === 'current' ? '' : body(outcome, comparison, loads, before, after));
 	}
 	const result = {
 		outcome,
 		released,
-		floor: { standard: lists.standard, libraries: lists.librarySchemas },
+		floor: { standard: before.standard, libraries: before.librarySchemas },
 		standard: comparison.standard ?? null,
 		libraries: comparison.libraries.map((lib) => ({
 			part: `${lib.prefix}:${lib.name}`,
@@ -487,12 +539,26 @@ async function main(argv: string[]): Promise<number> {
 		loads,
 		defaultSchemas: after.defaultSchemas,
 		librarySchemas: after.librarySchemas,
-		applied: apply && outcome === 'raise',
+		suppressedBy: suppressedBy ?? null,
+		applied,
 	};
 	process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
 	return outcome === 'fail' ? 1 : 0;
 }
 
+function message(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
+}
+
+// Any error that is not a failed load is exit status 2, never 1, so the workflow cannot read a crash as an
+// outcome. Bun exits 1 on an unhandled rejection, which is why main is wrapped here.
 if (import.meta.main) {
-	process.exit(await main(process.argv.slice(2)));
+	let status: number;
+	try {
+		status = await main(process.argv.slice(2));
+	} catch (error) {
+		process.stderr.write(`watch-releases: ${message(error)}\n`);
+		status = 2;
+	}
+	process.exit(status);
 }
