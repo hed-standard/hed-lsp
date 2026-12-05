@@ -1,0 +1,1 @@
+{"apiVersion":"1.0","status":"ok","version":"0.4.0","commit":"a449a75","schemas":{"default":"8.5.0","degraded":[]},"semantic":{"state":"disabled","failures":0,"index":"8.5.0,sc:score_2.1.0,la:lang_1.1.0"},"uptimeSeconds":11654}

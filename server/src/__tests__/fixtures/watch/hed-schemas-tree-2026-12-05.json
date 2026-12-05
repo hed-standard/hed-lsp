@@ -1,0 +1,2203 @@
+{
+ "recorded": "2026-12-05, GET https://api.github.com/repos/hed-standard/hed-schemas/git/trees/main?recursive=1, trimmed to path and type",
+ "sha": "62bd13961217a89d8e5de089bb5d1a121fe8e71e",
+ "truncated": false,
+ "tree": [
+  {
+   "path": ".claude",
+   "type": "tree"
+  },
+  {
+   "path": ".claude/rules",
+   "type": "tree"
+  },
+  {
+   "path": ".claude/rules/status_conduct.md",
+   "type": "blob"
+  },
+  {
+   "path": ".claude/settings.json",
+   "type": "blob"
+  },
+  {
+   "path": ".editorconfig",
+   "type": "blob"
+  },
+  {
+   "path": ".gitattributes",
+   "type": "blob"
+  },
+  {
+   "path": ".github",
+   "type": "tree"
+  },
+  {
+   "path": ".github/actions",
+   "type": "tree"
+  },
+  {
+   "path": ".github/actions/get-changed-files",
+   "type": "tree"
+  },
+  {
+   "path": ".github/actions/get-changed-files/action.yml",
+   "type": "blob"
+  },
+  {
+   "path": ".github/copilot-instructions.md",
+   "type": "blob"
+  },
+  {
+   "path": ".github/dependabot.yaml",
+   "type": "blob"
+  },
+  {
+   "path": ".github/instructions",
+   "type": "tree"
+  },
+  {
+   "path": ".github/instructions/status_conduct.instructions.md",
+   "type": "blob"
+  },
+  {
+   "path": ".github/workflows",
+   "type": "tree"
+  },
+  {
+   "path": ".github/workflows/ci.yaml",
+   "type": "blob"
+  },
+  {
+   "path": ".github/workflows/docs.yaml",
+   "type": "blob"
+  },
+  {
+   "path": ".github/workflows/links.yaml",
+   "type": "blob"
+  },
+  {
+   "path": ".github/workflows/mdformat.yaml",
+   "type": "blob"
+  },
+  {
+   "path": ".github/workflows/ruff.yaml",
+   "type": "blob"
+  },
+  {
+   "path": ".github/workflows/typos.yaml",
+   "type": "blob"
+  },
+  {
+   "path": ".github/workflows/update_manifests.yaml",
+   "type": "blob"
+  },
+  {
+   "path": ".github/workflows/validate_schemas.yaml",
+   "type": "blob"
+  },
+  {
+   "path": ".github/workflows/verify_source_branch.yaml",
+   "type": "blob"
+  },
+  {
+   "path": ".gitignore",
+   "type": "blob"
+  },
+  {
+   "path": ".vscode",
+   "type": "tree"
+  },
+  {
+   "path": ".vscode/settings.json",
+   "type": "blob"
+  },
+  {
+   "path": "AGENTS.md",
+   "type": "blob"
+  },
+  {
+   "path": "CLAUDE.md",
+   "type": "blob"
+  },
+  {
+   "path": "CONTRIBUTING.md",
+   "type": "blob"
+  },
+  {
+   "path": "README.md",
+   "type": "blob"
+  },
+  {
+   "path": "RELEASE_GUIDE.md",
+   "type": "blob"
+  },
+  {
+   "path": "docs",
+   "type": "tree"
+  },
+  {
+   "path": "docs/_static",
+   "type": "tree"
+  },
+  {
+   "path": "docs/_static/custom.css",
+   "type": "blob"
+  },
+  {
+   "path": "docs/_static/gh_icon_fix.js",
+   "type": "blob"
+  },
+  {
+   "path": "docs/_static/images",
+   "type": "tree"
+  },
+  {
+   "path": "docs/_static/images/MatLabHedToolsCloseFit.png",
+   "type": "blob"
+  },
+  {
+   "path": "docs/_static/images/MatlabEventsStruct.png",
+   "type": "blob"
+  },
+  {
+   "path": "docs/_static/images/croppedWideLogo.png",
+   "type": "blob"
+  },
+  {
+   "path": "docs/_templates",
+   "type": "tree"
+  },
+  {
+   "path": "docs/_templates/base.html",
+   "type": "blob"
+  },
+  {
+   "path": "docs/_templates/custom-class-template.rst",
+   "type": "blob"
+  },
+  {
+   "path": "docs/_templates/custom-module-template.rst",
+   "type": "blob"
+  },
+  {
+   "path": "docs/_templates/quicklinks.html",
+   "type": "blob"
+  },
+  {
+   "path": "docs/api.rst",
+   "type": "blob"
+  },
+  {
+   "path": "docs/conf.py",
+   "type": "blob"
+  },
+  {
+   "path": "docs/developer_guide.md",
+   "type": "blob"
+  },
+  {
+   "path": "docs/index.rst",
+   "type": "blob"
+  },
+  {
+   "path": "docs/release_guide.md",
+   "type": "blob"
+  },
+  {
+   "path": "docs/schemas_overview.md",
+   "type": "blob"
+  },
+  {
+   "path": "library_data.json",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/lang",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/lang/CHANGELOG.md",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/CONTRIBUTORS.md",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/LICENSE",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/README.md",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedjson",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/lang/hedjson/HED_lang_1.0.0.json",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedjson/HED_lang_1.1.0.json",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedjson/HED_lang_1.2.0.json",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.0.0",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.0.0/HED_lang_1.0.0_AnnotationProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.0.0/HED_lang_1.0.0_AnnotationPropertyExternal.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.0.0/HED_lang_1.0.0_AttributeProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.0.0/HED_lang_1.0.0_DataProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.0.0/HED_lang_1.0.0_ObjectProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.0.0/HED_lang_1.0.0_Prefixes.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.0.0/HED_lang_1.0.0_Structure.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.0.0/HED_lang_1.0.0_Tag.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.0.0/HED_lang_1.0.0_Unit.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.0.0/HED_lang_1.0.0_UnitClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.0.0/HED_lang_1.0.0_UnitModifier.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.0.0/HED_lang_1.0.0_ValueClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.1.0",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.1.0/HED_lang_1.1.0_AnnotationProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.1.0/HED_lang_1.1.0_AnnotationPropertyExternal.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.1.0/HED_lang_1.1.0_AttributeProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.1.0/HED_lang_1.1.0_DataProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.1.0/HED_lang_1.1.0_ObjectProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.1.0/HED_lang_1.1.0_Prefixes.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.1.0/HED_lang_1.1.0_Sources.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.1.0/HED_lang_1.1.0_Structure.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.1.0/HED_lang_1.1.0_Tag.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.1.0/HED_lang_1.1.0_Unit.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.1.0/HED_lang_1.1.0_UnitClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.1.0/HED_lang_1.1.0_UnitModifier.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.1.0/HED_lang_1.1.0_ValueClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.2.0",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.2.0/HED_lang_1.2.0_AnnotationProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.2.0/HED_lang_1.2.0_AnnotationPropertyExternal.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.2.0/HED_lang_1.2.0_AttributeProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.2.0/HED_lang_1.2.0_DataProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.2.0/HED_lang_1.2.0_ObjectProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.2.0/HED_lang_1.2.0_Prefixes.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.2.0/HED_lang_1.2.0_Sources.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.2.0/HED_lang_1.2.0_Structure.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.2.0/HED_lang_1.2.0_Tag.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.2.0/HED_lang_1.2.0_Unit.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.2.0/HED_lang_1.2.0_UnitClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.2.0/HED_lang_1.2.0_UnitModifier.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedtsv/HED_lang_1.2.0/HED_lang_1.2.0_ValueClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedwiki",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/lang/hedwiki/HED_lang_1.0.0.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedwiki/HED_lang_1.1.0.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedwiki/HED_lang_1.2.0.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedxml",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/lang/hedxml/HED_lang_1.0.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedxml/HED_lang_1.1.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedxml/HED_lang_1.2.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/hedxml/HED_lang_Latest.xml",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/prerelease",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/lang/prerelease/HED_lang_1.3.0.json",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/prerelease/HED_lang_1.3.0.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/prerelease/HED_lang_1.3.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/prerelease/PRERELEASE_CHANGES.md",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/prerelease/hedtsv",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/lang/prerelease/hedtsv/HED_lang_1.3.0",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/lang/prerelease/hedtsv/HED_lang_1.3.0/HED_lang_1.3.0_AnnotationProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/prerelease/hedtsv/HED_lang_1.3.0/HED_lang_1.3.0_AnnotationPropertyExternal.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/prerelease/hedtsv/HED_lang_1.3.0/HED_lang_1.3.0_AttributeProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/prerelease/hedtsv/HED_lang_1.3.0/HED_lang_1.3.0_DataProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/prerelease/hedtsv/HED_lang_1.3.0/HED_lang_1.3.0_ObjectProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/prerelease/hedtsv/HED_lang_1.3.0/HED_lang_1.3.0_Prefixes.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/prerelease/hedtsv/HED_lang_1.3.0/HED_lang_1.3.0_Sources.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/prerelease/hedtsv/HED_lang_1.3.0/HED_lang_1.3.0_Structure.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/prerelease/hedtsv/HED_lang_1.3.0/HED_lang_1.3.0_Tag.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/prerelease/hedtsv/HED_lang_1.3.0/HED_lang_1.3.0_Unit.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/prerelease/hedtsv/HED_lang_1.3.0/HED_lang_1.3.0_UnitClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/prerelease/hedtsv/HED_lang_1.3.0/HED_lang_1.3.0_UnitModifier.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/lang/prerelease/hedtsv/HED_lang_1.3.0/HED_lang_1.3.0_ValueClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/mouse/CHANGELOG.md",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/CONTRIBUTORS.md",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/LICENSE",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/README.md",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/hedjson",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/mouse/hedjson/HED_mouse_1.0.0.json",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/hedtsv",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/mouse/hedtsv/HED_mouse_1.0.0",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/mouse/hedtsv/HED_mouse_1.0.0/HED_mouse_1.0.0_AnnotationProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/hedtsv/HED_mouse_1.0.0/HED_mouse_1.0.0_AnnotationPropertyExternal.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/hedtsv/HED_mouse_1.0.0/HED_mouse_1.0.0_AttributeProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/hedtsv/HED_mouse_1.0.0/HED_mouse_1.0.0_DataProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/hedtsv/HED_mouse_1.0.0/HED_mouse_1.0.0_ObjectProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/hedtsv/HED_mouse_1.0.0/HED_mouse_1.0.0_Prefixes.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/hedtsv/HED_mouse_1.0.0/HED_mouse_1.0.0_Sources.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/hedtsv/HED_mouse_1.0.0/HED_mouse_1.0.0_Structure.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/hedtsv/HED_mouse_1.0.0/HED_mouse_1.0.0_Tag.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/hedtsv/HED_mouse_1.0.0/HED_mouse_1.0.0_Unit.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/hedtsv/HED_mouse_1.0.0/HED_mouse_1.0.0_UnitClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/hedtsv/HED_mouse_1.0.0/HED_mouse_1.0.0_UnitModifier.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/hedtsv/HED_mouse_1.0.0/HED_mouse_1.0.0_ValueClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/hedwiki",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/mouse/hedwiki/HED_mouse_1.0.0.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/hedxml",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/mouse/hedxml/HED8.0.0.xsd",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/hedxml/HED_mouse_1.0.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/hedxml/HED_mouse_Latest.xml",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/prerelease",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/mouse/prerelease/HED_mouse_1.1.0.json",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/prerelease/HED_mouse_1.1.0.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/prerelease/HED_mouse_1.1.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/prerelease/PRERELEASE_CHANGES.md",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/prerelease/hedtsv",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/mouse/prerelease/hedtsv/HED_mouse_1.1.0",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/mouse/prerelease/hedtsv/HED_mouse_1.1.0/HED_mouse_1.1.0_AnnotationProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/prerelease/hedtsv/HED_mouse_1.1.0/HED_mouse_1.1.0_AnnotationPropertyExternal.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/prerelease/hedtsv/HED_mouse_1.1.0/HED_mouse_1.1.0_AttributeProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/prerelease/hedtsv/HED_mouse_1.1.0/HED_mouse_1.1.0_DataProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/prerelease/hedtsv/HED_mouse_1.1.0/HED_mouse_1.1.0_ObjectProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/prerelease/hedtsv/HED_mouse_1.1.0/HED_mouse_1.1.0_Prefixes.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/prerelease/hedtsv/HED_mouse_1.1.0/HED_mouse_1.1.0_Sources.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/prerelease/hedtsv/HED_mouse_1.1.0/HED_mouse_1.1.0_Structure.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/prerelease/hedtsv/HED_mouse_1.1.0/HED_mouse_1.1.0_Tag.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/prerelease/hedtsv/HED_mouse_1.1.0/HED_mouse_1.1.0_Unit.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/prerelease/hedtsv/HED_mouse_1.1.0/HED_mouse_1.1.0_UnitClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/prerelease/hedtsv/HED_mouse_1.1.0/HED_mouse_1.1.0_UnitModifier.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/mouse/prerelease/hedtsv/HED_mouse_1.1.0/HED_mouse_1.1.0_ValueClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/score/CHANGELOG.md",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/CONTRIBUTORS.md",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/LICENSE",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/README.md",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedjson",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/score/hedjson/HED_score_2.1.0.json",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedjson/HED_score_2.2.0.json",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.0.0",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.0.0/HED_score_2.0.0_AnnotationProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.0.0/HED_score_2.0.0_AnnotationPropertyExternal.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.0.0/HED_score_2.0.0_AttributeProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.0.0/HED_score_2.0.0_DataProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.0.0/HED_score_2.0.0_ObjectProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.0.0/HED_score_2.0.0_Prefixes.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.0.0/HED_score_2.0.0_Structure.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.0.0/HED_score_2.0.0_Tag.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.0.0/HED_score_2.0.0_Unit.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.0.0/HED_score_2.0.0_UnitClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.0.0/HED_score_2.0.0_UnitModifier.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.0.0/HED_score_2.0.0_ValueClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.1.0",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.1.0/HED_score_2.1.0_AnnotationProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.1.0/HED_score_2.1.0_AnnotationPropertyExternal.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.1.0/HED_score_2.1.0_AttributeProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.1.0/HED_score_2.1.0_DataProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.1.0/HED_score_2.1.0_ObjectProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.1.0/HED_score_2.1.0_Prefixes.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.1.0/HED_score_2.1.0_Sources.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.1.0/HED_score_2.1.0_Structure.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.1.0/HED_score_2.1.0_Tag.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.1.0/HED_score_2.1.0_Unit.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.1.0/HED_score_2.1.0_UnitClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.1.0/HED_score_2.1.0_UnitModifier.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.1.0/HED_score_2.1.0_ValueClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.2.0",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.2.0/HED_score_2.2.0_AnnotationProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.2.0/HED_score_2.2.0_AnnotationPropertyExternal.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.2.0/HED_score_2.2.0_AttributeProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.2.0/HED_score_2.2.0_DataProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.2.0/HED_score_2.2.0_ObjectProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.2.0/HED_score_2.2.0_Prefixes.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.2.0/HED_score_2.2.0_Sources.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.2.0/HED_score_2.2.0_Structure.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.2.0/HED_score_2.2.0_Tag.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.2.0/HED_score_2.2.0_Unit.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.2.0/HED_score_2.2.0_UnitClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.2.0/HED_score_2.2.0_UnitModifier.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedtsv/HED_score_2.2.0/HED_score_2.2.0_ValueClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedwiki",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/score/hedwiki/HED_score_1.0.0.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedwiki/HED_score_1.1.0.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedwiki/HED_score_1.2.0.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedwiki/HED_score_2.0.0.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedwiki/HED_score_2.1.0.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedwiki/HED_score_2.2.0.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedxml",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/score/hedxml/HED_score_1.0.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedxml/HED_score_1.1.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedxml/HED_score_1.2.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedxml/HED_score_2.0.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedxml/HED_score_2.1.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedxml/HED_score_2.2.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/hedxml/HED_score_Latest.xml",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/prerelease",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/score/prerelease/HED_score_2.3.0.json",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/prerelease/HED_score_2.3.0.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/prerelease/HED_score_2.3.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/prerelease/PRERELEASE_CHANGES.md",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/prerelease/PROPOSED.md",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/prerelease/hedtsv",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/score/prerelease/hedtsv/HED_score_2.3.0",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/score/prerelease/hedtsv/HED_score_2.3.0/HED_score_2.3.0_AnnotationProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/prerelease/hedtsv/HED_score_2.3.0/HED_score_2.3.0_AnnotationPropertyExternal.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/prerelease/hedtsv/HED_score_2.3.0/HED_score_2.3.0_AttributeProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/prerelease/hedtsv/HED_score_2.3.0/HED_score_2.3.0_DataProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/prerelease/hedtsv/HED_score_2.3.0/HED_score_2.3.0_ObjectProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/prerelease/hedtsv/HED_score_2.3.0/HED_score_2.3.0_Prefixes.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/prerelease/hedtsv/HED_score_2.3.0/HED_score_2.3.0_Sources.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/prerelease/hedtsv/HED_score_2.3.0/HED_score_2.3.0_Structure.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/prerelease/hedtsv/HED_score_2.3.0/HED_score_2.3.0_Tag.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/prerelease/hedtsv/HED_score_2.3.0/HED_score_2.3.0_Unit.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/prerelease/hedtsv/HED_score_2.3.0/HED_score_2.3.0_UnitClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/prerelease/hedtsv/HED_score_2.3.0/HED_score_2.3.0_UnitModifier.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/score/prerelease/hedtsv/HED_score_2.3.0/HED_score_2.3.0_ValueClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/slam",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/slam/CHANGELOG.md",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/slam/CONTRIBUTORS.md",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/slam/LICENSE",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/slam/README.md",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/slam/prerelease",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/slam/prerelease/HED_slam_1.0.0.json",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/slam/prerelease/HED_slam_1.0.0.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/slam/prerelease/HED_slam_1.0.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/slam/prerelease/PRERELEASE_CHANGES.md",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/slam/prerelease/hedtsv",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/slam/prerelease/hedtsv/HED_slam_1.0.0",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/slam/prerelease/hedtsv/HED_slam_1.0.0/HED_slam_1.0.0_AnnotationProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/slam/prerelease/hedtsv/HED_slam_1.0.0/HED_slam_1.0.0_AnnotationPropertyExternal.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/slam/prerelease/hedtsv/HED_slam_1.0.0/HED_slam_1.0.0_AttributeProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/slam/prerelease/hedtsv/HED_slam_1.0.0/HED_slam_1.0.0_DataProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/slam/prerelease/hedtsv/HED_slam_1.0.0/HED_slam_1.0.0_ObjectProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/slam/prerelease/hedtsv/HED_slam_1.0.0/HED_slam_1.0.0_Prefixes.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/slam/prerelease/hedtsv/HED_slam_1.0.0/HED_slam_1.0.0_Sources.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/slam/prerelease/hedtsv/HED_slam_1.0.0/HED_slam_1.0.0_Structure.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/slam/prerelease/hedtsv/HED_slam_1.0.0/HED_slam_1.0.0_Tag.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/slam/prerelease/hedtsv/HED_slam_1.0.0/HED_slam_1.0.0_Unit.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/slam/prerelease/hedtsv/HED_slam_1.0.0/HED_slam_1.0.0_UnitClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/slam/prerelease/hedtsv/HED_slam_1.0.0/HED_slam_1.0.0_UnitModifier.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/slam/prerelease/hedtsv/HED_slam_1.0.0/HED_slam_1.0.0_ValueClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/testlib/README.md",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedjson",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/testlib/hedjson/HED_testlib_1.0.2.json",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedjson/HED_testlib_2.0.0.json",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedjson/HED_testlib_2.1.0.json",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedjson/HED_testlib_2.2.0.json",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedjson/HED_testlib_3.0.0.json",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_1.0.2",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_1.0.2/HED_testlib_1.0.2_AnnotationProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_1.0.2/HED_testlib_1.0.2_AnnotationPropertyExternal.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_1.0.2/HED_testlib_1.0.2_AttributeProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_1.0.2/HED_testlib_1.0.2_DataProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_1.0.2/HED_testlib_1.0.2_ObjectProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_1.0.2/HED_testlib_1.0.2_Prefixes.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_1.0.2/HED_testlib_1.0.2_Sources.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_1.0.2/HED_testlib_1.0.2_Structure.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_1.0.2/HED_testlib_1.0.2_Tag.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_1.0.2/HED_testlib_1.0.2_Unit.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_1.0.2/HED_testlib_1.0.2_UnitClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_1.0.2/HED_testlib_1.0.2_UnitModifier.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_1.0.2/HED_testlib_1.0.2_ValueClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.0.0",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.0.0/HED_testlib_2.0.0_AnnotationProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.0.0/HED_testlib_2.0.0_AnnotationPropertyExternal.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.0.0/HED_testlib_2.0.0_AttributeProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.0.0/HED_testlib_2.0.0_DataProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.0.0/HED_testlib_2.0.0_ObjectProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.0.0/HED_testlib_2.0.0_Prefixes.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.0.0/HED_testlib_2.0.0_Sources.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.0.0/HED_testlib_2.0.0_Structure.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.0.0/HED_testlib_2.0.0_Tag.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.0.0/HED_testlib_2.0.0_Unit.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.0.0/HED_testlib_2.0.0_UnitClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.0.0/HED_testlib_2.0.0_UnitModifier.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.0.0/HED_testlib_2.0.0_ValueClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.1.0",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.1.0/HED_testlib_2.1.0_AnnotationProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.1.0/HED_testlib_2.1.0_AnnotationPropertyExternal.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.1.0/HED_testlib_2.1.0_AttributeProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.1.0/HED_testlib_2.1.0_DataProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.1.0/HED_testlib_2.1.0_ObjectProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.1.0/HED_testlib_2.1.0_Prefixes.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.1.0/HED_testlib_2.1.0_Sources.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.1.0/HED_testlib_2.1.0_Structure.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.1.0/HED_testlib_2.1.0_Tag.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.1.0/HED_testlib_2.1.0_Unit.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.1.0/HED_testlib_2.1.0_UnitClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.1.0/HED_testlib_2.1.0_UnitModifier.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.1.0/HED_testlib_2.1.0_ValueClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.2.0",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.2.0/HED_testlib_2.2.0_AnnotationProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.2.0/HED_testlib_2.2.0_AnnotationPropertyExternal.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.2.0/HED_testlib_2.2.0_AttributeProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.2.0/HED_testlib_2.2.0_DataProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.2.0/HED_testlib_2.2.0_ObjectProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.2.0/HED_testlib_2.2.0_Prefixes.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.2.0/HED_testlib_2.2.0_Sources.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.2.0/HED_testlib_2.2.0_Structure.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.2.0/HED_testlib_2.2.0_Tag.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.2.0/HED_testlib_2.2.0_Unit.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.2.0/HED_testlib_2.2.0_UnitClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.2.0/HED_testlib_2.2.0_UnitModifier.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_2.2.0/HED_testlib_2.2.0_ValueClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_3.0.0",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_3.0.0/HED_testlib_3.0.0_AnnotationProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_3.0.0/HED_testlib_3.0.0_AnnotationPropertyExternal.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_3.0.0/HED_testlib_3.0.0_AttributeProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_3.0.0/HED_testlib_3.0.0_DataProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_3.0.0/HED_testlib_3.0.0_ObjectProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_3.0.0/HED_testlib_3.0.0_Prefixes.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_3.0.0/HED_testlib_3.0.0_Sources.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_3.0.0/HED_testlib_3.0.0_Structure.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_3.0.0/HED_testlib_3.0.0_Tag.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_3.0.0/HED_testlib_3.0.0_Unit.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_3.0.0/HED_testlib_3.0.0_UnitClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_3.0.0/HED_testlib_3.0.0_UnitModifier.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedtsv/HED_testlib_3.0.0/HED_testlib_3.0.0_ValueClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedwiki",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/testlib/hedwiki/HED_testlib_1.0.2.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedwiki/HED_testlib_2.0.0.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedwiki/HED_testlib_2.1.0.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedwiki/HED_testlib_2.2.0.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedwiki/HED_testlib_3.0.0.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedxml",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/testlib/hedxml/HED_testlib_1.0.2.xml",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedxml/HED_testlib_2.0.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedxml/HED_testlib_2.1.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedxml/HED_testlib_2.2.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/hedxml/HED_testlib_3.0.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/prerelease",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/testlib/prerelease/HED_testlib_4.0.0.json",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/prerelease/HED_testlib_4.0.0.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/prerelease/HED_testlib_4.0.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/prerelease/hedtsv",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/testlib/prerelease/hedtsv/HED_testlib_4.0.0",
+   "type": "tree"
+  },
+  {
+   "path": "library_schemas/testlib/prerelease/hedtsv/HED_testlib_4.0.0/HED_testlib_4.0.0_AnnotationProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/prerelease/hedtsv/HED_testlib_4.0.0/HED_testlib_4.0.0_AnnotationPropertyExternal.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/prerelease/hedtsv/HED_testlib_4.0.0/HED_testlib_4.0.0_AttributeProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/prerelease/hedtsv/HED_testlib_4.0.0/HED_testlib_4.0.0_DataProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/prerelease/hedtsv/HED_testlib_4.0.0/HED_testlib_4.0.0_ObjectProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/prerelease/hedtsv/HED_testlib_4.0.0/HED_testlib_4.0.0_Prefixes.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/prerelease/hedtsv/HED_testlib_4.0.0/HED_testlib_4.0.0_Sources.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/prerelease/hedtsv/HED_testlib_4.0.0/HED_testlib_4.0.0_Structure.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/prerelease/hedtsv/HED_testlib_4.0.0/HED_testlib_4.0.0_Tag.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/prerelease/hedtsv/HED_testlib_4.0.0/HED_testlib_4.0.0_Unit.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/prerelease/hedtsv/HED_testlib_4.0.0/HED_testlib_4.0.0_UnitClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/prerelease/hedtsv/HED_testlib_4.0.0/HED_testlib_4.0.0_UnitModifier.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "library_schemas/testlib/prerelease/hedtsv/HED_testlib_4.0.0/HED_testlib_4.0.0_ValueClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "lychee.toml",
+   "type": "blob"
+  },
+  {
+   "path": "pyproject.toml",
+   "type": "blob"
+  },
+  {
+   "path": "schema_versions.json",
+   "type": "blob"
+  },
+  {
+   "path": "schemas_latest_json",
+   "type": "tree"
+  },
+  {
+   "path": "schemas_latest_json/HEDLatest.json",
+   "type": "blob"
+  },
+  {
+   "path": "schemas_latest_json/HED_lang_Latest.json",
+   "type": "blob"
+  },
+  {
+   "path": "schemas_latest_json/HED_mouse_Latest.json",
+   "type": "blob"
+  },
+  {
+   "path": "schemas_latest_json/HED_score_Latest.json",
+   "type": "blob"
+  },
+  {
+   "path": "schemas_xml_unmerged",
+   "type": "tree"
+  },
+  {
+   "path": "schemas_xml_unmerged/HED8.0.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "schemas_xml_unmerged/HED8.1.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "schemas_xml_unmerged/HED8.2.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "schemas_xml_unmerged/HED8.3.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "schemas_xml_unmerged/HED8.4.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "schemas_xml_unmerged/HED8.5.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "schemas_xml_unmerged/HED_lang_1.0.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "schemas_xml_unmerged/HED_lang_1.1.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "schemas_xml_unmerged/HED_lang_1.2.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "schemas_xml_unmerged/HED_mouse_1.0.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "schemas_xml_unmerged/HED_score_1.0.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "schemas_xml_unmerged/HED_score_1.1.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "schemas_xml_unmerged/HED_score_1.2.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "schemas_xml_unmerged/HED_score_2.0.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "schemas_xml_unmerged/HED_score_2.1.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "schemas_xml_unmerged/HED_score_2.2.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "scripts",
+   "type": "tree"
+  },
+  {
+   "path": "scripts/README.md",
+   "type": "blob"
+  },
+  {
+   "path": "scripts/do_schema_release.py",
+   "type": "blob"
+  },
+  {
+   "path": "scripts/generate_schema_versions.py",
+   "type": "blob"
+  },
+  {
+   "path": "scripts/update_latest_json.py",
+   "type": "blob"
+  },
+  {
+   "path": "scripts/verify_branch.py",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema",
+   "type": "tree"
+  },
+  {
+   "path": "standard_schema/CHANGELOG.md",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/LICENSE",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/README.md",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedjson",
+   "type": "tree"
+  },
+  {
+   "path": "standard_schema/hedjson/HED8.4.0.json",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedjson/HED8.5.0.json",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv",
+   "type": "tree"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.3.0",
+   "type": "tree"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.3.0/HED8.3.0_AnnotationProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.3.0/HED8.3.0_AttributeProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.3.0/HED8.3.0_DataProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.3.0/HED8.3.0_ObjectProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.3.0/HED8.3.0_Structure.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.3.0/HED8.3.0_Tag.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.3.0/HED8.3.0_Unit.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.3.0/HED8.3.0_UnitClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.3.0/HED8.3.0_UnitModifier.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.3.0/HED8.3.0_ValueClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.4.0",
+   "type": "tree"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.4.0/HED8.4.0_AnnotationProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.4.0/HED8.4.0_AnnotationPropertyExternal.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.4.0/HED8.4.0_AttributeProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.4.0/HED8.4.0_DataProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.4.0/HED8.4.0_ObjectProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.4.0/HED8.4.0_Prefixes.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.4.0/HED8.4.0_Sources.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.4.0/HED8.4.0_Structure.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.4.0/HED8.4.0_Tag.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.4.0/HED8.4.0_Unit.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.4.0/HED8.4.0_UnitClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.4.0/HED8.4.0_UnitModifier.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.4.0/HED8.4.0_ValueClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.5.0",
+   "type": "tree"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.5.0/HED8.5.0_AnnotationProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.5.0/HED8.5.0_AnnotationPropertyExternal.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.5.0/HED8.5.0_AttributeProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.5.0/HED8.5.0_DataProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.5.0/HED8.5.0_ObjectProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.5.0/HED8.5.0_Prefixes.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.5.0/HED8.5.0_Sources.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.5.0/HED8.5.0_Structure.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.5.0/HED8.5.0_Tag.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.5.0/HED8.5.0_Unit.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.5.0/HED8.5.0_UnitClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.5.0/HED8.5.0_UnitModifier.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedtsv/HED8.5.0/HED8.5.0_ValueClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedwiki",
+   "type": "tree"
+  },
+  {
+   "path": "standard_schema/hedwiki/HED8.0.0.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedwiki/HED8.1.0.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedwiki/HED8.2.0.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedwiki/HED8.3.0.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedwiki/HED8.4.0.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedwiki/HED8.5.0.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedwiki/deprecated",
+   "type": "tree"
+  },
+  {
+   "path": "standard_schema/hedwiki/deprecated/HED7.2.0.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedwiki/deprecated/HED7.3.0.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedwiki/deprecated/HED8.0.0-alpha.1.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedwiki/deprecated/HED8.0.0-alpha.2.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedwiki/deprecated/HED8.0.0-alpha.3.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedwiki/deprecated/HED8.0.0-beta.1.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedxml",
+   "type": "tree"
+  },
+  {
+   "path": "standard_schema/hedxml/HED8.0.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedxml/HED8.0.0.xsd",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedxml/HED8.1.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedxml/HED8.2.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedxml/HED8.3.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedxml/HED8.4.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedxml/HED8.4.0.xsd",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedxml/HED8.5.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedxml/HEDLatest.xml",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedxml/deprecated",
+   "type": "tree"
+  },
+  {
+   "path": "standard_schema/hedxml/deprecated/HED1.3.xml",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedxml/deprecated/HED4.0.5.xml",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedxml/deprecated/HED5.2.3.xml",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedxml/deprecated/HED6.0.5.xml",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedxml/deprecated/HED7.0.1.xml",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedxml/deprecated/HED7.0.2.xml",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedxml/deprecated/HED7.0.3.xml",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedxml/deprecated/HED7.0.4.xml",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedxml/deprecated/HED7.0.5.xml",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedxml/deprecated/HED7.1.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedxml/deprecated/HED7.1.1.xml",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedxml/deprecated/HED7.1.2.xml",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedxml/deprecated/HED7.2.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedxml/deprecated/HED8.0.0-alpha.1.xml",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedxml/deprecated/HED8.0.0-alpha.2.xml",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedxml/deprecated/HED8.0.0-beta.1.xml",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/hedxml/deprecated/HED8.0.0-beta.1.xsd",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/prerelease",
+   "type": "tree"
+  },
+  {
+   "path": "standard_schema/prerelease/HED8.6.0.json",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/prerelease/HED8.6.0.mediawiki",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/prerelease/HED8.6.0.xml",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/prerelease/PRERELEASE_CHANGES.md",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/prerelease/PROPOSED.md",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/prerelease/hedtsv",
+   "type": "tree"
+  },
+  {
+   "path": "standard_schema/prerelease/hedtsv/HED8.6.0",
+   "type": "tree"
+  },
+  {
+   "path": "standard_schema/prerelease/hedtsv/HED8.6.0/HED8.6.0_AnnotationProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/prerelease/hedtsv/HED8.6.0/HED8.6.0_AnnotationPropertyExternal.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/prerelease/hedtsv/HED8.6.0/HED8.6.0_AttributeProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/prerelease/hedtsv/HED8.6.0/HED8.6.0_DataProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/prerelease/hedtsv/HED8.6.0/HED8.6.0_ObjectProperty.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/prerelease/hedtsv/HED8.6.0/HED8.6.0_Prefixes.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/prerelease/hedtsv/HED8.6.0/HED8.6.0_Sources.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/prerelease/hedtsv/HED8.6.0/HED8.6.0_Structure.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/prerelease/hedtsv/HED8.6.0/HED8.6.0_Tag.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/prerelease/hedtsv/HED8.6.0/HED8.6.0_Unit.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/prerelease/hedtsv/HED8.6.0/HED8.6.0_UnitClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/prerelease/hedtsv/HED8.6.0/HED8.6.0_UnitModifier.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "standard_schema/prerelease/hedtsv/HED8.6.0/HED8.6.0_ValueClass.tsv",
+   "type": "blob"
+  },
+  {
+   "path": "tests",
+   "type": "tree"
+  },
+  {
+   "path": "tests/__init__.py",
+   "type": "blob"
+  },
+  {
+   "path": "tests/test_do_schema_release.py",
+   "type": "blob"
+  },
+  {
+   "path": "tests/test_manifest_scripts.py",
+   "type": "blob"
+  },
+  {
+   "path": "tests/test_retired_ids.py",
+   "type": "blob"
+  },
+  {
+   "path": "tests/test_verify_branch.py",
+   "type": "blob"
+  }
+ ]
+}
