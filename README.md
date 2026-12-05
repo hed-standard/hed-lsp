@@ -102,11 +102,12 @@ The status bar always shows which engine is in use, while the extension is activ
 
 | Indicator | Meaning |
 |---|---|
-| `$(cloud) HED: hedtools.org` | Remote mode; the host of the engine your HED strings are sent to. The tooltip names the full URL and links the privacy statement. |
-| `$(device-desktop) HED: local` | Local mode; nothing is sent. |
-| `$(cloud-offline) HED: local (engine unreachable)` | Remote mode, but the engine could not answer, so the local engine answered; it returns to the remote text when the engine answers again. |
+| A cloud icon and `HED: hedtools.org` | Remote mode; the host of the engine your HED strings are sent to. The tooltip names the full URL and links the privacy statement. |
+| A computer icon and `HED: local` | Local mode; nothing is sent. |
+| A crossed-out cloud icon and `HED: hedtools.org (local fallback)` | Remote mode, but the engine could not answer, so the local engine answered; the tooltip gives the reason. Strings still go to the engine once it answers. The indicator returns to the remote text the first time in a session that the engine answers again, or when the settings change. |
+| A question mark icon and `HED: engine unknown` | The language server did not say which engine is in use, for example while it restarts. |
 
-The indicator shows the mode the language server actually uses, so a workspace setting of `remote` that is ignored (see below) never shows as remote.
+The indicator shows the mode the language server actually uses, so a workspace setting of `remote` that is ignored (see below) never shows as remote, and it is read again whenever the language server starts or restarts.
 Click it to open the engine settings.
 
 To keep your annotations on your computer, set:

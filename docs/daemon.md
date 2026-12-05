@@ -225,6 +225,7 @@ More strings than the limit get 400 `BATCH_TOO_LARGE`.
 - `valid` is true when no issue has the level `error`.
   A string with only warnings is valid.
 - Each issue has `code`, the HED error code; `level`, `error` or `warning`; `message`; and `bounds`, the start and end character offsets in the string when the issue points at a part of it.
+  A message names a library tag without its prefix, as the validator writes it (`Nonexistent-tag` for `la:Nonexistent-tag`), while `bounds` cover the prefixed tag as written; an issue whose tag cannot be told apart from another occurrence of the same name has no `bounds`.
 - `issueCount` is the number of issues found, and `valid` counts all of them, even those left out of `issues`.
 - `truncated` is true when an issue was left out or a message was cut.
   A string with no issues is never truncated.
