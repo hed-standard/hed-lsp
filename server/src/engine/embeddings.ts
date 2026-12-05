@@ -26,6 +26,16 @@ import { log } from './log.js';
 // Dynamic import for transformers.js (ES module)
 let pipeline: any = null;
 let extractor: any = null;
+/**
+ * The files of the model in the cache that the feature-extraction pipeline loads: the
+ * configuration, the tokenizer, and the weights of the quantization in use.
+ */
+const MODEL_CACHE_FILES = ['config.json', 'tokenizer.json', 'tokenizer_config.json', `onnx/model_${DTYPE}.onnx`];
+
+/** The settings object of transformers.js, once it has been imported. */
+let transformersEnv: { allowRemoteModels: boolean } | null = null;
+/** Aborted by `stopDownloads`, which ends every model download in flight. */
+let downloads = new AbortController();
 
 /**
  * Embedding entry for a HED tag.
@@ -135,6 +145,8 @@ class EmbeddingsManager {
 	private progressCallback: ProgressCallback | null = null;
 	private threads: number | undefined = undefined;
 	private allowDownload = true;
+	/** Set by `stopDownloads` until downloads are allowed again by `setRuntimeOptions`. */
+	private downloadsStopped = false;
 
 	/**
 	 * Set how the model is loaded. The options apply the next time the model loads; a model that is
@@ -149,6 +161,37 @@ class EmbeddingsManager {
 		}
 		this.threads = threads;
 		this.allowDownload = allowDownload;
+		this.downloadsStopped = !allowDownload && this.downloadsStopped;
+	}
+
+	/**
+	 * End every model download now, including one in flight, and allow none until
+	 * `setRuntimeOptions` allows downloads again. A load that was downloading fails and resolves
+	 * false, without an error report; a file only partly written is removed by transformers.js,
+	 * which writes each file under a temporary name and renames it when it is complete.
+	 */
+	stopDownloads(): void {
+		this.allowDownload = false;
+		this.downloadsStopped = true;
+		if (transformersEnv) {
+			transformersEnv.allowRemoteModels = false;
+		}
+		downloads.abort();
+		downloads = new AbortController();
+	}
+
+	/** Whether a load of the model is running, which may be downloading it. */
+	isLoading(): boolean {
+		return this.loading !== null;
+	}
+
+	/**
+	 * Whether every file the model needs is in the cache. transformers.js writes each file under a
+	 * temporary name and renames it when it is complete, so a file present is a complete file.
+	 */
+	isModelCacheComplete(): boolean {
+		const modelDir = path.join(this.getCacheDir(), ...this.config.modelId.split('/'));
+		return MODEL_CACHE_FILES.every((file) => fs.existsSync(path.join(modelDir, file)));
 	}
 
 	/**
@@ -195,21 +238,31 @@ class EmbeddingsManager {
 			// Use ~/.cache/huggingface/hub as the single cache location
 			const cacheDir = this.getCacheDir();
 			if (transformers.env) {
+				transformersEnv = transformers.env;
 				transformers.env.cacheDir = cacheDir;
 				transformers.env.allowRemoteModels = this.allowDownload;
+				// Every model file is fetched through here, so `stopDownloads` can end a download in flight.
+				transformers.env.fetch = (input: Parameters<typeof fetch>[0], init?: RequestInit) =>
+					fetch(input, {
+						...init,
+						signal: init?.signal ? AbortSignal.any([init.signal, downloads.signal]) : downloads.signal,
+					});
 				log.info(`[HED Embeddings] Cache directory: ${cacheDir}`);
 			}
 
 			// Track download progress
+			const allowDownload = this.allowDownload;
 			let lastProgress = 0;
 			const progressHandler = (data: { status: string; progress?: number; file?: string }) => {
 				if (data.status === 'progress' && data.progress !== undefined) {
 					const progress = Math.round(data.progress);
 					if (progress !== lastProgress && progress % 5 === 0) {
 						lastProgress = progress;
+						// transformers.js reports reading a cached file the same way as downloading one; with
+						// downloads off every file comes from the cache, so that progress is loading.
 						this.progressCallback?.({
-							status: 'downloading',
-							message: `Downloading model: ${progress}%`,
+							status: allowDownload ? 'downloading' : 'loading',
+							message: `${allowDownload ? 'Downloading' : 'Loading cached'} model: ${progress}%`,
 							progress,
 						});
 					}
@@ -236,6 +289,11 @@ class EmbeddingsManager {
 			});
 			return true;
 		} catch (error) {
+			if (this.downloadsStopped && /abort/i.test(`${(error as Error)?.name} ${error}`)) {
+				// The caller stopped the download on purpose; that is not an error to show.
+				log.info('[HED Embeddings] Model download stopped');
+				return false;
+			}
 			log.error('[HED Embeddings] Failed to load model:', error);
 			this.progressCallback?.({
 				status: 'error',
