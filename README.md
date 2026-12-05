@@ -98,6 +98,17 @@ The extension validates HED strings and suggests tags with a HED engine, and `he
 
 Completion, hover, and Go to Definition always use the local schema, in both modes.
 
+The status bar always shows which engine is in use, while the extension is active:
+
+| Indicator | Meaning |
+|---|---|
+| `$(cloud) HED: hedtools.org` | Remote mode; the host of the engine your HED strings are sent to. The tooltip names the full URL and links the privacy statement. |
+| `$(device-desktop) HED: local` | Local mode; nothing is sent. |
+| `$(cloud-offline) HED: local (engine unreachable)` | Remote mode, but the engine could not answer, so the local engine answered; it returns to the remote text when the engine answers again. |
+
+The indicator shows the mode the language server actually uses, so a workspace setting of `remote` that is ignored (see below) never shows as remote.
+Click it to open the engine settings.
+
 To keep your annotations on your computer, set:
 
 ```json

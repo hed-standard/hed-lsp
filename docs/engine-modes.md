@@ -60,7 +60,9 @@ A `Retry-After` is honored up to 10 minutes.
 Pauses are kept per route, `/v1/validate` and `/v1/suggest`, and per schema for the schema reasons, so a refused suggestion request, such as one that meets a busy semantic queue or a semantic rate limit, never pauses validation.
 
 The language server sends the client one `hed/engineFallback` notification per session, with `url`, `reason`, and `message`, the first time the local engine answers in remote mode.
-The extension shows it in the status bar for a minute; clicking it opens the engine settings.
+When a remote request succeeds again after that, the server sends one `hed/engineRecovered` notification, with `url`.
+The extension's status bar indicator, which always shows the engine in use (from `hed/engineMode`), switches to `local (engine unreachable)` on the fallback and back to the remote engine on the recovery or on a settings change; clicking it opens the engine settings.
+Each session has at most one fallback notification and one recovery notification, so a later failure in the same session is in the log only.
 
 Inside a remote answer, a string the engine did not validate in full is validated locally: a string longer than the 4096 characters the daemon accepts, an item that failed on its own, or an item whose issues the daemon cut to its output limits.
 A suggestion query that is blank or longer than 512 characters, or that failed on its own, is answered locally too.
