@@ -58,7 +58,7 @@ export async function validateDocument(
 /**
  * Convert a validation issue to an LSP diagnostic.
  */
-function issueToDiagnostic(issue: ValidationIssue, region: HedRegion, document: TextDocument): Diagnostic {
+export function issueToDiagnostic(issue: ValidationIssue, region: HedRegion, document: TextDocument): Diagnostic {
 	let range: Range;
 
 	if (issue.bounds) {
