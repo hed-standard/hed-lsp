@@ -19,8 +19,16 @@
 
 import * as crypto from 'node:crypto';
 import * as http from 'node:http';
+import * as path from 'node:path';
 import { TextDecoder } from 'node:util';
-import { findSuggestions, type SemanticStep, setLogger, type ValidationIssue, validate } from '../engine/index.js';
+import {
+	findSuggestions,
+	type SemanticStep,
+	schemaManager,
+	setLogger,
+	type ValidationIssue,
+	validate,
+} from '../engine/index.js';
 import {
 	type DaemonConfig,
 	MIN_ISSUE_MESSAGE_CHARS,
@@ -62,6 +70,7 @@ import {
 	type ValidateResponse,
 	type ValidateResult,
 } from './protocol.js';
+import { ReleaseWatcher } from './schemaReleases.js';
 import { SchemaRegistry } from './schemas.js';
 import { type SemanticBackoff, SemanticGate, SemanticService, semanticStatusOf } from './semantic.js';
 
@@ -83,6 +92,11 @@ export interface DaemonOptions {
 	version?: string;
 	/** Retry timing for a failed semantic warm-up. Defaults to 30 seconds doubling to 15 minutes. */
 	semanticBackoff?: SemanticBackoff;
+	/**
+	 * The fetch used to discover released schemas in auto mode. Defaults to the global fetch at the
+	 * time of each request; a test passes one that refuses, to stand for a GitHub outage.
+	 */
+	discoveryFetch?: typeof fetch;
 }
 
 export interface Daemon {
@@ -649,7 +663,30 @@ export function createDaemon(config: DaemonConfig, options: DaemonOptions = {}):
 	const previousSink = setLogger(engineSink(logger));
 	const startedAt = performance.now();
 	const version = options.version ?? readPackageVersion(__dirname);
-	const registry = new SchemaRegistry(config, { now: options.now, logger });
+	// Auto mode: released schemas are discovered, and the schema files hed-validator fetches are kept
+	// on disk, so both survive a GitHub outage and a restart.
+	const auto = config.schemaSource === 'auto';
+	const releases = auto
+		? new ReleaseWatcher({
+				file: path.join(config.cacheDir, 'releases.json'),
+				periodMs: config.schemaRefreshHours * 3_600_000,
+				fetchImpl: options.discoveryFetch,
+				onDiscovered: (parts) => {
+					logger.info('released schemas discovered', { parts: parts.length });
+					if (!closing) {
+						void registry.releasesDiscovered();
+					}
+				},
+				onFailed: (message) => logger.warn('released schemas not discovered; the last list stays', { detail: message }),
+			})
+		: undefined;
+	const undoDownloads = auto
+		? schemaManager.persistDownloads(path.join(config.cacheDir, 'schemas'), {
+				timeoutMs: config.schemaLoadTimeoutMs,
+				onWriteError: (message) => logger.warn('schema file not kept on disk', { detail: message }),
+			})
+		: () => undefined;
+	const registry = new SchemaRegistry(config, { now: options.now, logger, releases });
 	const semantic = new SemanticService(config, { logger, backoff: options.semanticBackoff });
 	const clock = options.now ?? monotonicNow;
 	// Per-client buckets, by unit of text: one for everything, one more for what runs semantic search.
@@ -675,8 +712,15 @@ export function createDaemon(config: DaemonConfig, options: DaemonOptions = {}):
 	const working = new Set<Promise<unknown>>();
 	let closing = false;
 
-	// Preload runs in the background; every failure is recorded in the registry and the log.
-	const preload = (): Promise<void> => registry.preload();
+	// Preload runs in the background; every failure is recorded in the registry and the log. In auto
+	// mode it also starts the discovery of released schemas, with the list kept on disk known at once.
+	const preload = (): Promise<void> => {
+		if (releases && !closing) {
+			releases.start();
+			void registry.advanceDefault();
+		}
+		return registry.preload();
+	};
 	if (options.autoPreload ?? true) {
 		void preload();
 	}
@@ -691,7 +735,7 @@ export function createDaemon(config: DaemonConfig, options: DaemonOptions = {}):
 			status,
 			version,
 			commit: config.commit,
-			schemas: { default: registry.defaultSpec, degraded },
+			schemas: { default: registry.defaultSpec, degraded, ...registry.releaseStatus() },
 			semantic: semantic.snapshot(),
 			uptimeSeconds: Math.floor((performance.now() - startedAt) / 1000),
 		};
@@ -704,6 +748,7 @@ export function createDaemon(config: DaemonConfig, options: DaemonOptions = {}):
 			apiVersion: API_VERSION,
 			default: registry.defaultSpec,
 			schemas: registry.list(),
+			...registry.releaseStatus(),
 		};
 		return { status: 200, body };
 	}
@@ -737,16 +782,17 @@ export function createDaemon(config: DaemonConfig, options: DaemonOptions = {}):
 	 * each. The request costs the larger of that and what the door took, never more than the burst,
 	 * so the general bucket pays only what is left after the door, and an empty batch is not free.
 	 * When the request will run semantic search, the full number of units is charged against the
-	 * semantic bucket as well. Both buckets are checked before either is charged. A charge is for the
-	 * request, not for its result: a refusal keeps everything the request has paid, the door
-	 * included, and throws RATE_LIMITED. Its wait is the time after which the same request would pass,
-	 * which counts the door that an attempt pays again.
+	 * semantic bucket as well. `schemaUnits`, what loading the request's schema costs (see
+	 * `SchemaRegistry.loadCost`), is added to the general bucket only. Both buckets are checked before
+	 * either is charged. A charge is for the request, not for its result: a refusal keeps everything
+	 * the request has paid, the door included, and throws RATE_LIMITED. Its wait is the time after
+	 * which the same request would pass, which counts the door that an attempt pays again.
 	 */
-	function charge(ctx: RequestContext, units: number, semanticSearch: boolean): void {
+	function charge(ctx: RequestContext, units: number, semanticSearch: boolean, schemaUnits = 0): void {
 		const now = clock();
 		const bucket = clients.get(ctx.client, now);
 		const cost = Math.max(1, units);
-		const total = Math.min(cost, bucket.items.burst);
+		const total = Math.min(cost + schemaUnits, bucket.items.burst);
 		const extra = Math.max(0, total - ctx.doorUnits);
 		const general = bucket.items.check(extra, now);
 		const semanticCheck: TakeResult = semanticSearch ? bucket.semantic.check(cost, now) : { allowed: true };
@@ -807,7 +853,18 @@ export function createDaemon(config: DaemonConfig, options: DaemonOptions = {}):
 			});
 		}
 		const spec = registry.resolve(body.schema);
-		charge(ctx, batchCost(strings, config.chargeCharsPerUnit), false);
+		registry.assertLoadBudget(spec);
+		charge(ctx, batchCost(strings, config.chargeCharsPerUnit), false, registry.loadCost(spec));
+		const release = registry.lease(spec);
+		try {
+			return await validateEach(strings, ctx, spec);
+		} finally {
+			release();
+		}
+	}
+
+	/** Validate the strings one at a time against a leased spec, so a timeout can stop between two. */
+	async function validateEach(strings: unknown[], ctx: RequestContext, spec: string): Promise<Reply> {
 		const used = await abortable(registry.ensure(spec), ctx.signal);
 		ctx.schemaUsed = used;
 
@@ -876,16 +933,22 @@ export function createDaemon(config: DaemonConfig, options: DaemonOptions = {}):
 		if (wantsSemantic) {
 			ctx.semanticStatus = semanticStatus;
 		}
-		charge(ctx, batchCost(queries, config.chargeCharsPerUnit), runSemantic);
-		const used = await abortable(registry.ensure(spec), ctx.signal);
-		ctx.schemaUsed = used;
-
-		// Semantic requests take turns: one slot, a queue behind it, and the wait counts toward the timeout.
-		const releaseSlot = runSemantic ? await semanticGate.acquire(ctx.signal) : undefined;
+		registry.assertLoadBudget(spec);
+		charge(ctx, batchCost(queries, config.chargeCharsPerUnit), runSemantic, registry.loadCost(spec));
+		const release = registry.lease(spec);
 		try {
-			return await suggestEach(queries, ctx, { spec, used, top, runSemantic, wantsSemantic, semanticStatus });
+			const used = await abortable(registry.ensure(spec), ctx.signal);
+			ctx.schemaUsed = used;
+
+			// Semantic requests take turns: one slot, a queue behind it, and the wait counts toward the timeout.
+			const releaseSlot = runSemantic ? await semanticGate.acquire(ctx.signal) : undefined;
+			try {
+				return await suggestEach(queries, ctx, { spec, used, top, runSemantic, wantsSemantic, semanticStatus });
+			} finally {
+				releaseSlot?.();
+			}
 		} finally {
-			releaseSlot?.();
+			release();
 		}
 	}
 
@@ -1201,6 +1264,7 @@ export function createDaemon(config: DaemonConfig, options: DaemonOptions = {}):
 	async function close(graceMs = 10_000): Promise<void> {
 		closing = true;
 		semantic.stop();
+		releases?.stop();
 		await new Promise<void>((resolve) => {
 			const timer = setTimeout(() => {
 				// Past the grace, the work still running is told to stop, and its connections are closed.
@@ -1230,6 +1294,7 @@ export function createDaemon(config: DaemonConfig, options: DaemonOptions = {}):
 			}),
 		]);
 		clearTimeout(waitTimer);
+		undoDownloads();
 		setLogger(previousSink);
 	}
 

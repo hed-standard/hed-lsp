@@ -94,6 +94,7 @@ export function run(): void {
 			version,
 			commit: config.commit,
 			semantic: config.semantic,
+			schemas: config.schemaSource,
 		});
 		void daemon.preload();
 	});

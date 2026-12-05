@@ -216,6 +216,7 @@ describe('daemon boundary', () => {
 				'log.ts',
 				'main.ts',
 				'protocol.ts',
+				'schemaReleases.ts',
 				'schemas.ts',
 				'semantic.ts',
 				'server.ts',
