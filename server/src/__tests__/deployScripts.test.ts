@@ -445,14 +445,15 @@ describe('hed-lsp.env.example', () => {
 		.filter((line) => /^HED_LSP_[A-Z0-9_]+=/.test(line))
 		.map((line) => line.split('=') as [string, string]);
 
-	it('lists documented daemon settings with their defaults, so a fresh copy changes nothing', () => {
+	it('lists documented daemon settings with their defaults, except the schemas in auto mode', () => {
 		const daemonSettings = settings.filter(([name]) => name !== 'HED_LSP_IMAGE_ID');
 		const fromFile = loadConfig(Object.fromEntries(daemonSettings));
 		const defaults = loadConfig({});
 		const documented = fs.readFileSync(path.join(ROOT, 'docs', 'daemon.md'), 'utf-8');
 
 		// The image turns the download off with HED_LSP_MODEL_DOWNLOAD=0; the program's own default is on.
-		expect(fromFile).toEqual({ ...defaults, modelDownload: false });
+		// The host serves released schemas (HED_LSP_SCHEMAS=auto) with a default that follows them.
+		expect(fromFile).toEqual({ ...defaults, modelDownload: false, schemaSource: 'auto', defaultSchemaAuto: true });
 		expect(daemonSettings.length).toBeGreaterThanOrEqual(10);
 		for (const [name] of daemonSettings) {
 			expect(documented, name).toContain(`\`${name.replace('HED_LSP_', '')}\``);

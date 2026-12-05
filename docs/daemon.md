@@ -84,7 +84,14 @@ Health is exempt from every limit when the request has no body, so a probe never
  "status": "ok",
  "version": "0.4.0",
  "commit": "abc1234",
- "schemas": { "default": "8.5.0", "degraded": [] },
+ "schemas": {
+  "default": "8.5.0",
+  "degraded": [],
+  "source": "static",
+  "checkedAt": null,
+  "lastError": null,
+  "released": []
+ },
  "semantic": {
   "state": "disabled",
   "failures": 0,
@@ -99,14 +106,19 @@ Health is exempt from every limit when the request has no body, so a probe never
 | `status` | `ok`; `degraded`, which is still 200, when the default schema runs on the bundled fallback or an allowlisted schema has failed; `starting`, which is 503 with `Retry-After: 1`, until the default schema has loaded or failed |
 | `commit` | The source revision the image was built from, or `unknown` |
 | `schemas.degraded` | The allowlisted schema specs that failed or run on the fallback |
+| `schemas.source` | `static` when only the allowlist is served; `auto` when released schemas are served as well (see [Released schemas](#released-schemas-auto-mode)) |
+| `schemas.checkedAt` | When the released schemas were last discovered, as an ISO 8601 time; `null` in static mode or before the first discovery |
+| `schemas.lastError` | The last failed discovery and any part that failed its canary, or `null` |
+| `schemas.released` | The released parts discovered, such as `8.5.0` and `lang_1.2.0`; empty in static mode |
 | `semantic.state` | `disabled`, `loading`, `ready`, or `unavailable`; see [Semantic search](#semantic-search) |
 | `semantic.failures` | Failed warm-ups in a row |
 
 ### `GET /v1/schemas`
 
-Lists the allowlist with the load state of each schema.
+Lists the allowlist with the load state of each schema, and in auto mode the specs loaded on demand after it, from the least to the most recently used.
 `used` differs from `spec` when the bundled fallback ran.
 A failed schema carries `retryAfterSeconds`, the time until a request may try it again.
+The response also carries `source`, `checkedAt`, `lastError`, and `released`, with the same meaning as in health.
 
 ```json
 {
@@ -119,7 +131,11 @@ A failed schema carries `retryAfterSeconds`, the time until a request may try it
   { "spec": "8.5.0,sc:score_2.2.0", "status": "loaded", "used": "8.5.0,sc:score_2.2.0" },
   { "spec": "8.4.0", "status": "loaded", "used": "8.4.0" },
   { "spec": "8.3.0", "status": "loaded", "used": "8.3.0" }
- ]
+ ],
+ "source": "static",
+ "checkedAt": null,
+ "lastError": null,
+ "released": []
 }
 ```
 
@@ -136,6 +152,34 @@ A value of another type gets 400 `INVALID_REQUEST`, and a spec outside the allow
 A `schema` longer than 256 characters, or an array whose parts joined with commas are longer, gets 400 `UNKNOWN_SCHEMA` as well, without being parsed, because parsing costs time in proportion to its length.
 The longest default entry is 49 characters.
 The response names the schema as `schema: { requested, used }`.
+
+#### Released schemas (auto mode)
+
+<!-- cspell:words hedxml testlib -->
+
+With `HED_LSP_SCHEMAS=auto` the daemon also serves any combination of released hed-schemas parts, and follows new releases without a code change, an image, or a deploy.
+The allowlist above stays: it is loaded at startup and never evicted.
+
+- A part is released when its file is in `standard_schema/hedxml/` (`HED<version>.xml`) or in `library_schemas/<library>/hedxml/` (`HED_<library>_<version>.xml`) of hed-standard/hed-schemas on `main`.
+  The `Latest` files, `deprecated/` and `prerelease/` directories, and the test library are not releases, and a library without a `hedxml` directory has none.
+- The daemon lists them with one request to the GitHub trees API at startup and every `SCHEMA_REFRESH_HOURS` hours, with a 10 second timeout.
+  The host's unauthenticated quota, 60 requests an hour, is shared with other tools, and one request a day leaves it nearly whole.
+  A discovery that fails keeps the last good list, and `lastError` says why.
+- A spec is accepted when every part is released or in the allowlist, it names at most one standard version and at most `MAX_LIBRARIES` libraries, and each prefix is 1 to 8 lowercase letters or none, such as `8.5.0,lg:lang_1.2.0`.
+  Parts that share a prefix, or that have none, are merged, which needs the same `withStandard`: `8.5.0,lang_1.2.0` is served, and `8.4.0,lang_1.2.0` is refused when it first loads.
+  A refused spec gets 400 `UNKNOWN_SCHEMA` with the reason in `details.reason`.
+- The parts are sorted for the cache key, so `schema.requested` names the spec in that order, such as `8.5.0,lg:lang_1.2.0`.
+- A spec outside the allowlist loads on first use, and at most `MAX_SCHEMAS` such specs stay loaded; past that, the least recently used one that no request is using is evicted.
+  Concurrent requests for a spec that is loading share one load.
+  A request whose spec is not loaded pays `SCHEMA_LOAD_COST` units more (see [How requests are charged](#how-requests-are-charged)).
+- A part outside the allowlist is served only after a canary: the part loads on its own, as itself and not as a fallback; one tag of the standard schema and one tag of its library each validate without an error; and an unknown tag gives one.
+  A part that fails stays refused until the daemon restarts, and `lastError` names it.
+- With `DEFAULT_SCHEMA=auto` the default starts at `8.5.0` and moves to the newest released standard version of the same major once that version passes its canary and loads.
+  A new major is never adopted at run time.
+- The schema files fetched from GitHub are kept in `CACHE_DIR/schemas/`, and the discovered list in `CACHE_DIR/releases.json`, both written atomically.
+  A released file never changes, so a file on disk is used without asking GitHub, and during an outage the daemon serves every schema it fetched once and the last list it discovered.
+
+The language server and the `hed-suggest` command are unchanged: they serve the versions they are given and keep no disk cache.
 
 ### `POST /v1/validate`
 
@@ -238,7 +282,7 @@ Its `status` says what happened to semantic search; see [Semantic search](#seman
 | 400 | `INVALID_REQUEST` | The body is not an object, or a field has the wrong type or value |
 | 400 | `UNKNOWN_FIELD` | The body has a field the endpoint does not define |
 | 400 | `BATCH_TOO_LARGE` | More items than `MAX_STRINGS`, `MAX_QUERIES`, or `MAX_SEMANTIC_QUERIES` |
-| 400 | `UNKNOWN_SCHEMA` | The schema is not in the allowlist; `details.allowed` lists them |
+| 400 | `UNKNOWN_SCHEMA` | The schema is not in the allowlist; `details.allowed` lists them, and in auto mode `details.reason` says why the spec is refused |
 | 404 | `NOT_FOUND` | No such path |
 | 405 | `METHOD_NOT_ALLOWED` | Wrong method for the path; the `Allow` header lists the right ones |
 | 408 | `REQUEST_TIMEOUT` | The body was still incomplete `BODY_TIMEOUT_MS` after the headers; the connection is closed |
@@ -268,9 +312,14 @@ The values below are starting values chosen to keep one shared machine safe, and
 | `HOST` | `127.0.0.1` (the image: `0.0.0.0`) | Address to listen on |
 | `PORT` | `38530` | Port to listen on; `0` picks a free one |
 | `TRUSTED_PROXIES` | `127.0.0.1,::1` | Addresses whose `X-Forwarded-For` header is believed; an empty value trusts no one |
-| `SCHEMAS` | the five schemas above, separated by `;` | The allowlist |
-| `DEFAULT_SCHEMA` | `8.5.0` | The allowlisted schema used when a request names none |
-| `SCHEMA_LOAD_TIMEOUT_MS` | `60000` | How long one schema load may take; the validator's own fetch has no timeout |
+| `SCHEMAS` | the six schemas above, separated by `;` | The allowlist, or `auto` for the six schemas above and any combination of released parts |
+| `DEFAULT_SCHEMA` | `8.5.0` | The allowlisted schema used when a request names none; with `SCHEMAS=auto` it may be `auto`, which follows the newest released standard version of its major |
+| `SCHEMA_LOAD_TIMEOUT_MS` | `60000` | How long one schema load may take; in auto mode, also the timeout of each schema file fetch |
+| `SCHEMA_REFRESH_HOURS` | `24` | Hours between two discoveries of the released schemas in auto mode; 1 to 596 |
+| `MAX_SCHEMAS` | `8` | Specs outside the allowlist kept loaded in auto mode, besides the allowlist |
+| `MAX_LIBRARIES` | `4` | Libraries one spec may name in auto mode |
+| `SCHEMA_LOAD_COST` | `50` | Units a request pays, in auto mode, when its spec is outside the allowlist and not loaded |
+| `CACHE_DIR` | `~/.cache/hed-lsp` | Where auto mode keeps the fetched schema files and the discovered list; an absolute path |
 | `SEMANTIC` | `0` | `1` turns on semantic search |
 | `ONNX_THREADS` | `1` | Threads for the Open Neural Network Exchange (ONNX) runtime that runs the embedding model |
 | `MODEL_DOWNLOAD` | `1` (the image: `0`) | Whether the daemon may download the embedding model |
@@ -319,6 +368,8 @@ Each client has a bucket of units that refills at `RATE_ITEMS_PER_SEC` up to `RA
 - A request that costs more than the burst is charged the whole burst, so it can pass from a full bucket.
   At the defaults, 100 strings of 4096 characters cost 1600 units, are charged 1000, and can be sent about once every 10 seconds.
 - A request that asks for semantic search and runs it is charged the same number of units against the semantic bucket as well.
+- In auto mode, a request whose spec is outside the allowlist and not loaded pays `SCHEMA_LOAD_COST` units more, against the general bucket only, because a load takes far longer than a string.
+  Requests that wait for the same load each pay it.
 - Nothing is refunded.
   A charge is for the request and not for its result, so a request that is refused for its rate, its schema, a full queue, a timeout, or a daemon that is busy or starting keeps what it paid, the door included.
   A client that is over its rate gets 429 `RATE_LIMITED` with `Retry-After`, the whole seconds after which the same request would pass, counting the door that the next attempt pays again.
@@ -404,6 +455,7 @@ The language server and the `hed-suggest` command print the detail after the tex
 - IP addresses exist only in the in-memory rate table.
   An entry is dropped after 10 minutes without a request, the table is bounded by `MAX_CLIENTS`, and nothing is written to disk.
 - The daemon stores nothing else about a request.
+  In auto mode it writes schema files and the list of released schemas to `CACHE_DIR`, which hold nothing of a request.
 
 A reverse proxy in front of the daemon, such as Apache, has its own logs, and they follow that server's policy.
 
@@ -489,9 +541,11 @@ The check sends as one extra client address, so it does not spend the rate budge
   The staged close of RFC 9112 section 9.6, which stops writing, waits for the client to read the answer, and then closes, is not implemented: Node does not expose it, and taking over the socket would bypass Node's own handling of the connection.
 - The language server has the same quadratic output for a long string in a document: a string of n open parentheses makes about n + 2 diagnostics that each quote the string.
   The daemon bounds its answer, and the language server does not; that is outside this change.
-- If GitHub cannot be reached when the daemon starts, the default schema `8.5.0` is served by the bundled 8.4.0, and the response says so in `used`, until the daemon restarts, because the engine keeps the fallback.
+- In static mode, if GitHub cannot be reached when the daemon starts, the default schema `8.5.0` is served by the bundled 8.4.0, and the response says so in `used`, until the daemon restarts, because the engine keeps the fallback.
   Only the exact schema `8.5.0` has a fallback.
   The three specs of 8.5.0 with libraries are refused until GitHub is reachable again and their backoff, 30 seconds doubling to 10 minutes, has passed.
+- In auto mode the same holds for a schema file that was never fetched, or a cache volume that is empty, and the release list is empty until the first discovery succeeds, so only the allowlist is served.
+  Which parts passed their canary is kept in memory only, so after a restart each part outside the allowlist runs its canary again on first use, from the files on disk.
 - Semantic suggestions come from the index built for 8.5.0 with SCORE and LANG, whichever schema the request names, and a library tag appears without its prefix.
   Both are known defects of the semantic step and are outside this change.
 - Semantic inference runs on the main thread.

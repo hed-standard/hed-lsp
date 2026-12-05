@@ -35,7 +35,8 @@ graph LR
 | Container | `hed-lsp`, restart policy `unless-stopped`, started by `deploy/hedtools/deploy.sh` from an image ID |
 | Network | `hed-lsp`, subnet 172.30.56.0/24, gateway 172.30.56.1 |
 | Trusted proxy | `HED_LSP_TRUSTED_PROXIES=172.30.56.1`, the gateway, which is the address Apache's requests reach the container from |
-| Model cache | volume `hed-lsp-cache`, mounted at `/home/node/.cache` |
+| Model cache | volume `hed-lsp-cache`, mounted at `/home/node/.cache`; it also holds the schema files and the release list of auto mode, in `/home/node/.cache/hed-lsp` |
+| Schemas | `HED_LSP_SCHEMAS=auto` and `HED_LSP_DEFAULT_SCHEMA=auto` in `hed-lsp.env`: the six default schemas and any combination of released parts, with new releases found once a day; see Released schemas in [HTTP Daemon](./daemon.md) |
 | State | `~/hed-lsp-state/`: `hed-lsp.env` (the settings), `previous-image-id` (the last good image, for `deploy.sh --rollback`), `images/` (gzipped image tarballs), `results/` (measurements) |
 | Repository clone | `~/hed-lsp`, which supplies the scripts and the harness corpus `server/eval/hed-examples-pairs.json` |
 | Limits | `--cpus 0.5`, `--cpu-shares 512`, `--memory 1g` (semantic search off) or `3g` (on), equal `--memory-swap`, `--pids-limit 256` |

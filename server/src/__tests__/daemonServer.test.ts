@@ -54,7 +54,7 @@ describe('GET /v1/health', () => {
 			status: 'ok',
 			version: expect.stringMatching(/^\d+\.\d+\.\d+/),
 			commit: 'abc1234',
-			schemas: { default: BUNDLED, degraded: [] },
+			schemas: { default: BUNDLED, degraded: [], source: 'static', checkedAt: null, lastError: null, released: [] },
 			semantic: { state: 'disabled', failures: 0, index: '8.5.0,sc:score_2.1.0,la:lang_1.1.0' },
 			uptimeSeconds: expect.any(Number),
 		});
@@ -142,6 +142,10 @@ describe('GET /v1/schemas', () => {
 				{ spec: BUNDLED, status: 'loaded', used: BUNDLED },
 				{ spec: BUNDLED_WITH_LIBRARIES, status: 'loaded', used: BUNDLED_WITH_LIBRARIES },
 			],
+			source: 'static',
+			checkedAt: null,
+			lastError: null,
+			released: [],
 		});
 	});
 
