@@ -137,7 +137,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh pr list --repo "$GITHUB_REPOSITORY" --state closed --base main --limit 200 \
-            --json number,headRefName,mergedAt,body > "$RUNNER_TEMP/closed.json"
+            --json number,headRefName,mergedAt,body,isCrossRepository,author > "$RUNNER_TEMP/closed.json"
 
       # Exit status 0 is current or raise, 1 a part that does not load, anything else a broken run. The outcome
       # must be one of the three and agree with the status, or the step fails.
@@ -221,41 +221,81 @@ jobs:
           fi
           test "$(jq -r .outcome releases.json)" = "$OUTCOME"
 
-      - name: Open the pull request that raises the floor
-        if: env.OUTCOME == 'raise'
+      # Only a pull request the workflow opened counts: from a branch of this repository, by the workflow token.
+      # A fork can name its branch bot/schema-floor-* too.
+      - name: Find an open raise pull request
+        id: open
+        if: env.OUTCOME == 'raise' && env.SUPPRESSED == ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if [ -n "$SUPPRESSED" ]; then
-            echo "A person closed #$SUPPRESSED, which proposed the same lists; nothing to do until a newer release."
-            exit 0
-          fi
           { echo; echo "Run: $RUN_URL"; } >> "$RUNNER_TEMP/out/releases.md"
-          open="$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --base main --limit 100 --json number,headRefName \
-            --jq '[.[] | select(.headRefName | startswith("bot/schema-floor-"))][0].number // empty')"
-          if [ -n "$open" ]; then
-            gh pr comment "$open" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/out/releases.md"
-            exit 0
-          fi
-          cp -R "$RUNNER_TEMP/out/files/." .
-          changed="$(git status --porcelain | awk '{print $2}' | sort)"
-          expected="$(printf '%s\n' server/src/__tests__/daemonConfig.test.ts server/src/daemon/config.ts server/src/engine/schemaManager.ts)"
-          if [ "$changed" != "$expected" ]; then
-            echo "::error::the raise changes other files than the three lists: $changed"
+          number="$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --base main --limit 100 \
+            --json number,headRefName,isCrossRepository,author \
+            --jq '[.[] | select((.headRefName | startswith("bot/schema-floor-")) and .isCrossRepository == false and .author.login == "app/github-actions")][0].number // empty')"
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      - name: Comment on the open raise pull request
+        if: steps.open.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ steps.open.outputs.number }}
+        run: gh pr comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/out/releases.md"
+
+      - name: Apply the raise
+        if: steps.open.outcome == 'success' && steps.open.outputs.number == ''
+        run: cp -R "$RUNNER_TEMP/out/files/." .
+
+      # At least one file changed, each one a modified, tracked list file: a standard-only raise leaves
+      # schemaManager.ts as it is. An untracked file or any other path stops the job.
+      - name: Check the changed files
+        if: steps.open.outcome == 'success' && steps.open.outputs.number == ''
+        run: |
+          set -euo pipefail
+          allowed=' server/src/daemon/config.ts server/src/engine/schemaManager.ts server/src/__tests__/daemonConfig.test.ts '
+          status="$(git status --porcelain --untracked-files=all)"
+          if [ -z "$status" ]; then
+            echo "::error::the raise changes no file"
             exit 1
           fi
+          while IFS= read -r line; do
+            code="${line:0:2}"
+            file="${line:3}"
+            if [ "$code" != ' M' ]; then
+              echo "::error::not a modified list file: $line"
+              exit 1
+            fi
+            case "$allowed" in
+              *" $file "*) echo "changed: $file" ;;
+              *) echo "::error::the raise changes a file outside the three lists: $file"; exit 1 ;;
+            esac
+          done <<< "$status"
+
+      - name: Open the pull request that raises the floor
+        if: steps.open.outcome == 'success' && steps.open.outputs.number == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
           branch="bot/schema-floor-$(date -u +%Y-%m-%d)"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git switch --create "$branch"
-          git add server/src/daemon/config.ts server/src/engine/schemaManager.ts server/src/__tests__/daemonConfig.test.ts
+          git add --update -- server/src/daemon/config.ts server/src/engine/schemaManager.ts server/src/__tests__/daemonConfig.test.ts
           git commit --message "Raise the static schema floor to the current hed-schemas releases"
           git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$branch"
           gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
             --title "Raise the static schema floor to the current hed-schemas releases" --body-file "$RUNNER_TEMP/out/releases.md"
 
+      - name: Say why no pull request opens
+        if: env.OUTCOME == 'raise' && env.SUPPRESSED != ''
+        run: |
+          echo "A person closed #$SUPPRESSED, which proposed the same lists; nothing to do until a newer release."
+
+      # A suppressed raise loaded nothing, so it says nothing about the issue.
       - name: Open, update, or close the issue
+        if: env.SUPPRESSED == ''
         env:
           GH_TOKEN: ${{ github.token }}
           TITLE: A hed-schemas release does not load
