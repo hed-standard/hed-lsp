@@ -16,14 +16,32 @@
  * is not null or `schemas.checkedAt` is more than 48 hours old (null passes only when `schemas.source` is not
  * `auto`, since a daemon that serves its static list discovers nothing).
  *
+ * A failed check ends with a hidden `<!-- health-reasons: KEY -->` line, the hash of the set of reasons (see
+ * `reasonsKey`), so the workflow can tell a new failure from the same one.
+ *
  * Exit status: 0 when the check passes, 1 when it fails, 2 for bad arguments or a body file that cannot be read.
  */
 
+import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 
 export const DEFAULT_URL = 'https://hedtools.org/hed-lsp';
 export const TIMEOUT_MS = 15_000;
 export const MAX_CHECKED_AGE_HOURS = 48;
+
+/**
+ * A short hash of the set of failure reasons, with the parts that change from run to run (the age of
+ * `checkedAt`) left out. The workflow comments on the open issue only when it changes, or once a day.
+ */
+export function reasonsKey(reasons: string[]): string {
+	const stable = reasons.map((reason) =>
+		/^schemas\.checkedAt is .* hours ago/.test(reason) ? 'schemas.checkedAt is stale' : reason,
+	);
+	return createHash('sha256')
+		.update([...new Set(stable)].sort().join('\n'))
+		.digest('hex')
+		.slice(0, 16);
+}
 
 /** The reasons a /v1/health answer fails the check; an empty list is a pass. */
 export function judgeHealth(status: number, text: string, now: Date): string[] {
@@ -167,10 +185,22 @@ async function main(argv: string[]): Promise<number> {
 		const shown = answer.length > 2000 ? `${answer.slice(0, 2000)}...` : answer;
 		lines.push(...(reasons.length > 0 ? [''] : []), 'Answer:', '', '```', shown.trim(), '```');
 	}
+	if (reasons.length > 0) {
+		lines.push('', `<!-- health-reasons: ${reasonsKey(reasons)} -->`);
+	}
 	process.stdout.write(`${lines.join('\n')}\n`);
 	return reasons.length === 0 ? 0 : 1;
 }
 
+// An unexpected error is exit status 2, never 1, so the workflow cannot file it as a failed check. Bun
+// exits 1 on an unhandled rejection, which is why main is wrapped here.
 if (import.meta.main) {
-	process.exit(await main(process.argv.slice(2)));
+	let status: number;
+	try {
+		status = await main(process.argv.slice(2));
+	} catch (error) {
+		process.stderr.write(`watch-health: ${error instanceof Error ? error.message : String(error)}\n`);
+		status = 2;
+	}
+	process.exit(status);
 }
