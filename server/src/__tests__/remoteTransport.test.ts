@@ -194,10 +194,14 @@ interface Proxy {
 
 /**
  * A stand-in in front of the real daemon: request n (from 0) waits `delayMs(n)`, a request beyond
- * four in flight gets 503 OVERLOADED, as the daemon answers one client, and everything else is
- * forwarded to the daemon unchanged.
+ * four in flight, or any request while `failing()` is true, gets 503 OVERLOADED with `Retry-After:
+ * 1`, as the daemon answers one client, and everything else is forwarded to the daemon unchanged.
  */
-async function startProxy(target: string, delayMs: (n: number) => number): Promise<Proxy> {
+async function startProxy(
+	target: string,
+	delayMs: (n: number) => number,
+	failing: () => boolean = () => false,
+): Promise<Proxy> {
 	let inFlight = 0;
 	let peak = 0;
 	let count = 0;
@@ -211,7 +215,7 @@ async function startProxy(target: string, delayMs: (n: number) => number): Promi
 		const chunks: Buffer[] = [];
 		request.on('data', (piece: Buffer) => chunks.push(piece));
 		request.on('end', () => {
-			if (inFlight > 4) {
+			if (inFlight > 4 || failing()) {
 				response.writeHead(503, { 'Content-Type': 'application/json', 'Retry-After': '1' });
 				response.end(JSON.stringify({ apiVersion: '1.0', error: { code: 'OVERLOADED', message: 'busy' } }));
 				done();
@@ -406,6 +410,19 @@ describe('language server in remote mode, against the compiled daemon', () => {
 			expect(cached.logs).toContain(
 				'[HED] Semantic search enabled, engine remote: completion uses the cached model, and nothing is downloaded',
 			);
+			// The same settings again: the state line is not repeated, but the new load the pull starts
+			// is logged, because each load that runs is.
+			await configure(cached, { mode: 'remote', url: daemonUrl }, { enableSemanticSearch: true }, []);
+			const retried = Date.now() + 30000;
+			while (cached.logs.filter((line) => line === '[HED] Cached model could not be loaded').length < 2) {
+				if (Date.now() > retried) {
+					throw new Error(`the retried load was not logged:\n${cached.logs.join('\n')}`);
+				}
+				await new Promise((resolve) => setTimeout(resolve, 50));
+			}
+			expect(
+				cached.logs.filter((line) => line.startsWith('[HED] Semantic search enabled, engine remote:')),
+			).toHaveLength(1);
 			expect(cached.logs.some((line) => line.includes('[HED Embeddings] Loading Qwen3-Embedding model'))).toBe(true);
 			expect(cached.progress.some((progress) => progress.status === 'downloading')).toBe(false);
 		} finally {
@@ -439,6 +456,65 @@ describe('language server in remote mode, against the compiled daemon', () => {
 			expect(session.logTypes[load]).not.toBe(1);
 		} finally {
 			await stopServer(session);
+		}
+	}, 120000);
+
+	it('sends the recovery only when the engine itself answers, never for results from the cache', async () => {
+		let failing = false;
+		const proxy = await startProxy(
+			daemonUrl,
+			() => 0,
+			() => failing,
+		);
+		const session = startServer();
+		try {
+			await initialize(session);
+			session.connection.sendNotification('workspace/didChangeConfiguration', {
+				settings: {
+					hed: {
+						...defaultSettings,
+						schemaVersion: BUNDLED_WITH_LIBRARIES,
+						debounceMs: 10,
+						engine: { mode: 'remote', url: proxy.url },
+					},
+				},
+			});
+			const uri = 'file:///no-such-dataset/recovery_events.json';
+			const cached = JSON.stringify({ trial_type: { HED: { a: 'Sensory-event, Red' } } });
+			let version = 1;
+			const edit = async (text: string) => {
+				const from = session.published.length;
+				version++;
+				session.connection.sendNotification('textDocument/didChange', {
+					textDocument: { uri, version },
+					contentChanges: [{ text }],
+				});
+				await diagnosticsAfter(session, from, [uri]);
+			};
+			const from = session.published.length;
+			openDocument(session, uri, 'json', cached);
+			await diagnosticsAfter(session, from, [uri]);
+			expect(proxy.requests()).toBe(1);
+
+			// The engine fails for a new string: the one fallback notice.
+			failing = true;
+			await edit(JSON.stringify({ trial_type: { HED: { a: 'Sensory-event, Blue' } } }));
+			expect(session.fallbacks).toHaveLength(1);
+
+			// Back to strings the engine already answered: they come from the cache, which is no recovery.
+			await edit(cached);
+			expect(proxy.requests()).toBe(2);
+			expect(session.recoveries).toEqual([]);
+
+			// The engine answers a new string: now the recovery is sent.
+			failing = false;
+			await new Promise((resolve) => setTimeout(resolve, 1100));
+			await edit(JSON.stringify({ trial_type: { HED: { a: 'Sensory-event, Green' } } }));
+			expect(proxy.requests()).toBe(3);
+			expect(session.recoveries).toEqual([{ url: proxy.url }]);
+		} finally {
+			await stopServer(session);
+			await proxy.close();
 		}
 	}, 120000);
 

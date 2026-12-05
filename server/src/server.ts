@@ -111,7 +111,12 @@ function engineFor(settings: ServerSettings): RemoteEngine | undefined {
 		return undefined;
 	}
 	if (remoteEngine?.url !== engine.url) {
-		remoteEngine = new RemoteEngine(engine.url, { log: (line) => connection.console.log(line) });
+		const created: RemoteEngine = new RemoteEngine(engine.url, {
+			log: (line) => connection.console.log(line),
+			// Recovery counts only an answer the engine gave over the network, not results from the cache.
+			onAnswer: () => noteRemoteSuccess(created),
+		});
+		remoteEngine = created;
 	}
 	return remoteEngine;
 }
@@ -145,8 +150,9 @@ function noteFallback(engine: RemoteEngine, error: unknown, what: string): void 
 }
 
 /**
- * Log once that the remote engine answers again after a failure, and tell the client, once, that the
- * engine it was told had failed answers again (`hed/engineRecovered`).
+ * Called for each answer the remote engine gave over the network. Log once that the engine answers
+ * again after a failure, and tell the client, once, that the engine it was told had failed answers
+ * again (`hed/engineRecovered`).
  */
 function noteRemoteSuccess(engine: RemoteEngine): void {
 	if (remoteFailing) {
@@ -190,9 +196,10 @@ function applySemanticSettings(settings: Partial<ServerSettings>): void {
 	if (mode === 'local') {
 		embeddingsManager.setRuntimeOptions({});
 		embeddingsManager.setEnabled(true);
-		const changed = noteSemanticState('[HED] Semantic search enabled, engine local: starting model download...');
+		noteSemanticState('[HED] Semantic search enabled, engine local: starting model download...');
+		const starts = startsModelLoad();
 		embeddingsManager.initializeModel().then((success) => {
-			if (changed) {
+			if (starts) {
 				connection.console.log(success ? '[HED] Model download complete' : '[HED] Model download failed');
 			}
 		});
@@ -207,11 +214,12 @@ function applySemanticSettings(settings: Partial<ServerSettings>): void {
 	}
 	if (embeddingsManager.isModelCacheComplete()) {
 		embeddingsManager.setEnabled(true);
-		const changed = noteSemanticState(
+		noteSemanticState(
 			'[HED] Semantic search enabled, engine remote: completion uses the cached model, and nothing is downloaded',
 		);
+		const starts = startsModelLoad();
 		embeddingsManager.initializeModel().then((success) => {
-			if (changed) {
+			if (starts) {
 				connection.console.log(success ? '[HED] Cached model loaded' : '[HED] Cached model could not be loaded');
 			}
 		});
@@ -223,20 +231,26 @@ function applySemanticSettings(settings: Partial<ServerSettings>): void {
 	);
 }
 
+/**
+ * Whether a call to `initializeModel` now starts a load, rather than joining one that is running or
+ * finding the model loaded, so the result of every load, retries included, is logged once.
+ */
+function startsModelLoad(): boolean {
+	return !embeddingsManager.isLoading() && !embeddingsManager.isModelLoaded();
+}
+
 /** The semantic search state last logged. */
 let lastSemanticState: string | undefined;
 
 /**
  * Log the semantic search state once at startup and then only when it changes, since the settings
- * are applied again on every configuration pull. Returns whether it changed.
+ * are applied again on every configuration pull.
  */
-function noteSemanticState(line: string): boolean {
-	if (line === lastSemanticState) {
-		return false;
+function noteSemanticState(line: string): void {
+	if (line !== lastSemanticState) {
+		lastSemanticState = line;
+		connection.console.log(line);
 	}
-	lastSemanticState = line;
-	connection.console.log(line);
-	return true;
 }
 
 // Debounce timer for validation
@@ -458,7 +472,6 @@ async function validateDocumentNow(document: TextDocument): Promise<void> {
 		if (engine) {
 			try {
 				diagnostics = await validateDocumentRemote(engine, document, regions, settings.schemaVersion, isCurrent);
-				noteRemoteSuccess(engine);
 			} catch (error) {
 				if (error instanceof RemoteRequestSuperseded) {
 					// A newer version of the document is being validated; this answer would be dropped.
@@ -595,7 +608,6 @@ connection.onRequest('hed/suggest', async (params: HedSuggestParams): Promise<Re
 					top: params.top,
 					semantic: params.semantic ?? settings.enableSemanticSearch === true,
 				});
-				noteRemoteSuccess(engine);
 				return remote;
 			} catch (error) {
 				noteFallback(engine, error, 'suggestions');

@@ -182,6 +182,11 @@ export interface RemoteEngineOptions {
 	now?: () => number;
 	/** Receives one line per request. */
 	log?: (line: string) => void;
+	/**
+	 * Called for each answer the engine gave over the network and that was read in full; never for
+	 * results from the cache or for items kept back, so it says that the engine itself answered.
+	 */
+	onAnswer?: () => void;
 }
 
 export interface RemoteValidateOptions {
@@ -374,6 +379,7 @@ export class RemoteEngine {
 	private readonly timeoutMs: number;
 	private readonly now: () => number;
 	private readonly log: (line: string) => void;
+	private readonly onAnswer: () => void;
 	private readonly invalidUrl: boolean;
 	/** Per route: no request is sent before this time, after a failure; the failure it repeats. */
 	private readonly routePauses = new Map<string, { until: number; reason: FallbackReason }>();
@@ -387,6 +393,7 @@ export class RemoteEngine {
 		this.timeoutMs = options.timeoutMs ?? REMOTE_TIMEOUT_MS;
 		this.now = options.now ?? (() => performance.now());
 		this.log = options.log ?? (() => {});
+		this.onAnswer = options.onAnswer ?? (() => {});
 		let protocol = '';
 		try {
 			protocol = new URL(this.url).protocol;
@@ -432,6 +439,7 @@ export class RemoteEngine {
 				isCurrent: options.isCurrent,
 			});
 			const issuesByItem = this.parse(VALIDATE_ROUTE, () => answerItems(body, group.length).map(itemIssues));
+			this.onAnswer();
 			for (const [index, issues] of issuesByItem.entries()) {
 				results.set(group[index], issues);
 				if (issues) {
@@ -476,6 +484,7 @@ export class RemoteEngine {
 			}
 			const body = await this.post(SUGGEST_ROUTE, request, options.schema, group.length, { deadline });
 			const tagsByItem = this.parse(SUGGEST_ROUTE, () => answerItems(body, group.length).map(itemTags));
+			this.onAnswer();
 			for (const [index, tags] of tagsByItem.entries()) {
 				if (tags) {
 					entries.push([group[index], tags]);
