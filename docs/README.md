@@ -18,6 +18,7 @@ HED-LSP provides intelligent editing support for [HED (Hierarchical Event Descri
 | [Architecture](./architecture.md) | Overall system design and component interaction |
 | [Completion System](./completion.md) | How autocomplete works, including trigger logic |
 | [Semantic Search](./semantic-search.md) | Dual-embedding architecture for intelligent suggestions |
+| [Engine Modes](./engine-modes.md) | Remote and local engine in the extension: what is sent, fallback to the local engine, privacy |
 | [HTTP Daemon](./daemon.md) | The v1 API, limits and settings, logging, and the container image |
 | [Deploying on hedtools](./deployment-hedtools.md) | Runbook for the container on the hedtools host: topology, steps with approval gates, the Apache route, measurement, monitoring, privacy, and rollback |
 | [Extending](./extending.md) | How to add new keywords and customize behavior |
@@ -72,6 +73,7 @@ graph TB
 | `server.ts` | LSP connection, request routing |
 | `completion.ts` | Autocomplete provider |
 | `diagnostics.ts` | Document diagnostics, mapped from engine validation |
+| `remoteEngine.ts` | Remote engine client for remote mode, with fallback to the local engine |
 | `hover.ts` | Hover information provider |
 | `documentParser.ts` | JSON parsing for HED strings |
 

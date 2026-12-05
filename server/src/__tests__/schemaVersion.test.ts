@@ -26,10 +26,17 @@ function schemaVersionDefaults(node: unknown, found: string[] = []): string[] {
 const repoRoot = path.join(__dirname, '..', '..', '..');
 
 describe('default HED schema', () => {
-	it.each(['package.json', 'client/package.json'])('%s declares the same default', (manifest) => {
-		const json = JSON.parse(readFileSync(path.join(repoRoot, manifest), 'utf-8'));
+	it('package.json, the extension manifest, declares the same default', () => {
+		const json = JSON.parse(readFileSync(path.join(repoRoot, 'package.json'), 'utf-8'));
 
 		expect(schemaVersionDefaults(json)).toEqual([DEFAULT_HED_SCHEMA]);
+	});
+
+	it('client/package.json declares no settings, so there is no second copy to drift', () => {
+		const json = JSON.parse(readFileSync(path.join(repoRoot, 'client', 'package.json'), 'utf-8'));
+
+		expect(json.contributes).toBeUndefined();
+		expect(schemaVersionDefaults(json)).toEqual([]);
 	});
 
 	it('falls back to a schema bundled with hed-validator, which needs no network', async () => {
