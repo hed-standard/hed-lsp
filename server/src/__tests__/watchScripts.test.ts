@@ -427,7 +427,15 @@ describe.skipIf(!bun)('watch-releases.ts', () => {
 			fs.writeFileSync(file, JSON.stringify(prs));
 			return file;
 		};
-		const closed = { number: 7, headRefName: 'bot/schema-floor-2026-12-07', mergedAt: null, body: proposed };
+		// The shape of `gh pr list --json number,headRefName,mergedAt,body,isCrossRepository,author`.
+		const closed = {
+			number: 7,
+			headRefName: 'bot/schema-floor-2026-12-07',
+			mergedAt: null,
+			body: proposed,
+			isCrossRepository: false,
+			author: { is_bot: true, login: 'app/github-actions' },
+		};
 		const root = olderRoot(lists);
 		const suppressed = await releases(['--tree', tree, '--root', root, '--apply', '--closed', closedFile([closed])]);
 		expect(suppressed.code).toBe(0);
@@ -436,10 +444,13 @@ describe.skipIf(!bun)('watch-releases.ts', () => {
 		expect(suppressed.json.loads).toEqual([]);
 		expect(suppressed.json.applied).toBe(false);
 
-		// A merged pull request, or one from another branch, does not suppress the raise.
+		// A merged pull request, one from another branch, one from a fork, and one by another author do not
+		// suppress the raise: anyone can name a fork branch bot/schema-floor-* and copy the marker.
 		const notSuppressing = closedFile([
 			{ ...closed, mergedAt: '2026-12-08T00:00:00Z' },
 			{ ...closed, number: 8, headRefName: 'feature/other' },
+			{ ...closed, number: 9, isCrossRepository: true },
+			{ ...closed, number: 10, author: { is_bot: false, login: 'someone' } },
 		]);
 		const again = await releases(['--tree', tree, '--root', root, '--no-load', '--closed', notSuppressing]);
 		expect(again.json.suppressedBy).toBeNull();
@@ -547,4 +558,153 @@ describe.skipIf(!bun)('watch-releases.ts', () => {
 		expect(text).toContain('404');
 		expectListsOfRepository(root);
 	}, 300_000);
+});
+
+/**
+ * The publish job of the release check runs no code of the repository, so its checks are shell and jq in
+ * watch.yml. These tests take those steps out of the workflow file as it is and run them.
+ */
+const WORKFLOW = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'watch.yml'), 'utf8');
+
+/** The lines of the step called `name`, up to the next step or job. */
+function stepLines(name: string): string[] {
+	const lines = WORKFLOW.split('\n');
+	const start = lines.indexOf(`      - name: ${name}`);
+	expect(start, `step "${name}"`).toBeGreaterThanOrEqual(0);
+	const end = lines.findIndex(
+		(line, i) => i > start && (/^ {6}- /.test(line) || /^ {2}\S/.test(line) || /^ {6}#/.test(line)),
+	);
+	return lines.slice(start, end < 0 ? lines.length : end);
+}
+
+/** The `run: |` block of a step, without its indentation. */
+function stepScript(name: string): string {
+	const lines = stepLines(name);
+	const run = lines.indexOf('        run: |');
+	expect(run, `run block of "${name}"`).toBeGreaterThanOrEqual(0);
+	return lines
+		.slice(run + 1)
+		.filter((line) => line.startsWith('          ') || line === '')
+		.map((line) => line.slice(10))
+		.join('\n');
+}
+
+const git = findOnPath('git');
+const jq = findOnPath('jq');
+const bash = findOnPath('bash');
+
+describe.skipIf(!git || !bash)('watch.yml: Check the changed files', () => {
+	const check = stepScript('Check the changed files');
+	const LISTS = LIST_FILES;
+
+	/** A git repository holding the three list files and a README, committed, with `change` applied. */
+	async function repoWith(change: (dir: string) => void) {
+		const dir = tempDir('hed-lsp-publish-');
+		// HOME is the scratch directory, so no global git configuration applies.
+		const env = { PATH: process.env.PATH ?? '', HOME: dir };
+		for (const file of [...LISTS, 'README.md']) {
+			fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+			fs.writeFileSync(path.join(dir, file), `${file}\n`);
+		}
+		for (const args of [
+			['init', '-q'],
+			['add', '.'],
+			['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'base'],
+		]) {
+			const result = await run(git as string, args, env, 30_000, dir);
+			expect(result.code, result.stderr).toBe(0);
+		}
+		change(dir);
+		const script = path.join(dir, '..', `${path.basename(dir)}-check.sh`);
+		fs.writeFileSync(script, check);
+		return run(bash as string, [script], env, 30_000, dir);
+	}
+
+	const edit = (dir: string, file: string) => fs.appendFileSync(path.join(dir, file), 'raised\n');
+
+	it('passes a standard-only raise, which leaves schemaManager.ts as it is', async () => {
+		const result = await repoWith((dir) => {
+			edit(dir, 'server/src/daemon/config.ts');
+			edit(dir, 'server/src/__tests__/daemonConfig.test.ts');
+		});
+		expect(result.code, result.stdout).toBe(0);
+		expect(result.stdout).toContain('changed: server/src/daemon/config.ts');
+	});
+
+	it('passes a raise of all three lists', async () => {
+		const result = await repoWith((dir) => {
+			for (const file of LISTS) edit(dir, file);
+		});
+		expect(result.code, result.stdout).toBe(0);
+	});
+
+	it('fails a change to a file outside the lists', async () => {
+		const result = await repoWith((dir) => {
+			edit(dir, 'server/src/daemon/config.ts');
+			edit(dir, 'README.md');
+		});
+		expect(result.code).toBe(1);
+		expect(result.stdout).toContain('outside the three lists: README.md');
+	});
+
+	it('fails an untracked file', async () => {
+		const result = await repoWith((dir) => {
+			edit(dir, 'server/src/daemon/config.ts');
+			fs.writeFileSync(path.join(dir, 'server/src/daemon/extra.ts'), 'x\n');
+		});
+		expect(result.code).toBe(1);
+		expect(result.stdout).toContain('not a modified list file: ?? server/src/daemon/extra.ts');
+	});
+
+	it('fails a raise that changes no file', async () => {
+		const result = await repoWith(() => {});
+		expect(result.code).toBe(1);
+		expect(result.stdout).toContain('the raise changes no file');
+	});
+});
+
+describe.skipIf(!jq)('watch.yml: Find an open raise pull request', () => {
+	const filter = /--jq '([^']+)'/.exec(stepLines('Find an open raise pull request').join('\n'))?.[1];
+
+	async function openRaise(prs: object[]): Promise<string> {
+		const file = path.join(tempDir('hed-lsp-watch-'), 'open.json');
+		fs.writeFileSync(file, JSON.stringify(prs));
+		const result = await run(jq as string, ['-r', filter as string, file], { PATH: process.env.PATH ?? '' });
+		expect(result.code, result.stderr).toBe(0);
+		return result.stdout.trim();
+	}
+
+	const bot = {
+		number: 12,
+		headRefName: 'bot/schema-floor-2026-12-14',
+		isCrossRepository: false,
+		author: { is_bot: true, login: 'app/github-actions' },
+	};
+
+	it('finds the raise pull request the workflow opened', async () => {
+		expect(filter).toBeDefined();
+		expect(await openRaise([bot])).toBe('12');
+	});
+
+	it('ignores a fork branch named bot/schema-floor-*, a pull request by another author, and other branches', async () => {
+		expect(
+			await openRaise([
+				{ ...bot, number: 13, isCrossRepository: true },
+				{ ...bot, number: 14, author: { is_bot: false, login: 'someone' } },
+				{ ...bot, number: 15, headRefName: 'feature/x' },
+			]),
+		).toBe('');
+	});
+});
+
+describe('watch.yml: a suppressed raise', () => {
+	it('leaves the issue alone and opens no pull request', () => {
+		const issueSteps = WORKFLOW.split('\n      - name: Open, update, or close the issue\n');
+		// The release job's issue step is the second one; the health job has its own.
+		expect(issueSteps).toHaveLength(3);
+		expect(issueSteps[2].split('\n')[0]).toBe("        if: env.SUPPRESSED == ''");
+		expect(stepLines('Find an open raise pull request')).toContain(
+			"        if: env.OUTCOME == 'raise' && env.SUPPRESSED == ''",
+		);
+	});
 });
