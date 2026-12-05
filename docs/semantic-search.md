@@ -160,8 +160,13 @@ The index is built for one schema set (`EMBEDDING_SCHEMA_VERSION`, currently `8.
 - A match whose tag the requested schema lacks is dropped, so a tag added in 8.5.0 is not suggested under 8.4.0.
 - Keyword-mapping targets are checked the same way, so targets that the schema lacks, such as `Button`, are not suggested.
 - A value child (`Sharp-wave-#` in the index, `RGB-red-#` from the schema search) is suggested as its term (`Sharp-wave`), because `-#` is not valid HED.
+  Some such terms need a value before they validate: `Duration`, `Delay`, and `sc:Episode-event-count` fail with `TAG_REQUIRES_CHILD` alone, so write `Term/<value>`.
+- `Def`, `Def-expand`, and `Definition` are never suggested, because each needs the name of a definition.
+- The prefixes of the index are read from `EMBEDDING_SCHEMA_VERSION`. A part of that spec that is neither a standard version nor a library is logged once as a warning, and its matches are dropped.
+  A library loaded there without a prefix makes the unprefixed matches stand for that library as well as for the standard schema.
 
 The check looks each tag up in the schema the request already loaded, which the schema manager caches, so it never loads a schema per request.
+Editor completion applies the same check to its semantic and keyword matches, against the schema of the document (from its `dataset_description.json`, or the configured version), and offers no `<term>-#` form.
 A dropped match is not replaced, so a request under another schema can get fewer than `top` semantic suggestions.
 
 ## Score Calculation
