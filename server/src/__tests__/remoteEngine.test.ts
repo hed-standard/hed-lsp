@@ -167,6 +167,14 @@ describe('engine settings', () => {
 		expect(effectiveEngineSettings(undefined).mode).toBe('local');
 	});
 
+	it('restricts only the URL in untrusted workspaces, so a workspace local still applies there', () => {
+		const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '..', 'package.json'), 'utf-8'));
+		const untrusted = manifest.capabilities.untrustedWorkspaces;
+		expect(untrusted.supported).toBe('limited');
+		expect(untrusted.restrictedConfigurations).toEqual(['hed.engine.url']);
+		expect(manifest.contributes.configuration.properties['hed.engine.url'].scope).toBe('machine');
+	});
+
 	it('refuses a URL that is not http or https without sending anything', async () => {
 		const error = await unavailable(new RemoteEngine('ftp://127.0.0.1/').validate(['Red'], BUNDLED));
 		expect(error.reason).toBe('invalid-url');
