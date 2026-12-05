@@ -217,7 +217,7 @@ Three limits apply, and none of them changes `valid` or `issueCount`:
   {
    "index": 0,
    "query": "button press",
-   "suggestions": [{ "tag": "Button" }, { "tag": "Response-button" }, { "tag": "Mouse-button" }, { "tag": "Press" }, { "tag": "Push" }]
+   "suggestions": [{ "tag": "Mouse-button" }, { "tag": "Press" }, { "tag": "Push" }, { "tag": "Press-foot" }, { "tag": "Push-button" }]
   },
   { "index": 1, "query": "", "error": { "code": "INVALID_QUERY", "message": "must be a non-empty string of at most 512 characters" } },
   { "index": 2, "error": { "code": "INVALID_QUERY", "message": "must be a non-empty string of at most 512 characters" } }
@@ -226,6 +226,7 @@ Three limits apply, and none of them changes `valid` or `issueCount`:
 ```
 
 A suggestion is an object, so that more fields can be added later.
+Every suggestion is a tag of the requested schema, so a query can return fewer than `top` suggestions: matches that the requested schema lacks are dropped, not replaced.
 A query that fails inside the engine is an `INTERNAL_ERROR` on its own item, and the other queries still return.
 The `semantic` object is present only when the request set `semantic: true`.
 Its `status` says what happened to semantic search; see [Semantic search](#semantic-search).

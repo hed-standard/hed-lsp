@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Suggestions are checked against the requested schema (#70, #71, #88), in the language server, the CLI, and the daemon.
   A semantic match for a library tag keeps its prefix, written the way the request loads that library (`sc:Modulator`, or `xs:Modulator` for `xs:score_2.2.0`), and a match whose tag or library the requested schema lacks is dropped; the index is not rebuilt, and the lookups use the cached schema.
   Keyword targets that the schema lacks, such as `Button` and `Eyes`, are no longer suggested, and a value child is suggested as its term (`sc:Intermittent-photic-stimulation`), never as `<term>-#`.
+  A dropped match is not replaced, so a query can return fewer than `top` suggestions.
   A schema that cannot be loaded now gives no suggestions rather than unchecked ones.
   The semantic-only evaluation scores are unchanged; the end-to-end dev scores rise (E0 hit@10 75.0% to 77.1%, recall@10 49.5% to 50.7%), because invalid tags no longer take places in the top 10.
 - A repeated tag, such as `Sensory-event, Red, Red`, is reported with the validator's code (`TAG_EXPRESSION_REPEATED`) and message, not as an internal error.
