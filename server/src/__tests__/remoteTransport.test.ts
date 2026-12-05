@@ -79,10 +79,14 @@ async function diagnosticsAfter(session: Session, from: number): Promise<Record<
 }
 
 /** Apply settings and wait for the revalidation of every open document. */
-async function configure(session: Session, engine: Record<string, string>): Promise<Record<string, unknown[]>> {
+async function configure(
+	session: Session,
+	engine: Record<string, string>,
+	extra: Record<string, unknown> = {},
+): Promise<Record<string, unknown[]>> {
 	const from = session.published.length;
 	session.connection.sendNotification('workspace/didChangeConfiguration', {
-		settings: { hed: { ...defaultSettings, schemaVersion: BUNDLED_WITH_LIBRARIES, debounceMs: 10, engine } },
+		settings: { hed: { ...defaultSettings, schemaVersion: BUNDLED_WITH_LIBRARIES, debounceMs: 10, engine, ...extra } },
 	});
 	return diagnosticsAfter(session, from);
 }
@@ -185,8 +189,16 @@ describe('language server in remote mode, against the compiled daemon', () => {
 		}
 		expect(session.fallbacks).toHaveLength(1);
 
-		// Back to the daemon: remote again, no further notification.
-		expect(await configure(session, { mode: 'remote', url: daemonUrl })).toEqual(local);
+		// Back to the daemon: remote again, no further notification. Semantic search on in remote mode
+		// asks the daemon and never starts the local model download.
+		expect(await configure(session, { mode: 'remote', url: daemonUrl }, { enableSemanticSearch: true })).toEqual(local);
 		expect(session.fallbacks).toHaveLength(1);
+		const semantic = (await session.connection.sendRequest('hed/suggest', {
+			queries: ['button press'],
+			top: 5,
+		})) as Record<string, string[]>;
+		expect(semantic['button press'].length).toBeGreaterThan(0);
+		expect(session.logs.some((line) => line.includes('Starting model download'))).toBe(false);
+		expect(session.logs).toContain('[HED] Semantic search enabled, engine remote');
 	}, 120000);
 });
