@@ -8,6 +8,7 @@
  */
 
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { normalizeIp } from './limits.js';
 
@@ -33,11 +34,31 @@ export interface DaemonConfig {
 	semantic: boolean;
 	onnxThreads: number;
 	modelDownload: boolean;
-	/** The schema allowlist, each spec written once in its canonical form, in configured order. */
+	/**
+	 * `static` when HED_LSP_SCHEMAS lists the schemas, which are then the only ones served; `auto`
+	 * when it is `auto`, which serves any combination of released parts as well (schemaReleases.ts).
+	 */
+	schemaSource: 'static' | 'auto';
+	/**
+	 * The schema allowlist, each spec written once in its canonical form, in configured order. In auto
+	 * mode it is DEFAULT_SCHEMAS: the static list, preloaded and never evicted.
+	 */
 	schemas: string[];
-	/** The allowlisted spec used when a request names none. */
+	/** The allowlisted spec used when a request names none; in auto mode, the first default. */
 	defaultSchema: string;
+	/** Whether the default follows the newest promoted standard version of its major (`DEFAULT_SCHEMA=auto`). */
+	defaultSchemaAuto: boolean;
 	schemaLoadTimeoutMs: number;
+	/** Hours between two discoveries of the released schemas, in auto mode. */
+	schemaRefreshHours: number;
+	/** Loaded specs outside the static list, in auto mode; the least recently used is evicted past it. */
+	maxSchemas: number;
+	/** Libraries one spec may name, in auto mode. */
+	maxLibraries: number;
+	/** Units a request is charged, on top of its items, when its spec is outside the static list and not loaded. */
+	schemaLoadCost: number;
+	/** Where auto mode keeps the fetched schema files (`schemas/`) and the discovered list (`releases.json`). */
+	cacheDir: string;
 	maxBodyBytes: number;
 	maxStrings: number;
 	/** The longest string a validate item may hold; a longer one is refused as INVALID_STRING. */
@@ -305,10 +326,28 @@ function readSemanticConcurrency(env: Env): number {
 	return 1;
 }
 
-/** The allowlist and the default, checked together: the default must be one of the entries. */
-function readSchemas(env: Env): { schemas: string[]; defaultSchema: string } {
+/** The value of HED_LSP_SCHEMAS and HED_LSP_DEFAULT_SCHEMA that turns on auto mode. */
+export const AUTO = 'auto';
+
+/** The longest period between two discoveries, in hours: a timer of Node runs at most 2^31 - 1 ms. */
+export const MAX_SCHEMA_REFRESH_HOURS = Math.floor(2_147_483_647 / 3_600_000);
+
+interface SchemaSettings {
+	schemaSource: 'static' | 'auto';
+	schemas: string[];
+	defaultSchema: string;
+	defaultSchemaAuto: boolean;
+}
+
+/**
+ * The allowlist and the default, checked together: the default must be one of the entries. With
+ * HED_LSP_SCHEMAS set to `auto`, the allowlist is DEFAULT_SCHEMAS, and HED_LSP_DEFAULT_SCHEMA may be
+ * `auto`, which starts at DEFAULT_SCHEMA and follows the newest promoted standard version.
+ */
+function readSchemas(env: Env): SchemaSettings {
 	const rawList = read(env, 'SCHEMAS');
-	const entries = rawList === undefined ? [...DEFAULT_SCHEMAS] : rawList.split(';');
+	const auto = rawList?.trim() === AUTO;
+	const entries = rawList === undefined || auto ? [...DEFAULT_SCHEMAS] : rawList.split(';');
 	const schemas = new Map<string, string>();
 	for (const entry of entries) {
 		if (schemaSpecTooLong(entry)) {
@@ -334,7 +373,11 @@ function readSchemas(env: Env): { schemas: string[]; defaultSchema: string } {
 	}
 
 	const rawDefault = read(env, 'DEFAULT_SCHEMA');
-	const parsedDefault = parseSchemaSpec(rawDefault ?? DEFAULT_SCHEMA);
+	const defaultSchemaAuto = rawDefault?.trim() === AUTO;
+	if (defaultSchemaAuto && !auto) {
+		return fail('DEFAULT_SCHEMA', `may be "${AUTO}" only when HED_LSP_SCHEMAS is "${AUTO}"`);
+	}
+	const parsedDefault = parseSchemaSpec(defaultSchemaAuto || rawDefault === undefined ? DEFAULT_SCHEMA : rawDefault);
 	if (parsedDefault.kind !== 'spec') {
 		return fail('DEFAULT_SCHEMA', `must name a schema, got "${rawDefault}"`);
 	}
@@ -345,7 +388,20 @@ function readSchemas(env: Env): { schemas: string[]; defaultSchema: string } {
 			`must be one of HED_LSP_SCHEMAS (${[...schemas.values()].join('; ')}), got "${parsedDefault.text}"`,
 		);
 	}
-	return { schemas: [...schemas.values()], defaultSchema };
+	return { schemaSource: auto ? 'auto' : 'static', schemas: [...schemas.values()], defaultSchema, defaultSchemaAuto };
+}
+
+/** The cache directory of auto mode: HED_LSP_CACHE_DIR, or `~/.cache/hed-lsp`. */
+function readCacheDir(env: Env): string {
+	const raw = read(env, 'CACHE_DIR');
+	if (raw === undefined) {
+		return path.join(os.homedir(), '.cache', 'hed-lsp');
+	}
+	const text = raw.trim();
+	if (!path.isAbsolute(text)) {
+		return fail('CACHE_DIR', `must be an absolute path, got "${raw}"`);
+	}
+	return text;
 }
 
 function readCommit(env: Env): string {
@@ -380,7 +436,7 @@ function readTimeouts(env: Env): { requestTimeoutMs: number; headersTimeoutMs: n
  * ConfigError for the first bad variable.
  */
 export function loadConfig(env: Env = process.env): DaemonConfig {
-	const { schemas, defaultSchema } = readSchemas(env);
+	const { schemaSource, schemas, defaultSchema, defaultSchemaAuto } = readSchemas(env);
 	const { requestTimeoutMs, headersTimeoutMs } = readTimeouts(env);
 	return {
 		host: readHost(env),
@@ -389,9 +445,16 @@ export function loadConfig(env: Env = process.env): DaemonConfig {
 		semantic: readFlag(env, 'SEMANTIC', false),
 		onnxThreads: readInt(env, 'ONNX_THREADS', 1, 1, 1024),
 		modelDownload: readFlag(env, 'MODEL_DOWNLOAD', true),
+		schemaSource,
 		schemas,
 		defaultSchema,
+		defaultSchemaAuto,
 		schemaLoadTimeoutMs: readInt(env, 'SCHEMA_LOAD_TIMEOUT_MS', 60_000, 1, MAX_INT),
+		schemaRefreshHours: readInt(env, 'SCHEMA_REFRESH_HOURS', 24, 1, MAX_SCHEMA_REFRESH_HOURS),
+		maxSchemas: readInt(env, 'MAX_SCHEMAS', 8, 1, MAX_INT),
+		maxLibraries: readInt(env, 'MAX_LIBRARIES', 4, 0, MAX_INT),
+		schemaLoadCost: readInt(env, 'SCHEMA_LOAD_COST', 50, 0, MAX_INT),
+		cacheDir: readCacheDir(env),
 		maxBodyBytes: readInt(env, 'MAX_BODY_BYTES', 524_288, 1, MAX_INT),
 		maxStrings: readInt(env, 'MAX_STRINGS', 100, 1, MAX_INT),
 		maxStringChars: readInt(env, 'MAX_STRING_CHARS', DEFAULT_MAX_STRING_CHARS, 1, MAX_INT),
