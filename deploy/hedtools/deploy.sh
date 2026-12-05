@@ -67,8 +67,10 @@ SCRIPT_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/${BASH_SOURCE[0]##*/}
 # The settings check: the image's own parser, in the working directory of the image. A ConfigError names the
 # variable and the rule and then, in the daemon's wording, `, got "<the value>"`; the message is cut there,
 # so a value of the env file is never printed. The JavaScript holds no single quote, because the dry run
-# prints it between single quotes.
-PARSER_JS='try { require("./out/daemon/config.js").loadConfig(); } catch (error) { const text = String(error && error.message); const at = text.indexOf(", got \""); console.error(at < 0 ? text : text.slice(0, at)); process.exit(1); }'
+# prints it between single quotes. An image older than auto mode reads HED_LSP_SCHEMAS=auto as a schema
+# named "auto" and starts with nothing it can serve, so the check also refuses that: the config of an image
+# with auto mode says schemaSource "auto".
+PARSER_JS='let config; try { config = require("./out/daemon/config.js").loadConfig(); } catch (error) { const text = String(error && error.message); const at = text.indexOf(", got \""); console.error(at < 0 ? text : text.slice(0, at)); process.exit(1); } if (String(process.env.HED_LSP_SCHEMAS).trim() === "auto" && config.schemaSource !== "auto") { console.error("HED_LSP_SCHEMAS=auto needs an image with auto mode; for an older image, remove HED_LSP_SCHEMAS and HED_LSP_DEFAULT_SCHEMA from the env file, or set HED_LSP_SCHEMAS to a list separated by semicolons and HED_LSP_DEFAULT_SCHEMA to one of its entries"); process.exit(1); }'
 
 DRY_RUN=0
 READ_ONLY=1
