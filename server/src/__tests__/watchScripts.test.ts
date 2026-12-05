@@ -299,16 +299,16 @@ function lower(version: string): string | undefined {
 }
 
 /** The listed libraries that can be lowered within their major version, with the lower version. */
-function lowerable(lists: Lists): (Library & { lower: string })[] {
+function loweredLibraries(lists: Lists): (Library & { lower: string })[] {
 	return lists.libraries.flatMap((lib) => {
 		const lowered = lower(lib.version);
 		return lowered ? [{ ...lib, lower: lowered }] : [];
 	});
 }
 
-/** A copy of the list files with each lowerable library one step back, in both lists and the pinned copy. */
+/** A copy of the list files with each loweredLibraries library one step back, in both lists and the pinned copy. */
 function olderRoot(lists: Lists): string {
-	const libs = lowerable(lists);
+	const libs = loweredLibraries(lists);
 	return rootWith((text) =>
 		libs.reduce(
 			(out, lib) =>
@@ -357,7 +357,7 @@ describe.skipIf(!bun)('watch-releases.ts', () => {
 
 	it('raises older library versions and rewrites the lists as this repository has them', async () => {
 		const lists = await repositoryLists();
-		const libs = lowerable(lists);
+		const libs = loweredLibraries(lists);
 		expect(libs.length).toBeGreaterThan(0);
 		const root = olderRoot(lists);
 		const result = await releases(['--tree', treeOfRepository(lists), '--root', root, '--no-load', '--apply']);
@@ -402,19 +402,19 @@ describe.skipIf(!bun)('watch-releases.ts', () => {
 			treeOfRepository(lists, [
 				standardPath(nextMajor),
 				libraryPath(lib.name, libMajor),
-				libraryPath('zzlib', '1.0.0'),
-				'library_schemas/zzlib/prerelease/HED_zzlib_1.1.0.xml',
+				libraryPath('extra', '1.0.0'),
+				'library_schemas/extra/prerelease/HED_extra_1.1.0.xml',
 				libraryPath('testlib', '9.0.0'),
 			]),
 		]);
 		expect(result.code).toBe(0);
 		expect(result.json.outcome).toBe('current');
-		expect(result.json.unlisted).toEqual([nextMajor, `${lib.name}_${libMajor}`, 'zzlib_1.0.0']);
+		expect(result.json.unlisted).toEqual([nextMajor, `${lib.name}_${libMajor}`, 'extra_1.0.0']);
 	});
 
 	it('does not propose a raise again that a person closed unmerged, until a newer release appears', async () => {
 		const lists = await repositoryLists();
-		const libs = lowerable(lists);
+		const libs = loweredLibraries(lists);
 		const tree = treeOfRepository(lists);
 		const first = olderRoot(lists);
 		const body = path.join(first, 'body.md');
@@ -500,7 +500,7 @@ describe.skipIf(!bun)('watch-releases.ts', () => {
 	// Network: the built engine fetches the listed library releases from GitHub.
 	it('loads each newer part with the built engine before it raises the floor', async () => {
 		const lists = await repositoryLists();
-		const libs = lowerable(lists);
+		const libs = loweredLibraries(lists);
 		const root = olderRoot(lists);
 		const body = path.join(root, 'body.md');
 		const result = await releases(
