@@ -15,8 +15,27 @@ import {
 
 let client: LanguageClient;
 let statusBarItem: StatusBarItem;
+let engineStatusItem: StatusBarItem;
 
 const SEMANTIC_SEARCH_PROMPT_KEY = 'hed.semanticSearchPromptShown';
+
+/** How long the notice that the local engine stood in for the remote one stays in the status bar. */
+const ENGINE_NOTICE_MS = 60_000;
+
+/**
+ * Sent by the server once per session, when a request in remote mode was answered by the local engine
+ * because the remote engine could not answer it.
+ */
+interface EngineFallback {
+	url: string;
+	reason: string;
+	message: string;
+}
+
+/** Whether the `hed.engine.mode` setting is `local`. Anything else is the default, `remote`. */
+function isLocalEngine(): boolean {
+	return workspace.getConfiguration('hed').get<string>('engine.mode', 'remote') === 'local';
+}
 
 /**
  * Progress update from the server.
@@ -35,6 +54,16 @@ export function activate(context: ExtensionContext) {
 	statusBarItem = window.createStatusBarItem(StatusBarAlignment.Left, 100);
 	statusBarItem.name = 'HED Semantic Search';
 	context.subscriptions.push(statusBarItem);
+
+	// Status bar item for the one notice per session that the local engine answered instead of the remote one
+	engineStatusItem = window.createStatusBarItem(StatusBarAlignment.Left, 99);
+	engineStatusItem.name = 'HED Engine';
+	engineStatusItem.command = {
+		title: 'Open HED engine settings',
+		command: 'workbench.action.openSettings',
+		arguments: ['hed.engine'],
+	};
+	context.subscriptions.push(engineStatusItem);
 
 	// Path to the server module
 	const serverModule = context.asAbsolutePath(path.join('server', 'out', 'server.js'));
@@ -83,10 +112,34 @@ export function activate(context: ExtensionContext) {
 		client.onNotification('hed/modelProgress', (progress: ModelProgress) => {
 			handleModelProgress(progress);
 		});
+		client.onNotification('hed/engineFallback', (fallback: EngineFallback) => {
+			handleEngineFallback(fallback);
+		});
 	});
 
-	// Check if we should prompt for semantic search
+	// The semantic search model runs only in local mode, so the download prompt is offered only there,
+	// at startup or when the user switches to local mode.
 	promptForSemanticSearch(context);
+	context.subscriptions.push(
+		workspace.onDidChangeConfiguration((event) => {
+			if (event.affectsConfiguration('hed.engine.mode')) {
+				promptForSemanticSearch(context);
+			}
+		}),
+	);
+}
+
+/**
+ * Show, once per session, that the local engine answered because the remote engine could not. The
+ * server sends this notification once; the details are in the HED Language Server output.
+ */
+function handleEngineFallback(fallback: EngineFallback): void {
+	engineStatusItem.text = '$(cloud-offline) HED: local engine';
+	engineStatusItem.tooltip = `HED validation and suggestions used the local engine because the engine at ${fallback.url} could not answer: ${fallback.message}. Remote requests resume on their own. Details are in the "HED Language Server" output. Click to open the engine settings.`;
+	engineStatusItem.show();
+	setTimeout(() => {
+		engineStatusItem.hide();
+	}, ENGINE_NOTICE_MS);
 }
 
 /**
@@ -127,6 +180,11 @@ function handleModelProgress(progress: ModelProgress): void {
  * Prompt user to enable semantic search if not already configured.
  */
 async function promptForSemanticSearch(context: ExtensionContext): Promise<void> {
+	// In remote mode the setting asks the remote engine for semantic results, and nothing is downloaded.
+	if (!isLocalEngine()) {
+		return;
+	}
+
 	const config = workspace.getConfiguration('hed');
 	const semanticSearchEnabled = config.get<boolean>('enableSemanticSearch', false);
 
@@ -167,6 +225,9 @@ async function promptForSemanticSearch(context: ExtensionContext): Promise<void>
 export function deactivate(): Thenable<void> | undefined {
 	if (statusBarItem) {
 		statusBarItem.dispose();
+	}
+	if (engineStatusItem) {
+		engineStatusItem.dispose();
 	}
 	if (!client) {
 		return undefined;
