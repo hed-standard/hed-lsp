@@ -10,6 +10,7 @@ import * as path from 'node:path';
 import type { Schema, Schemas } from 'hed-validator';
 import { buildSchemasFromVersion } from 'hed-validator';
 import { log } from './log.js';
+import { installSchemaFileCache } from './schemaFileCache.js';
 import { DEFAULT_HED_SCHEMA, FALLBACK_HED_SCHEMA } from './schemaVersion.js';
 import type { HedTag, HedTagAttributes } from './types.js';
 
@@ -82,11 +83,28 @@ function parseHedVersion(datasetDescription: any): string | null {
 
 /**
  * Write one loaded schema in the notation of a version spec: `8.4.0` for the standard schema,
- * `score_2.1.0` for a library, and `sc:score_2.1.0` when the schema has a prefix.
+ * `score_2.1.0` for a library, and `sc:score_2.1.0` when the schema has a prefix. Partnered schemas
+ * merged under one prefix, such as `8.5.0,lang_1.2.0`, are written one part each, in load order.
  */
-function describeSchema(schema: Schema): string {
+function describeSchema(schema: Schema, prefix: string): string {
+	const actual: Schema[] | undefined = (schema as { actualSchemas?: Schema[] }).actualSchemas;
+	if (actual && actual.length > 0) {
+		return actual.map((part) => describeSchema(part, prefix)).join(',');
+	}
 	const name = schema.library ? `${schema.library}_${schema.version}` : schema.version;
-	return schema.prefix ? `${schema.prefix}:${name}` : name;
+	return prefix ? `${prefix}:${name}` : name;
+}
+
+/**
+ * Attributes that keep a tag from standing alone in a valid string: it needs a child, a value, a
+ * group, or a place of its own, or it is reserved for a keyword.
+ */
+const NOT_STANDALONE = ['requireChild', 'takesValue', 'tagGroup', 'topLevelTagGroup', 'unique', 'required', 'reserved'];
+
+/** One tag of a loaded schema that is valid on its own, and the library it belongs to ('' for the standard schema). */
+export interface SampleTag {
+	library: string;
+	tag: string;
 }
 
 /**
@@ -173,7 +191,64 @@ export class SchemaManager {
 	 */
 	async schemaVersionUsed(version?: string): Promise<string> {
 		const schemas = await this.getSchema(version);
-		return [...schemas.schemas.values()].map(describeSchema).join(',');
+		return [...schemas.schemas.entries()].map(([prefix, schema]) => describeSchema(schema, prefix)).join(',');
+	}
+
+	/**
+	 * Drop one version from the cache, so its memory can be reclaimed once no caller holds it, and
+	 * return whether it was cached. A later call for the version loads it again.
+	 */
+	evict(version: string): boolean {
+		return this.schemaCache.delete(normalizeVersion(version));
+	}
+
+	/**
+	 * Route the schema files that hed-validator fetches from GitHub through a disk cache in `dir`, so
+	 * a file fetched once loads again without the network (see schemaFileCache.ts). Returns the
+	 * function that undoes it. Only the daemon calls this; the language server and the CLI fetch as
+	 * hed-validator does.
+	 */
+	persistDownloads(dir: string, options: { timeoutMs: number; onWriteError?: (message: string) => void }): () => void {
+		return installSchemaFileCache({ dir, ...options });
+	}
+
+	/**
+	 * One tag of each schema in a version that is valid on its own, written with its prefix: one for
+	 * the standard schema and one for each library, in the order the schemas load. A library merged
+	 * with its standard schema marks its own tags with `inLibrary`; a library that is not merged has
+	 * no such mark, and every one of its tags is its own. A schema with no such tag is left out, so a
+	 * caller can tell that it found none. Loads the version when it is not cached yet.
+	 */
+	async sampleTags(version: string): Promise<SampleTag[]> {
+		const schemas = await this.getSchema(version);
+		const samples: SampleTag[] = [];
+		for (const [prefix, schema] of schemas.schemas) {
+			const parts: Schema[] = (schema as { actualSchemas?: Schema[] }).actualSchemas ?? [schema];
+			const libraries = parts.map((part) => part.library).filter((library): library is string => Boolean(library));
+			const tags: any[] = Array.from((schema as any).entries.tags as Iterable<[string, any]>, ([, entry]) => entry);
+			const merged = tags.some((entry) => entry.getAttributeValue?.('inLibrary'));
+			const found = new Map<string, string>();
+			for (const entry of tags) {
+				const name: string = entry.name ?? '';
+				if (
+					name === '' ||
+					name === '#' ||
+					entry.getAttributeValue?.('deprecatedFrom') ||
+					NOT_STANDALONE.some((attribute) => entry.hasBooleanAttribute?.(attribute))
+				) {
+					continue;
+				}
+				const inLibrary: string = entry.getAttributeValue?.('inLibrary') ?? '';
+				const library = merged ? inLibrary : (libraries[0] ?? '');
+				if (!found.has(library)) {
+					found.set(library, `${prefix ? `${prefix}:` : ''}${entry.shortTagName ?? name}`);
+				}
+			}
+			for (const [library, tag] of found) {
+				samples.push({ library, tag });
+			}
+		}
+		return samples;
 	}
 
 	/**
