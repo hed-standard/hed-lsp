@@ -83,7 +83,7 @@ describe.skipIf(!bun)('watch-health.ts', () => {
 		expect(result.stdout).toContain('schemas.degraded is missing or not a list');
 	});
 
-	// The fields of auto mode (H-AUTO), as docs/daemon.md describes them, added to the recorded answer.
+	// The fields of auto mode, as docs/daemon.md on main defines them since H-AUTO (#98), added to the recorded answer.
 	const auto = (checkedAt: string | null, lastError: string | null = null) =>
 		healthFile((body) => Object.assign(body.schemas, { source: 'auto', checkedAt, lastError, released: ['8.5.0'] }));
 
@@ -163,6 +163,50 @@ describe.skipIf(!bun)('watch-health.ts', () => {
 		}
 	});
 
+	it('fails a body that is a JSON list', async () => {
+		const file = path.join(tempDir('hed-lsp-watch-'), 'health.json');
+		fs.writeFileSync(file, '[]');
+		const result = await health(['--body', file]);
+		expect(result.code).toBe(1);
+		expect(result.stdout).toContain('the body is not a JSON object');
+	});
+
+	it('fails a body with no schemas', async () => {
+		const file = path.join(tempDir('hed-lsp-watch-'), 'health.json');
+		fs.writeFileSync(file, '{"status":"ok"}');
+		const result = await health(['--body', file]);
+		expect(result.code).toBe(1);
+		expect(result.stdout).toContain('schemas is missing or not an object');
+	});
+
+	it('fails a redirect instead of following it', async () => {
+		const server = http.createServer((_request, response) => {
+			response.writeHead(302, { Location: '/elsewhere' }).end();
+		});
+		await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+		try {
+			const { port } = server.address() as AddressInfo;
+			const result = await health(['--url', `http://127.0.0.1:${port}`]);
+			expect(result.code).toBe(1);
+			expect(result.stdout).toContain('answered HTTP 302, not 200');
+		} finally {
+			server.close();
+		}
+	});
+
+	const keyOf = (stdout: string) => /<!-- health-reasons: ([0-9a-f]{16}) -->/.exec(stdout)?.[1];
+
+	it('marks a failure with a key that stays the same as a discovery ages and changes with the reasons', async () => {
+		const at49 = keyOf((await health(['--body', auto('2026-12-03T19:00:00Z')])).stdout);
+		const at60 = keyOf((await health(['--body', auto('2026-12-03T08:00:00Z')])).stdout);
+		const withError = keyOf((await health(['--body', auto('2026-12-03T08:00:00Z', 'discovery failed')])).stdout);
+		expect(at49).toBeDefined();
+		expect(at60).toBe(at49);
+		expect(withError).toBeDefined();
+		expect(withError).not.toBe(at49);
+		expect(keyOf((await health(['--body', healthFile()])).stdout)).toBeUndefined();
+	});
+
 	it('refuses an unknown argument with status 2', async () => {
 		const result = await health(['--bogus']);
 		expect(result.code).toBe(2);
@@ -170,7 +214,7 @@ describe.skipIf(!bun)('watch-health.ts', () => {
 	});
 });
 
-/** The tree response with these paths added. */
+/** The tree response with these paths added, written to a file. */
 function treeWith(paths: string[]): string {
 	const tree = JSON.parse(fs.readFileSync(TREE_FILE, 'utf8'));
 	tree.tree.push(...paths.map((p) => ({ path: p, type: 'blob' })));
@@ -195,13 +239,83 @@ function rootWith(edit: (text: string) => string = (text) => text): string {
 	return root;
 }
 
-/** The static lists one release back: SCORE 2.1.0 and LANG 1.1.0 in both lists and the pinned copy. */
-const olderLibraries = (text: string) =>
-	text.replace(/(sc:score_)2\.2\.0/g, '$12.1.0').replace(/(la:lang_)1\.2\.0/g, '$11.1.0');
+function expectListsOfRepository(root: string): void {
+	for (const file of LIST_FILES) {
+		expect(fs.readFileSync(path.join(root, file), 'utf8'), file).toBe(fs.readFileSync(path.join(ROOT, file), 'utf8'));
+	}
+}
 
 async function releases(args: string[], timeoutMs?: number) {
 	const result = await script('watch-releases.ts', args, timeoutMs);
 	return { ...result, json: result.code === 2 ? undefined : JSON.parse(result.stdout) };
+}
+
+interface Library {
+	prefix: string;
+	name: string;
+	version: string;
+}
+
+/**
+ * The static lists of this repository as the script reads them. Every expectation below is derived from
+ * them, so the tests hold after the floor is raised, including in the pull request that raises it.
+ */
+interface Lists {
+	defaultSchemas: string[];
+	librarySchemas: string[];
+	standard: string;
+	libraries: Library[];
+}
+
+let listsCache: Lists | undefined;
+async function repositoryLists(): Promise<Lists> {
+	if (!listsCache) {
+		const result = await script('watch-releases.ts', ['--lists']);
+		expect(result.code, result.stderr).toBe(0);
+		listsCache = JSON.parse(result.stdout) as Lists;
+	}
+	return listsCache;
+}
+
+const libraryPath = (name: string, version: string) => `library_schemas/${name}/hedxml/HED_${name}_${version}.xml`;
+const standardPath = (version: string) => `standard_schema/hedxml/HED${version}.xml`;
+const versionOf = (text: string) => text.split('.').map(Number);
+
+/** The recorded tree plus the parts this repository lists, so the repository is never ahead of the tree. */
+function treeOfRepository(lists: Lists, extra: string[] = []): string {
+	return treeWith([
+		standardPath(lists.standard),
+		...lists.libraries.map((lib) => libraryPath(lib.name, lib.version)),
+		...extra,
+	]);
+}
+
+/** A version below `version` with the same major, or undefined for x.0.0. */
+function lower(version: string): string | undefined {
+	const [major, minor, patch] = versionOf(version);
+	if (minor > 0) return `${major}.${minor - 1}.0`;
+	if (patch > 0) return `${major}.0.${patch - 1}`;
+	return undefined;
+}
+
+/** The listed libraries that can be lowered within their major version, with the lower version. */
+function lowerable(lists: Lists): (Library & { lower: string })[] {
+	return lists.libraries.flatMap((lib) => {
+		const lowered = lower(lib.version);
+		return lowered ? [{ ...lib, lower: lowered }] : [];
+	});
+}
+
+/** A copy of the list files with each lowerable library one step back, in both lists and the pinned copy. */
+function olderRoot(lists: Lists): string {
+	const libs = lowerable(lists);
+	return rootWith((text) =>
+		libs.reduce(
+			(out, lib) =>
+				out.split(`${lib.prefix}:${lib.name}_${lib.version}`).join(`${lib.prefix}:${lib.name}_${lib.lower}`),
+			text,
+		),
+	);
 }
 
 describe.skipIf(!bun)('watch-releases.ts', () => {
@@ -218,65 +332,131 @@ describe.skipIf(!bun)('watch-releases.ts', () => {
 		});
 	});
 
-	it('finds the static lists of this repository current with the recorded releases', async () => {
-		const result = await releases(['--tree', TREE_FILE]);
+	it('orders versions by number, so 10 comes after 9', async () => {
+		const lists = await repositoryLists();
+		const [major, minor] = versionOf(lists.standard);
+		const nine = minor < 9 ? 9 : 99;
+		const result = await releases([
+			'--tree',
+			treeOfRepository(lists, [standardPath(`${major}.${nine}.0`), standardPath(`${major}.${nine + 1}.0`)]),
+			'--no-load',
+		]);
+		expect(result.json.standard).toEqual({ from: lists.standard, to: `${major}.${nine + 1}.0` });
+	});
+
+	it('finds the static lists of this repository current with the releases they name', async () => {
+		const lists = await repositoryLists();
+		const result = await releases(['--tree', treeOfRepository(lists)]);
 		expect(result.code).toBe(0);
 		expect(result.json.outcome).toBe('current');
-		expect(result.json.floor).toEqual({
-			standard: '8.5.0',
-			libraries: ['sc:score_2.2.0', 'la:lang_1.2.0', 'mo:mouse_1.0.0'],
-		});
+		expect(result.json.floor).toEqual({ standard: lists.standard, libraries: lists.librarySchemas });
+		expect(result.json.defaultSchemas).toEqual(lists.defaultSchemas);
 		expect(result.json.loads).toEqual([]);
 		expect(result.json.unlisted).toEqual([]);
 	});
 
-	it('raises older library versions to the recorded releases and rewrites the lists as this repository has them', async () => {
-		const root = rootWith(olderLibraries);
-		const result = await releases(['--tree', TREE_FILE, '--root', root, '--no-load', '--apply']);
+	it('raises older library versions and rewrites the lists as this repository has them', async () => {
+		const lists = await repositoryLists();
+		const libs = lowerable(lists);
+		expect(libs.length).toBeGreaterThan(0);
+		const root = olderRoot(lists);
+		const result = await releases(['--tree', treeOfRepository(lists), '--root', root, '--no-load', '--apply']);
 		expect(result.code).toBe(0);
 		expect(result.json.outcome).toBe('raise');
-		expect(result.json.libraries).toEqual([
-			{ part: 'sc:score', from: '2.1.0', to: '2.2.0' },
-			{ part: 'la:lang', from: '1.1.0', to: '1.2.0' },
-		]);
-		for (const file of LIST_FILES) {
-			expect(fs.readFileSync(path.join(root, file), 'utf8'), file).toBe(fs.readFileSync(path.join(ROOT, file), 'utf8'));
-		}
+		expect(result.json.libraries).toEqual(
+			libs.map((lib) => ({ part: `${lib.prefix}:${lib.name}`, from: lib.lower, to: lib.version })),
+		);
+		expectListsOfRepository(root);
 	});
 
 	it('raises the standard version at the start of each entry and keeps the current one as an entry', async () => {
+		const lists = await repositoryLists();
+		const [major, minor] = versionOf(lists.standard);
+		const next = `${major}.${minor + 1}.0`;
 		const result = await releases([
 			'--tree',
-			treeWith(['standard_schema/hedxml/HED8.6.0.xml', 'standard_schema/hedxml/HEDLatest.xml']),
+			treeOfRepository(lists, [standardPath(next), 'standard_schema/hedxml/HEDLatest.xml']),
 			'--no-load',
 		]);
 		expect(result.json.outcome).toBe('raise');
-		expect(result.json.standard).toEqual({ from: '8.5.0', to: '8.6.0' });
-		expect(result.json.defaultSchemas).toEqual([
-			'8.6.0',
-			'8.6.0,sc:score_2.2.0,la:lang_1.2.0,mo:mouse_1.0.0',
-			'8.6.0,la:lang_1.2.0',
-			'8.6.0,sc:score_2.2.0',
-			'8.5.0',
-			'8.4.0',
-			'8.3.0',
-		]);
-		expect(result.json.librarySchemas).toEqual(['sc:score_2.2.0', 'la:lang_1.2.0', 'mo:mouse_1.0.0']);
+		expect(result.json.standard).toEqual({ from: lists.standard, to: next });
+		const moved = lists.defaultSchemas.map((entry) =>
+			entry === lists.standard || entry.startsWith(`${lists.standard},`)
+				? next + entry.slice(lists.standard.length)
+				: entry,
+		);
+		const older = moved.findIndex((entry) => /^\d+\.\d+\.\d+$/.test(entry) && entry !== next);
+		const expected = [...moved];
+		expected.splice(older < 0 ? expected.length : older, 0, lists.standard);
+		expect(result.json.defaultSchemas).toEqual(expected);
+		expect(result.json.librarySchemas).toEqual(lists.librarySchemas);
 	});
 
-	it('reports a new major version and an unlisted library without raising the floor', async () => {
+	it('reports a new major version, a new library major, and an unlisted library without raising the floor', async () => {
+		const lists = await repositoryLists();
+		const nextMajor = `${versionOf(lists.standard)[0] + 1}.0.0`;
+		const lib = lists.libraries[0];
+		const libMajor = `${versionOf(lib.version)[0] + 1}.0.0`;
 		const result = await releases([
 			'--tree',
-			treeWith([
-				'standard_schema/hedxml/HED9.0.0.xml',
-				'library_schemas/slam/hedxml/HED_slam_1.0.0.xml',
-				'library_schemas/slam/prerelease/HED_slam_1.1.0.xml',
-				'library_schemas/testlib/hedxml/HED_testlib_4.0.0.xml',
+			treeOfRepository(lists, [
+				standardPath(nextMajor),
+				libraryPath(lib.name, libMajor),
+				libraryPath('zzlib', '1.0.0'),
+				'library_schemas/zzlib/prerelease/HED_zzlib_1.1.0.xml',
+				libraryPath('testlib', '9.0.0'),
 			]),
 		]);
 		expect(result.code).toBe(0);
 		expect(result.json.outcome).toBe('current');
-		expect(result.json.unlisted).toEqual(['9.0.0', 'slam_1.0.0']);
+		expect(result.json.unlisted).toEqual([nextMajor, `${lib.name}_${libMajor}`, 'zzlib_1.0.0']);
+	});
+
+	it('does not propose a raise again that a person closed unmerged, until a newer release appears', async () => {
+		const lists = await repositoryLists();
+		const libs = lowerable(lists);
+		const tree = treeOfRepository(lists);
+		const first = olderRoot(lists);
+		const body = path.join(first, 'body.md');
+		await releases(['--tree', tree, '--root', first, '--no-load', '--body', body]);
+		const proposed = fs.readFileSync(body, 'utf8');
+		expect(proposed).toMatch(/<!-- schema-floor-target: .+ -->/);
+
+		const closedFile = (prs: object[]) => {
+			const file = path.join(tempDir('hed-lsp-watch-'), 'closed.json');
+			fs.writeFileSync(file, JSON.stringify(prs));
+			return file;
+		};
+		const closed = { number: 7, headRefName: 'bot/schema-floor-2026-12-07', mergedAt: null, body: proposed };
+		const root = olderRoot(lists);
+		const suppressed = await releases(['--tree', tree, '--root', root, '--apply', '--closed', closedFile([closed])]);
+		expect(suppressed.code).toBe(0);
+		expect(suppressed.json.outcome).toBe('raise');
+		expect(suppressed.json.suppressedBy).toBe(7);
+		expect(suppressed.json.loads).toEqual([]);
+		expect(suppressed.json.applied).toBe(false);
+
+		// A merged pull request, or one from another branch, does not suppress the raise.
+		const notSuppressing = closedFile([
+			{ ...closed, mergedAt: '2026-12-08T00:00:00Z' },
+			{ ...closed, number: 8, headRefName: 'feature/other' },
+		]);
+		const again = await releases(['--tree', tree, '--root', root, '--no-load', '--closed', notSuppressing]);
+		expect(again.json.suppressedBy).toBeNull();
+
+		// A newer release changes the target, so the raise is proposed again.
+		const lib = libs[0];
+		const [major, minor] = versionOf(lib.version);
+		const newer = await releases([
+			'--tree',
+			treeOfRepository(lists, [libraryPath(lib.name, `${major}.${minor + 1}.0`)]),
+			'--root',
+			root,
+			'--no-load',
+			'--closed',
+			closedFile([closed]),
+		]);
+		expect(newer.json.suppressedBy).toBeNull();
 	});
 
 	it('refuses a truncated tree with status 2', async () => {
@@ -289,47 +469,82 @@ describe.skipIf(!bun)('watch-releases.ts', () => {
 		expect(result.stderr).toContain('truncated');
 	});
 
-	// Network: the built engine fetches SCORE 2.2.0 and LANG 1.2.0 from GitHub.
+	it('exits 2 and writes nothing when a list marker is missing, a tree is not JSON, or the closed list is not a list', async () => {
+		const lists = await repositoryLists();
+		const tree = treeOfRepository(lists);
+		const noPinned = olderRoot(lists);
+		const pinnedFile = path.join(noPinned, 'server/src/__tests__/daemonConfig.test.ts');
+		const pinnedText = fs
+			.readFileSync(pinnedFile, 'utf8')
+			.replace('expect(DEFAULT_SCHEMAS).toEqual', 'expect(LISTS).toEqual');
+		fs.writeFileSync(pinnedFile, pinnedText);
+		const configBefore = fs.readFileSync(path.join(noPinned, 'server/src/daemon/config.ts'), 'utf8');
+		const missing = await releases(['--tree', tree, '--root', noPinned, '--no-load', '--apply']);
+		expect(missing.code).toBe(2);
+		expect(missing.stderr).toContain('expect(DEFAULT_SCHEMAS).toEqual');
+		expect(fs.readFileSync(path.join(noPinned, 'server/src/daemon/config.ts'), 'utf8')).toBe(configBefore);
+
+		const notJson = path.join(tempDir('hed-lsp-watch-'), 'tree.json');
+		fs.writeFileSync(notJson, '<html>rate limited</html>');
+		expect((await releases(['--tree', notJson])).code).toBe(2);
+
+		const closed = path.join(tempDir('hed-lsp-watch-'), 'closed.json');
+		fs.writeFileSync(closed, '{}');
+		const root = olderRoot(lists);
+		const badClosed = await releases(['--tree', tree, '--root', root, '--no-load', '--apply', '--closed', closed]);
+		expect(badClosed.code).toBe(2);
+		expect(badClosed.stdout).toBe('');
+		expect(badClosed.stderr).toContain('not a JSON list');
+	});
+
+	// Network: the built engine fetches the listed library releases from GitHub.
 	it('loads each newer part with the built engine before it raises the floor', async () => {
-		const root = rootWith(olderLibraries);
+		const lists = await repositoryLists();
+		const libs = lowerable(lists);
+		const root = olderRoot(lists);
 		const body = path.join(root, 'body.md');
-		const result = await releases(['--tree', TREE_FILE, '--root', root, '--apply', '--body', body], 300_000);
-		expect(result.code).toBe(0);
+		const result = await releases(
+			['--tree', treeOfRepository(lists), '--root', root, '--apply', '--body', body],
+			300_000,
+		);
+		expect(result.code, result.stderr).toBe(0);
 		expect(result.json.outcome).toBe('raise');
-		expect(result.json.loads).toEqual([
-			{ spec: '8.5.0,sc:score_2.2.0', ok: true },
-			{ spec: '8.5.0,la:lang_1.2.0', ok: true },
-			{ spec: '8.5.0,sc:score_2.2.0,la:lang_1.2.0,mo:mouse_1.0.0', ok: true },
-		]);
+		const specs = result.json.loads.map((load: { spec: string }) => load.spec);
+		for (const lib of libs) {
+			expect(specs).toContain(`${lists.standard},${lib.prefix}:${lib.name}_${lib.version}`);
+		}
+		expect(result.json.loads.every((load: { ok: boolean }) => load.ok)).toBe(true);
 		expect(result.json.applied).toBe(true);
-		expect(fs.readFileSync(body, 'utf8')).toContain('- sc:score 2.1.0 to 2.2.0');
+		expectListsOfRepository(root);
+		expect(fs.readFileSync(body, 'utf8')).toContain(
+			`- ${libs[0].prefix}:${libs[0].name} ${libs[0].lower} to ${libs[0].version}`,
+		);
 	}, 300_000);
 
 	// Network: GitHub answers 404 for a release the tree names but hed-schemas does not hold.
-	it('fails, names the part, and leaves the lists alone when a newer part does not load', async () => {
+	it('fails, names the part and its error, and leaves the lists alone when a newer part does not load', async () => {
+		const lists = await repositoryLists();
+		const lib = lists.libraries[0];
+		const [major, minor] = versionOf(lib.version);
+		const missing = `${major}.${minor + 9}.0`;
+		const file = `HED_${lib.name}_${missing}.xml`;
+		const spec = `${lists.standard},${lib.prefix}:${lib.name}_${missing}`;
 		const root = rootWith();
 		const body = path.join(root, 'body.md');
 		const result = await releases(
-			[
-				'--tree',
-				treeWith(['library_schemas/score/hedxml/HED_score_2.9.0.xml']),
-				'--root',
-				root,
-				'--apply',
-				'--body',
-				body,
-			],
+			['--tree', treeOfRepository(lists, [libraryPath(lib.name, missing)]), '--root', root, '--apply', '--body', body],
 			300_000,
 		);
 		expect(result.code).toBe(1);
 		expect(result.json.outcome).toBe('fail');
 		expect(result.json.applied).toBe(false);
 		expect(result.json.loads).toHaveLength(1);
-		expect(result.json.loads[0]).toMatchObject({ spec: '8.5.0,sc:score_2.9.0', ok: false });
-		expect(result.json.loads[0].error).toContain('HED_score_2.9.0.xml');
-		expect(fs.readFileSync(body, 'utf8')).toContain('`8.5.0,sc:score_2.9.0`: fails:');
-		for (const file of LIST_FILES) {
-			expect(fs.readFileSync(path.join(root, file), 'utf8'), file).toBe(fs.readFileSync(path.join(ROOT, file), 'utf8'));
-		}
+		expect(result.json.loads[0]).toMatchObject({ spec, ok: false });
+		expect(result.json.loads[0].error).toContain(file);
+		const text = fs.readFileSync(body, 'utf8');
+		expect(text).toContain(`\`${spec}\`: fails:`);
+		expect(text).toContain(file);
+		expect(text).toContain('404');
+		expectListsOfRepository(root);
 	}, 300_000);
 });
