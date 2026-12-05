@@ -73,7 +73,8 @@ export async function validateHedString(hedString: string, schemas: Schemas): Pr
 		);
 
 		const allIssues = [...syntaxIssues, ...semanticIssues];
-		return allIssues.map((issue) => convertIssue(issue, hedString));
+		const occurrences = new Map<string, number>();
+		return allIssues.map((issue) => convertIssue(issue, hedString, occurrences));
 	} catch (error) {
 		// The validator throws some HED issues instead of returning them, such as a repeated tag
 		// (TAG_EXPRESSION_REPEATED). Such an issue is reported as the validator's issue it is.
@@ -142,7 +143,7 @@ const WARNING_CODES = new Set(['SIDECAR_KEY_MISSING', 'TAG_EXTENDED', 'ELEMENT_D
  * Convert a hed-validator Issue to our ValidationIssue type.
  * Extracts position information from various parameter formats.
  */
-function convertIssue(issue: any, hedString: string): ValidationIssue {
+function convertIssue(issue: any, hedString: string, occurrences = new Map<string, number>()): ValidationIssue {
 	// Parse parameters if it's a string (may be nested)
 	let params = issue.parameters || {};
 	if (typeof params === 'string') {
@@ -221,11 +222,17 @@ function convertIssue(issue: any, hedString: string): ValidationIssue {
 				}
 			}
 
-			// If we have a tag name but no bounds yet, search for it
+			// If we have a tag name but no bounds yet, search for it. The validator names a library tag
+			// without its prefix (`Nonexistent-tag` for `la:Nonexistent-tag`), so a prefixed occurrence
+			// counts, with its prefix in the range. When several issues of one code name the same tag,
+			// the nth issue gets the nth occurrence, in the order the validator reports them.
 			if (!bounds && tagName) {
-				const tagBounds = findTagInString(hedString, tagName);
-				if (tagBounds) {
-					bounds = tagBounds;
+				const found = findTagOccurrences(hedString, tagName);
+				if (found.length > 0) {
+					const key = `${hedCode}\n${tagName.toLowerCase()}`;
+					const seen = occurrences.get(key) ?? 0;
+					occurrences.set(key, seen + 1);
+					bounds = found[Math.min(seen, found.length - 1)];
 				}
 			}
 		}
@@ -259,45 +266,39 @@ function convertIssue(issue: any, hedString: string): ValidationIssue {
 	};
 }
 
+/** A library prefix before a tag, such as `la:` or `sc:`, ending where the tag starts. */
+const PREFIX_BEFORE = /[A-Za-z][A-Za-z0-9_]*:$/;
+
 /**
- * Find the bounds of a tag within a HED string.
- * Returns [start, end] or null if not found.
+ * The bounds of every whole occurrence of a tag in a HED string, in string order, compared without
+ * regard to case. An occurrence may carry a library prefix (`la:Word` for the tag `Word`); its
+ * bounds then start at the prefix, so the whole tag as written is marked. A whole occurrence stands
+ * between delimiters (start or end, comma, parenthesis, or space), and may be followed by a slash.
  */
-function findTagInString(hedString: string, tagName: string): [number, number] | null {
-	// Case-insensitive search
+function findTagOccurrences(hedString: string, tagName: string): [number, number][] {
 	const lowerHed = hedString.toLowerCase();
 	const lowerTag = tagName.toLowerCase();
-
-	let index = lowerHed.indexOf(lowerTag);
-	if (index === -1) {
-		return null;
+	const separators = /[,() ]/;
+	const found: [number, number][] = [];
+	if (!lowerTag) {
+		return found;
 	}
-
-	// Make sure we're matching a whole tag (not a substring of another tag)
-	// Tags are separated by commas, parentheses, or whitespace
-	const separators = /[,()]/;
-
-	while (index !== -1) {
-		const beforeChar = index > 0 ? hedString[index - 1] : ',';
-		const afterChar = index + tagName.length < hedString.length ? hedString[index + tagName.length] : ',';
-
-		// Check if this is a whole tag match
-		const beforeOk = separators.test(beforeChar) || beforeChar === ' ' || index === 0;
-		const afterOk =
-			separators.test(afterChar) ||
-			afterChar === ' ' ||
-			afterChar === '/' ||
-			index + tagName.length >= hedString.length;
-
-		if (beforeOk && afterOk) {
-			return [index, index + tagName.length];
+	for (let index = lowerHed.indexOf(lowerTag); index !== -1; index = lowerHed.indexOf(lowerTag, index + 1)) {
+		const end = index + tagName.length;
+		const afterOk = end >= hedString.length || separators.test(hedString[end]) || hedString[end] === '/';
+		if (!afterOk) {
+			continue;
 		}
-
-		// Continue searching
-		index = lowerHed.indexOf(lowerTag, index + 1);
+		let start = index;
+		const prefix = PREFIX_BEFORE.exec(hedString.slice(0, index));
+		if (prefix) {
+			start = index - prefix[0].length;
+		}
+		if (start === 0 || separators.test(hedString[start - 1])) {
+			found.push([start, end]);
+		}
 	}
-
-	return null;
+	return found;
 }
 
 /**
