@@ -30,9 +30,10 @@ import { resolveSchemaOption } from './engine/schemaVersion.js';
 import { suggestBatch } from './engine/suggestionEngine.js';
 import { provideHover } from './hover.js';
 import {
+	effectiveEngineSettings,
 	RemoteEngine,
 	RemoteEngineUnavailable,
-	resolveEngineSettings,
+	RemoteRequestSuperseded,
 	suggestRemote,
 	validateDocumentRemote,
 } from './remoteEngine.js';
@@ -70,8 +71,12 @@ const documents = new TextDocuments(TextDocument);
 let hasConfigurationCapability = false;
 let hasWorkspaceFolderCapability = false;
 
-/** The settings of the `hed` section, with the engine settings that only the server reads. */
-type ServerSettings = HedLspSettings & { engine?: unknown };
+/**
+ * The settings of the `hed` section, with the engine settings that only the server reads: `engine`,
+ * and `engineLevels`, which the VS Code extension adds so that a workspace can only lower the
+ * privacy risk (see `effectiveEngineSettings`).
+ */
+type ServerSettings = HedLspSettings & { engine?: unknown; engineLevels?: unknown };
 
 // Settings
 let globalSettings: ServerSettings = defaultSettings;
@@ -89,7 +94,7 @@ let remoteFailing = false;
  * settings, so a change of mode or URL applies to the next request.
  */
 function engineFor(settings: ServerSettings): RemoteEngine | undefined {
-	const engine = resolveEngineSettings(settings.engine);
+	const engine = effectiveEngineSettings(settings);
 	if (engine.mode !== 'remote') {
 		return undefined;
 	}
@@ -107,6 +112,10 @@ function engineFor(settings: ServerSettings): RemoteEngine | undefined {
 function noteFallback(engine: RemoteEngine, error: unknown, what: string): void {
 	if (!(error instanceof RemoteEngineUnavailable)) {
 		throw error;
+	}
+	if (!error.isEngineFailure) {
+		// Nothing was sent, and the engine is not at fault, so the user is not told.
+		return;
 	}
 	remoteFailing = true;
 	if (error.fromNetwork || error.reason === 'invalid-url') {
@@ -139,12 +148,44 @@ async function getGlobalSettings(): Promise<ServerSettings> {
 }
 
 /**
- * Whether the local embedding model should be used: semantic search is on and the engine is local.
- * In remote mode the setting asks the remote engine for semantic results instead, so the model is
- * never downloaded.
+ * Apply `hed.enableSemanticSearch` to the local embedding model, which completion uses.
+ * - Off: the model is not used.
+ * - On, local engine: the model is used, and downloaded (about 600 MB) if it is not cached.
+ * - On, remote engine, model cached: completion uses the cached model; nothing is downloaded.
+ * - On, remote engine, model not cached: completion uses keywords; nothing is downloaded.
+ * In remote mode `hed/suggest` asks the remote engine for semantic results in every case.
  */
-function localSemanticSearch(settings: Partial<ServerSettings> | undefined): boolean {
-	return settings?.enableSemanticSearch === true && resolveEngineSettings(settings.engine).mode === 'local';
+function applySemanticSettings(settings: Partial<ServerSettings>): void {
+	const mode = effectiveEngineSettings(settings).mode;
+	if (settings.enableSemanticSearch !== true) {
+		embeddingsManager.setEnabled(false);
+		connection.console.log(`[HED] Semantic search disabled, engine ${mode}`);
+		return;
+	}
+	if (mode === 'local') {
+		embeddingsManager.setRuntimeOptions({});
+		embeddingsManager.setEnabled(true);
+		connection.console.log('[HED] Semantic search enabled, engine local: starting model download...');
+		embeddingsManager.initializeModel().then((success) => {
+			connection.console.log(success ? '[HED] Model download complete' : '[HED] Model download failed');
+		});
+		return;
+	}
+	if (embeddingsManager.isModelCached()) {
+		embeddingsManager.setRuntimeOptions({ allowDownload: false });
+		embeddingsManager.setEnabled(true);
+		connection.console.log(
+			'[HED] Semantic search enabled, engine remote: completion uses the cached model, and nothing is downloaded',
+		);
+		embeddingsManager.initializeModel().then((success) => {
+			connection.console.log(success ? '[HED] Cached model loaded' : '[HED] Cached model could not be loaded');
+		});
+		return;
+	}
+	embeddingsManager.setEnabled(false);
+	connection.console.log(
+		'[HED] Semantic search enabled, engine remote: the model is not cached, so completion uses keywords, and nothing is downloaded',
+	);
 }
 
 // Debounce timer for validation
@@ -192,20 +233,6 @@ connection.onInitialize((params: InitializeParams): InitializeResult => {
 connection.onInitialized(async () => {
 	if (hasConfigurationCapability) {
 		connection.client.register(DidChangeConfigurationNotification.type, undefined);
-
-		// Get initial configuration for semantic search
-		try {
-			const config = await connection.workspace.getConfiguration('hed');
-			if (config?.enableSemanticSearch !== undefined) {
-				const local = localSemanticSearch(config);
-				embeddingsManager.setEnabled(local);
-				connection.console.log(
-					`[HED] Initial semantic search setting: ${config.enableSemanticSearch ? 'enabled' : 'disabled'}, engine ${resolveEngineSettings(config.engine).mode}`,
-				);
-			}
-		} catch (_error) {
-			connection.console.log('[HED] Could not get initial configuration');
-		}
 	}
 
 	// Set up progress callback for model download notifications
@@ -214,16 +241,15 @@ connection.onInitialized(async () => {
 		connection.console.log(`[HED] Model progress: ${progress.status} - ${progress.message}`);
 	});
 
-	// If semantic search is enabled at startup, start downloading immediately
+	// Apply the initial semantic search setting; in local mode an enabled setting starts the download
 	if (hasConfigurationCapability) {
 		try {
-			const config = await connection.workspace.getConfiguration('hed');
-			if (localSemanticSearch(config)) {
-				connection.console.log('[HED] Semantic search enabled at startup, initiating model download...');
-				embeddingsManager.initializeModel();
+			const config = await getGlobalSettings();
+			if (config?.enableSemanticSearch !== undefined) {
+				applySemanticSettings(config);
 			}
 		} catch (_error) {
-			// Config already retrieved above, ignore
+			connection.console.log('[HED] Could not get initial configuration');
 		}
 	}
 
@@ -260,7 +286,7 @@ function getDocumentSettings(resource: string): Thenable<ServerSettings> {
 /**
  * Handle configuration changes.
  */
-connection.onDidChangeConfiguration((change) => {
+connection.onDidChangeConfiguration(async (change) => {
 	if (hasConfigurationCapability) {
 		documentSettings.clear();
 	} else {
@@ -273,26 +299,17 @@ connection.onDidChangeConfiguration((change) => {
 		schemaManager.setCurrentVersion(newVersion);
 	}
 
-	// Update semantic search setting. The local model is used only in local mode; in remote mode the
-	// setting asks the remote engine for semantic results.
-	const enableSemanticSearch = change.settings?.hed?.enableSemanticSearch;
-	if (enableSemanticSearch !== undefined) {
-		const local = localSemanticSearch(change.settings.hed);
-		embeddingsManager.setEnabled(local);
-		connection.console.log(
-			`[HED] Semantic search ${enableSemanticSearch ? 'enabled' : 'disabled'}, engine ${resolveEngineSettings(change.settings.hed.engine).mode}`,
-		);
-
-		// Start model download immediately when enabled
-		if (local) {
-			connection.console.log('[HED] Starting model download...');
-			embeddingsManager.initializeModel().then((success) => {
-				if (success) {
-					connection.console.log('[HED] Model download complete');
-				} else {
-					connection.console.log('[HED] Model download failed');
-				}
-			});
+	// Update the semantic search setting. With the configuration capability the settings are pulled
+	// again, because the pushed values are the merged ones and lack `engineLevels`, by which a
+	// workspace can only lower the privacy risk.
+	if (change.settings?.hed?.enableSemanticSearch !== undefined || hasConfigurationCapability) {
+		try {
+			const settings = hasConfigurationCapability ? await getGlobalSettings() : change.settings.hed;
+			if (settings?.enableSemanticSearch !== undefined) {
+				applySemanticSettings(settings);
+			}
+		} catch (_error) {
+			connection.console.log('[HED] Could not get the configuration');
 		}
 	}
 
@@ -387,9 +404,13 @@ async function validateDocumentNow(document: TextDocument): Promise<void> {
 		let diagnostics: Diagnostic[] | undefined;
 		if (engine) {
 			try {
-				diagnostics = await validateDocumentRemote(engine, document, regions, settings.schemaVersion);
+				diagnostics = await validateDocumentRemote(engine, document, regions, settings.schemaVersion, isCurrent);
 				noteRemoteSuccess(engine);
 			} catch (error) {
+				if (error instanceof RemoteRequestSuperseded) {
+					// A newer version of the document is being validated; this answer would be dropped.
+					return;
+				}
 				noteFallback(engine, error, 'validation');
 			}
 		}
@@ -408,6 +429,14 @@ async function validateDocumentNow(document: TextDocument): Promise<void> {
 		connection.console.error(`Validation error: ${error}`);
 	}
 }
+
+/**
+ * The engine mode in effect for the workspace, for the client: the VS Code extension offers the
+ * semantic model download only in local mode, and asks here so that it and the server agree.
+ */
+connection.onRequest('hed/engineMode', async (): Promise<{ mode: string; url: string }> => {
+	return effectiveEngineSettings(await getGlobalSettings());
+});
 
 /**
  * Provide completions.
