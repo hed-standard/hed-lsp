@@ -33,6 +33,16 @@
 		"workspaceContains:**/*.tsv"
 	],
 	"main": "./client/out/extension.js",
+	"capabilities": {
+		"untrustedWorkspaces": {
+			"supported": "limited",
+			"description": "In an untrusted workspace, the workspace's values of hed.engine.mode and hed.engine.url are ignored.",
+			"restrictedConfigurations": [
+				"hed.engine.mode",
+				"hed.engine.url"
+			]
+		}
+	},
 	"contributes": {
 		"configuration": {
 			"type": "object",
@@ -72,7 +82,7 @@
 				"hed.enableSemanticSearch": {
 					"type": "boolean",
 					"default": false,
-					"markdownDescription": "Enable AI-powered semantic search for HED tags. In `local` engine mode this downloads a ~600MB model on first use. In `remote` engine mode nothing is downloaded and the remote engine is asked for semantic results; the public engine serves keyword suggestions until its semantic search is turned on."
+					"markdownDescription": "Enable AI-powered semantic search for HED tags. In `local` engine mode, completion uses the local model, which is downloaded (~600MB) on first use. In `remote` engine mode nothing is ever downloaded: completion uses the local model only if it is already cached, and keywords otherwise; `hed/suggest` asks the remote engine for semantic results, and the public engine gives keyword suggestions until its semantic search is turned on."
 				},
 				"hed.engine.mode": {
 					"type": "string",
@@ -85,7 +95,7 @@
 						"Validate and suggest on this computer only. No HED strings leave it; schemas are still downloaded from GitHub."
 					],
 					"default": "remote",
-					"markdownDescription": "Where HED strings are validated and tag suggestions are computed. In `remote` mode, the default, **the HED strings in the files you edit are sent to the engine at `#hed.engine.url#`**, by default the public engine at hedtools.org, which logs no request text ([privacy statement](https://github.com/hed-standard/hed-lsp#engine-modes-and-privacy)). When that engine cannot answer, the local engine answers instead and the status bar says so once. Set this to `local` to keep everything on this computer. Completion and hover always use the local schema."
+					"markdownDescription": "Where HED strings are validated and tag suggestions are computed. In `remote` mode, the default, **the HED strings in the files you edit are sent to the engine at `#hed.engine.url#`**, by default the public engine at hedtools.org, which logs no request text ([privacy statement](https://github.com/hed-standard/hed-lsp#engine-modes-and-privacy)). When that engine cannot answer, the local engine answers instead and the status bar says so once. Set this to `local` to keep everything on this computer. A workspace setting may choose `local` but not `remote`: only your user setting (or the default) sends strings away, and in an untrusted workspace the workspace value is ignored. Completion and hover always use the local schema."
 				},
 				"hed.engine.url": {
 					"type": "string",

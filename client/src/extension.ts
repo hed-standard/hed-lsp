@@ -4,7 +4,7 @@
  */
 
 import * as path from 'node:path';
-import { type ExtensionContext, StatusBarAlignment, type StatusBarItem, window, workspace } from 'vscode';
+import { type ExtensionContext, StatusBarAlignment, type StatusBarItem, Uri, window, workspace } from 'vscode';
 
 import {
 	LanguageClient,
@@ -32,9 +32,36 @@ interface EngineFallback {
 	message: string;
 }
 
-/** Whether the `hed.engine.mode` setting is `local`. Anything else is the default, `remote`. */
-function isLocalEngine(): boolean {
-	return workspace.getConfiguration('hed').get<string>('engine.mode', 'remote') === 'local';
+/**
+ * Whether the engine in effect is local, as the server decides it (see `hed/engineMode`), so that the
+ * extension and the server agree on every value of the setting. Unknown until the server answers.
+ */
+async function isLocalEngine(): Promise<boolean> {
+	try {
+		const engine = await client.sendRequest<{ mode: string }>('hed/engineMode');
+		return engine.mode === 'local';
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * The values of `hed.engine.mode` and `hed.engine.url` at each level, for the server, which lets a
+ * workspace only lower the privacy risk: a workspace may choose `local`, but only the user's setting
+ * or the default can choose `remote` or the URL.
+ */
+function engineLevels(scopeUri: string | undefined) {
+	const config = workspace.getConfiguration('hed', scopeUri ? Uri.parse(scopeUri) : undefined);
+	const levels = (key: string) => {
+		const inspected = config.inspect(key);
+		return {
+			defaultValue: inspected?.defaultValue,
+			globalValue: inspected?.globalValue,
+			workspaceValue: inspected?.workspaceValue,
+			workspaceFolderValue: inspected?.workspaceFolderValue,
+		};
+	};
+	return { mode: levels('engine.mode'), url: levels('engine.url') };
 }
 
 /**
@@ -101,6 +128,24 @@ export function activate(context: ExtensionContext) {
 		},
 		// Output channel for debug messages
 		outputChannelName: 'HED Language Server',
+		middleware: {
+			workspace: {
+				// Every `hed` section the server reads carries the engine settings at each level.
+				configuration: async (params, token, next) => {
+					const values = await next(params, token);
+					if (!Array.isArray(values)) {
+						return values;
+					}
+					return values.map((value, index) => {
+						const item = params.items[index];
+						if (item?.section !== 'hed' || typeof value !== 'object' || value === null) {
+							return value;
+						}
+						return { ...value, engineLevels: engineLevels(item.scopeUri) };
+					});
+				},
+			},
+		},
 	};
 
 	// Create the language client
@@ -115,11 +160,11 @@ export function activate(context: ExtensionContext) {
 		client.onNotification('hed/engineFallback', (fallback: EngineFallback) => {
 			handleEngineFallback(fallback);
 		});
-	});
 
-	// The semantic search model runs only in local mode, so the download prompt is offered only there,
-	// at startup or when the user switches to local mode.
-	promptForSemanticSearch(context);
+		// The semantic search model is downloaded only in local mode, so the download prompt is offered
+		// only there, at startup or when the user switches to local mode.
+		promptForSemanticSearch(context);
+	});
 	context.subscriptions.push(
 		workspace.onDidChangeConfiguration((event) => {
 			if (event.affectsConfiguration('hed.engine.mode')) {
@@ -180,8 +225,9 @@ function handleModelProgress(progress: ModelProgress): void {
  * Prompt user to enable semantic search if not already configured.
  */
 async function promptForSemanticSearch(context: ExtensionContext): Promise<void> {
-	// In remote mode the setting asks the remote engine for semantic results, and nothing is downloaded.
-	if (!isLocalEngine()) {
+	// In remote mode nothing is downloaded: completion uses the model only if it is already cached,
+	// and suggestions ask the remote engine.
+	if (!(await isLocalEngine())) {
 		return;
 	}
 
