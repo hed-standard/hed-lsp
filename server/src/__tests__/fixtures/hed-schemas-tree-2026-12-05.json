@@ -1,0 +1,4321 @@
+{
+  "sha": "62bd13961217a89d8e5de089bb5d1a121fe8e71e",
+  "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/62bd13961217a89d8e5de089bb5d1a121fe8e71e",
+  "tree": [
+    {
+      "path": ".claude",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "08814d532cdc5378a824f5438471db2dddd36fe5",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/08814d532cdc5378a824f5438471db2dddd36fe5"
+    },
+    {
+      "path": ".claude/rules",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "384e38ae1e58509ccfc128a286531a1ce55c36f7",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/384e38ae1e58509ccfc128a286531a1ce55c36f7"
+    },
+    {
+      "path": ".claude/rules/status_conduct.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b7b4ffeb6bdbabb25fdb02ba1db139ff3183d2eb",
+      "size": 1063,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/b7b4ffeb6bdbabb25fdb02ba1db139ff3183d2eb"
+    },
+    {
+      "path": ".claude/settings.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9cf8c9395fbd86e8bf990064a1a1ae008e708cb7",
+      "size": 1106,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/9cf8c9395fbd86e8bf990064a1a1ae008e708cb7"
+    },
+    {
+      "path": ".editorconfig",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "494909e9faa5b2c0b7ecc6749b2b9b5573c08875",
+      "size": 835,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/494909e9faa5b2c0b7ecc6749b2b9b5573c08875"
+    },
+    {
+      "path": ".gitattributes",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "73760265474f3f1dfdc81899e9abdf7081d801e8",
+      "size": 811,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/73760265474f3f1dfdc81899e9abdf7081d801e8"
+    },
+    {
+      "path": ".github",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "af8b480d566090d5567b4ee9ee1e8e38e73e902e",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/af8b480d566090d5567b4ee9ee1e8e38e73e902e"
+    },
+    {
+      "path": ".github/actions",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "2f579b9ee8851e20016bdeb122e66fcf4e7a3ce9",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/2f579b9ee8851e20016bdeb122e66fcf4e7a3ce9"
+    },
+    {
+      "path": ".github/actions/get-changed-files",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "8c5d02d5057e24414128bf95f535eba7edfb0f10",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/8c5d02d5057e24414128bf95f535eba7edfb0f10"
+    },
+    {
+      "path": ".github/actions/get-changed-files/action.yml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ef45ef14ed347d861be795c9e06a5e40689777f2",
+      "size": 1196,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/ef45ef14ed347d861be795c9e06a5e40689777f2"
+    },
+    {
+      "path": ".github/copilot-instructions.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b078ab92f1cffce1002751fdd373c3c0f54d7998",
+      "size": 874,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/b078ab92f1cffce1002751fdd373c3c0f54d7998"
+    },
+    {
+      "path": ".github/dependabot.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "109b41b6c4a2912712e2ac85fbdfa077b2a0bc31",
+      "size": 257,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/109b41b6c4a2912712e2ac85fbdfa077b2a0bc31"
+    },
+    {
+      "path": ".github/instructions",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "4b193ef453f70b3d81bc2a7ddf83549d4e72828a",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/4b193ef453f70b3d81bc2a7ddf83549d4e72828a"
+    },
+    {
+      "path": ".github/instructions/status_conduct.instructions.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "389e84188fa5d454033d81f0225d145f1bd1ad8c",
+      "size": 1061,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/389e84188fa5d454033d81f0225d145f1bd1ad8c"
+    },
+    {
+      "path": ".github/workflows",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "2f6ad36c8de94681c99647f78382dc943d5d447f",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/2f6ad36c8de94681c99647f78382dc943d5d447f"
+    },
+    {
+      "path": ".github/workflows/ci.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ca6e7d9e0eebef8023e3bd5c19eab69cef1aa379",
+      "size": 790,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/ca6e7d9e0eebef8023e3bd5c19eab69cef1aa379"
+    },
+    {
+      "path": ".github/workflows/docs.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "43465152c54d016157e417b8ae0e4eaee7028e87",
+      "size": 1791,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/43465152c54d016157e417b8ae0e4eaee7028e87"
+    },
+    {
+      "path": ".github/workflows/links.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "db234a85077bdd2f425578991cf7f3de1f29d0cd",
+      "size": 1340,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/db234a85077bdd2f425578991cf7f3de1f29d0cd"
+    },
+    {
+      "path": ".github/workflows/mdformat.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "09e7c3a2066628f426cd2c8bbe6c847dc4003fc3",
+      "size": 853,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/09e7c3a2066628f426cd2c8bbe6c847dc4003fc3"
+    },
+    {
+      "path": ".github/workflows/ruff.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "63c6fc8483c782c440a2848356a258fca32690b7",
+      "size": 939,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/63c6fc8483c782c440a2848356a258fca32690b7"
+    },
+    {
+      "path": ".github/workflows/typos.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a6cdb84eb2f77b7f8b72b6e13b5a66d70d17fcc9",
+      "size": 567,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/a6cdb84eb2f77b7f8b72b6e13b5a66d70d17fcc9"
+    },
+    {
+      "path": ".github/workflows/update_manifests.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0a977d575d19e591b48b98eda75c9b22e07d015e",
+      "size": 4045,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/0a977d575d19e591b48b98eda75c9b22e07d015e"
+    },
+    {
+      "path": ".github/workflows/validate_schemas.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "885993a3f562941634e6ef21c28fa9d1e4a33c12",
+      "size": 1547,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/885993a3f562941634e6ef21c28fa9d1e4a33c12"
+    },
+    {
+      "path": ".github/workflows/verify_source_branch.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a15549d8b0caebd8a2b6c8f5a760ef0528cf910c",
+      "size": 1399,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/a15549d8b0caebd8a2b6c8f5a760ef0528cf910c"
+    },
+    {
+      "path": ".gitignore",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a0c1d053389d5fac70d64a2c8659d6f97b2abd39",
+      "size": 2518,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/a0c1d053389d5fac70d64a2c8659d6f97b2abd39"
+    },
+    {
+      "path": ".vscode",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "8eca5ca22ce2609fc80b9cbc3e5bf72e34402393",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/8eca5ca22ce2609fc80b9cbc3e5bf72e34402393"
+    },
+    {
+      "path": ".vscode/settings.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "fc710d5d2bce3fcfedb5a7a3e5f36a7923fc9167",
+      "size": 475,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/fc710d5d2bce3fcfedb5a7a3e5f36a7923fc9167"
+    },
+    {
+      "path": "AGENTS.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "88dc0f358e2b453812da42c3a3f75373b609ff25",
+      "size": 6706,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/88dc0f358e2b453812da42c3a3f75373b609ff25"
+    },
+    {
+      "path": "CLAUDE.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "45c55892e8c9f9c9e9abf289d535e30632b4c5c7",
+      "size": 531,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/45c55892e8c9f9c9e9abf289d535e30632b4c5c7"
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "89bdfca94588582ca5bf72185017dd5813c15ea3",
+      "size": 3538,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/89bdfca94588582ca5bf72185017dd5813c15ea3"
+    },
+    {
+      "path": "README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "77f9e43e96e9ad1ce95e9ba83ba35bccd7b60fed",
+      "size": 16641,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/77f9e43e96e9ad1ce95e9ba83ba35bccd7b60fed"
+    },
+    {
+      "path": "RELEASE_GUIDE.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6848f39a77d56f78b2eabe87965883a236ba1976",
+      "size": 1352,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6848f39a77d56f78b2eabe87965883a236ba1976"
+    },
+    {
+      "path": "docs",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "1030d93e8cd71c687f00b4f027e47ee995493ac3",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/1030d93e8cd71c687f00b4f027e47ee995493ac3"
+    },
+    {
+      "path": "docs/_static",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "2127c0bc41d2ac5cf1c97f5f445ed44b83cd9ae4",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/2127c0bc41d2ac5cf1c97f5f445ed44b83cd9ae4"
+    },
+    {
+      "path": "docs/_static/custom.css",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "19641310e164171e58a829d53edd11bbd262a751",
+      "size": 10028,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/19641310e164171e58a829d53edd11bbd262a751"
+    },
+    {
+      "path": "docs/_static/gh_icon_fix.js",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "23db4054479bffe55dbdabca20995ebfc3f7a8cd",
+      "size": 1800,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/23db4054479bffe55dbdabca20995ebfc3f7a8cd"
+    },
+    {
+      "path": "docs/_static/images",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "4ee4aeef0fca1c1f47031a2610cf2d345ac449e8",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/4ee4aeef0fca1c1f47031a2610cf2d345ac449e8"
+    },
+    {
+      "path": "docs/_static/images/MatLabHedToolsCloseFit.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c54aea16bc47a2df4cba90bb4d23343b69e1803c",
+      "size": 63463,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/c54aea16bc47a2df4cba90bb4d23343b69e1803c"
+    },
+    {
+      "path": "docs/_static/images/MatlabEventsStruct.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ad6a0dafba250c185a5f27d0a9b2e2549b3c172d",
+      "size": 28245,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/ad6a0dafba250c185a5f27d0a9b2e2549b3c172d"
+    },
+    {
+      "path": "docs/_static/images/croppedWideLogo.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2f011f9c6053abcb2dcc42a7211c6a94201d52cf",
+      "size": 15080,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/2f011f9c6053abcb2dcc42a7211c6a94201d52cf"
+    },
+    {
+      "path": "docs/_templates",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "b6d7af01ec312459663e91b423a1923851956f3a",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/b6d7af01ec312459663e91b423a1923851956f3a"
+    },
+    {
+      "path": "docs/_templates/base.html",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c7e31e18e5e2d544efb71c2dd827274e08130958",
+      "size": 1433,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/c7e31e18e5e2d544efb71c2dd827274e08130958"
+    },
+    {
+      "path": "docs/_templates/custom-class-template.rst",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1039bc7026734af1111492d4e52e6beffea53526",
+      "size": 633,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/1039bc7026734af1111492d4e52e6beffea53526"
+    },
+    {
+      "path": "docs/_templates/custom-module-template.rst",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6062649dec8db0726c64b6a1d68b53d0e671bd7c",
+      "size": 1370,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6062649dec8db0726c64b6a1d68b53d0e671bd7c"
+    },
+    {
+      "path": "docs/_templates/quicklinks.html",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a1b90c1900e72fc50c25734bb717f91124a4f3a7",
+      "size": 573,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/a1b90c1900e72fc50c25734bb717f91124a4f3a7"
+    },
+    {
+      "path": "docs/api.rst",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a3649730c90fff1f98c9d8f6d563a21b4fdf00e8",
+      "size": 4420,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/a3649730c90fff1f98c9d8f6d563a21b4fdf00e8"
+    },
+    {
+      "path": "docs/conf.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8b06b173bd4964ff32cb2abbd96d187a8f09bb89",
+      "size": 3523,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/8b06b173bd4964ff32cb2abbd96d187a8f09bb89"
+    },
+    {
+      "path": "docs/developer_guide.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f4222640117333ae58cb5901bf72c6cb4d5e0432",
+      "size": 57487,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/f4222640117333ae58cb5901bf72c6cb4d5e0432"
+    },
+    {
+      "path": "docs/index.rst",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "afb0ed4c77a232ea5c06e8209b56ea3045117437",
+      "size": 1675,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/afb0ed4c77a232ea5c06e8209b56ea3045117437"
+    },
+    {
+      "path": "docs/release_guide.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5b025761986a71d90b0ca6f28116b4f63d057904",
+      "size": 45947,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/5b025761986a71d90b0ca6f28116b4f63d057904"
+    },
+    {
+      "path": "docs/schemas_overview.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "80a8bc497798ed1d6598339fdad22c6452231e82",
+      "size": 26655,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/80a8bc497798ed1d6598339fdad22c6452231e82"
+    },
+    {
+      "path": "library_data.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "56bbcede067aca7031ffebabf72ee781e0d3b7ae",
+      "size": 1053,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/56bbcede067aca7031ffebabf72ee781e0d3b7ae"
+    },
+    {
+      "path": "library_schemas",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "80d2fdac1677c11cbf0cd084c0f8b2d0bd4b2fa0",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/80d2fdac1677c11cbf0cd084c0f8b2d0bd4b2fa0"
+    },
+    {
+      "path": "library_schemas/lang",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "e2138727313792d5750611f10b3abbaa4f73165b",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/e2138727313792d5750611f10b3abbaa4f73165b"
+    },
+    {
+      "path": "library_schemas/lang/CHANGELOG.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "889bb4f7bd788b8d76923dc366c8b93e5e886f2c",
+      "size": 53083,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/889bb4f7bd788b8d76923dc366c8b93e5e886f2c"
+    },
+    {
+      "path": "library_schemas/lang/CONTRIBUTORS.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b88389cdf713a07189c6d8ebadfc55f7b6ced538",
+      "size": 565,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/b88389cdf713a07189c6d8ebadfc55f7b6ced538"
+    },
+    {
+      "path": "library_schemas/lang/LICENSE",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b92ec54d7b4d250b83b136705041b9ac240b10b1",
+      "size": 17456,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/b92ec54d7b4d250b83b136705041b9ac240b10b1"
+    },
+    {
+      "path": "library_schemas/lang/README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3a5d95d434423421ad0f665177753cf3cf3a0fc5",
+      "size": 2745,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3a5d95d434423421ad0f665177753cf3cf3a0fc5"
+    },
+    {
+      "path": "library_schemas/lang/hedjson",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "60201dad8c9c6981ca7359f884f4602c01e28c5c",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/60201dad8c9c6981ca7359f884f4602c01e28c5c"
+    },
+    {
+      "path": "library_schemas/lang/hedjson/HED_lang_1.0.0.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2b177ca037a0013d8ce818a983b47cb89693cccc",
+      "size": 133692,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/2b177ca037a0013d8ce818a983b47cb89693cccc"
+    },
+    {
+      "path": "library_schemas/lang/hedjson/HED_lang_1.1.0.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "042d23a74f8c104ecb3ffde7c3d8d0c2002e3dcc",
+      "size": 177294,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/042d23a74f8c104ecb3ffde7c3d8d0c2002e3dcc"
+    },
+    {
+      "path": "library_schemas/lang/hedjson/HED_lang_1.2.0.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0f0ba92a0e030b65ee1c2516edf416159510698a",
+      "size": 174101,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/0f0ba92a0e030b65ee1c2516edf416159510698a"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "66660ab7eaa1948fde3e190173a8ac37b841be39",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/66660ab7eaa1948fde3e190173a8ac37b841be39"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.0.0",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "65600c884129e4f935fef038c6c0c1501b48c253",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/65600c884129e4f935fef038c6c0c1501b48c253"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.0.0/HED_lang_1.0.0_AnnotationProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e1d171f3dce112fb60e475b1837105ed127caa19",
+      "size": 69,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/e1d171f3dce112fb60e475b1837105ed127caa19"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.0.0/HED_lang_1.0.0_AnnotationPropertyExternal.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0de57163728a058efb3447c3109a874f1e83170c",
+      "size": 216,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/0de57163728a058efb3447c3109a874f1e83170c"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.0.0/HED_lang_1.0.0_AttributeProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6",
+      "size": 37,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.0.0/HED_lang_1.0.0_DataProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e1d171f3dce112fb60e475b1837105ed127caa19",
+      "size": 69,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/e1d171f3dce112fb60e475b1837105ed127caa19"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.0.0/HED_lang_1.0.0_ObjectProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e1d171f3dce112fb60e475b1837105ed127caa19",
+      "size": 69,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/e1d171f3dce112fb60e475b1837105ed127caa19"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.0.0/HED_lang_1.0.0_Prefixes.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "fe9672c81b31b66b84ebf7a50d4d6c5cb9afcc93",
+      "size": 609,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/fe9672c81b31b66b84ebf7a50d4d6c5cb9afcc93"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.0.0/HED_lang_1.0.0_Structure.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "10e4c91cd30fe9b7529993f110b9f2dfb3e27bfe",
+      "size": 1584,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/10e4c91cd30fe9b7529993f110b9f2dfb3e27bfe"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.0.0/HED_lang_1.0.0_Tag.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0f2813c282ca1410afe41ac7cb354d4a4fdab584",
+      "size": 46815,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/0f2813c282ca1410afe41ac7cb354d4a4fdab584"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.0.0/HED_lang_1.0.0_Unit.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7b4b7c21cb51ee3e7aa3fa14fdd0945937a4fabc",
+      "size": 88,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/7b4b7c21cb51ee3e7aa3fa14fdd0945937a4fabc"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.0.0/HED_lang_1.0.0_UnitClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "95e1d871f818c035361445bda5c675872a9e365a",
+      "size": 75,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/95e1d871f818c035361445bda5c675872a9e365a"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.0.0/HED_lang_1.0.0_UnitModifier.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "95e1d871f818c035361445bda5c675872a9e365a",
+      "size": 75,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/95e1d871f818c035361445bda5c675872a9e365a"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.0.0/HED_lang_1.0.0_ValueClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "95e1d871f818c035361445bda5c675872a9e365a",
+      "size": 75,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/95e1d871f818c035361445bda5c675872a9e365a"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.1.0",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "9130742f1305a969985e06f5cacca5e921c9381e",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/9130742f1305a969985e06f5cacca5e921c9381e"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.1.0/HED_lang_1.1.0_AnnotationProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e1d171f3dce112fb60e475b1837105ed127caa19",
+      "size": 69,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/e1d171f3dce112fb60e475b1837105ed127caa19"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.1.0/HED_lang_1.1.0_AnnotationPropertyExternal.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "98f054d88c3ef3123e4a911a284e91900862c5f4",
+      "size": 1736,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/98f054d88c3ef3123e4a911a284e91900862c5f4"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.1.0/HED_lang_1.1.0_AttributeProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6",
+      "size": 37,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.1.0/HED_lang_1.1.0_DataProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e1d171f3dce112fb60e475b1837105ed127caa19",
+      "size": 69,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/e1d171f3dce112fb60e475b1837105ed127caa19"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.1.0/HED_lang_1.1.0_ObjectProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e1d171f3dce112fb60e475b1837105ed127caa19",
+      "size": 69,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/e1d171f3dce112fb60e475b1837105ed127caa19"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.1.0/HED_lang_1.1.0_Prefixes.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f801335725cbb8a70a344db169de37cb25db44b2",
+      "size": 1087,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/f801335725cbb8a70a344db169de37cb25db44b2"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.1.0/HED_lang_1.1.0_Sources.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d756c98c5abf461eafd8b63c80f9989f15ce46d7",
+      "size": 92,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d756c98c5abf461eafd8b63c80f9989f15ce46d7"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.1.0/HED_lang_1.1.0_Structure.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b2f23f3ed49c29273f7cc3db457a9dd8c4f7a647",
+      "size": 1315,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/b2f23f3ed49c29273f7cc3db457a9dd8c4f7a647"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.1.0/HED_lang_1.1.0_Tag.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4290b2b11e520c22eee57528cf0bbf442f6e189c",
+      "size": 46909,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/4290b2b11e520c22eee57528cf0bbf442f6e189c"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.1.0/HED_lang_1.1.0_Unit.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6091dd2cc5a4575c5c8d5d8e77ddf061fefcc58f",
+      "size": 71,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6091dd2cc5a4575c5c8d5d8e77ddf061fefcc58f"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.1.0/HED_lang_1.1.0_UnitClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.1.0/HED_lang_1.1.0_UnitModifier.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.1.0/HED_lang_1.1.0_ValueClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.2.0",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "8cd0ca5854b5d4ed0ef6e5cb3c96969d9dde6a07",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/8cd0ca5854b5d4ed0ef6e5cb3c96969d9dde6a07"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.2.0/HED_lang_1.2.0_AnnotationProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.2.0/HED_lang_1.2.0_AnnotationPropertyExternal.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ffe9f7070ff51448b57ff3c76154d6ffa070109d",
+      "size": 37,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/ffe9f7070ff51448b57ff3c76154d6ffa070109d"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.2.0/HED_lang_1.2.0_AttributeProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6",
+      "size": 37,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.2.0/HED_lang_1.2.0_DataProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.2.0/HED_lang_1.2.0_ObjectProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.2.0/HED_lang_1.2.0_Prefixes.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2992babb3199a0356cf6c6fc1a1c253560e597e7",
+      "size": 150,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/2992babb3199a0356cf6c6fc1a1c253560e597e7"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.2.0/HED_lang_1.2.0_Sources.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4b2a3d2d588987e87f2a81e7090953ad29b47c65",
+      "size": 119,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/4b2a3d2d588987e87f2a81e7090953ad29b47c65"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.2.0/HED_lang_1.2.0_Structure.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8588d0d909adfa8e5a29d642ef40411bade3a890",
+      "size": 1313,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/8588d0d909adfa8e5a29d642ef40411bade3a890"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.2.0/HED_lang_1.2.0_Tag.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3666ffd0f88514aa9b89571f1b0972f838ad56d0",
+      "size": 47862,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3666ffd0f88514aa9b89571f1b0972f838ad56d0"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.2.0/HED_lang_1.2.0_Unit.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6091dd2cc5a4575c5c8d5d8e77ddf061fefcc58f",
+      "size": 71,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6091dd2cc5a4575c5c8d5d8e77ddf061fefcc58f"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.2.0/HED_lang_1.2.0_UnitClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.2.0/HED_lang_1.2.0_UnitModifier.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/lang/hedtsv/HED_lang_1.2.0/HED_lang_1.2.0_ValueClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/lang/hedwiki",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "f7170f833a206daf16ff8998bdb2e6178e89b929",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/f7170f833a206daf16ff8998bdb2e6178e89b929"
+    },
+    {
+      "path": "library_schemas/lang/hedwiki/HED_lang_1.0.0.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c0a7cd33c22cbf2b1709d752558ea5037d3160d8",
+      "size": 36369,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/c0a7cd33c22cbf2b1709d752558ea5037d3160d8"
+    },
+    {
+      "path": "library_schemas/lang/hedwiki/HED_lang_1.1.0.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "43d8e626da9890cd9991149b602c331f67f7de05",
+      "size": 56006,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/43d8e626da9890cd9991149b602c331f67f7de05"
+    },
+    {
+      "path": "library_schemas/lang/hedwiki/HED_lang_1.2.0.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c1e6d1e9af58ad266c53bf044f04d06b7ab048ef",
+      "size": 52924,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/c1e6d1e9af58ad266c53bf044f04d06b7ab048ef"
+    },
+    {
+      "path": "library_schemas/lang/hedxml",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "fb4d5aa77027b9ce4a69535b2c5e1cbb2a00c5d1",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/fb4d5aa77027b9ce4a69535b2c5e1cbb2a00c5d1"
+    },
+    {
+      "path": "library_schemas/lang/hedxml/HED_lang_1.0.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d371255f0ddaa3e18f8ec0acff67b3a41ab0cc80",
+      "size": 731794,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d371255f0ddaa3e18f8ec0acff67b3a41ab0cc80"
+    },
+    {
+      "path": "library_schemas/lang/hedxml/HED_lang_1.1.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8c50764b8ccbf382225751e91955be49d66e8d56",
+      "size": 790766,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/8c50764b8ccbf382225751e91955be49d66e8d56"
+    },
+    {
+      "path": "library_schemas/lang/hedxml/HED_lang_1.2.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0744cd71dc4bc63a2472bc29ec78ff3c567b6aba",
+      "size": 815997,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/0744cd71dc4bc63a2472bc29ec78ff3c567b6aba"
+    },
+    {
+      "path": "library_schemas/lang/hedxml/HED_lang_Latest.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0744cd71dc4bc63a2472bc29ec78ff3c567b6aba",
+      "size": 815997,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/0744cd71dc4bc63a2472bc29ec78ff3c567b6aba"
+    },
+    {
+      "path": "library_schemas/lang/prerelease",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "a06cdc0443499af2a44b52a3aededad9b6a46712",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/a06cdc0443499af2a44b52a3aededad9b6a46712"
+    },
+    {
+      "path": "library_schemas/lang/prerelease/HED_lang_1.3.0.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c4317daeeb6a90ac1b3b5c791e048e4b163a2221",
+      "size": 174101,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/c4317daeeb6a90ac1b3b5c791e048e4b163a2221"
+    },
+    {
+      "path": "library_schemas/lang/prerelease/HED_lang_1.3.0.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e7a6f43527e6016be66c9332f7d8b089aa56898e",
+      "size": 52924,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/e7a6f43527e6016be66c9332f7d8b089aa56898e"
+    },
+    {
+      "path": "library_schemas/lang/prerelease/HED_lang_1.3.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "76cb78f917b3b6571ccbc5da43a0ba0e9c354425",
+      "size": 815997,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/76cb78f917b3b6571ccbc5da43a0ba0e9c354425"
+    },
+    {
+      "path": "library_schemas/lang/prerelease/PRERELEASE_CHANGES.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "67d36d317105e65c474d19cb7dbee0109387de92",
+      "size": 57,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/67d36d317105e65c474d19cb7dbee0109387de92"
+    },
+    {
+      "path": "library_schemas/lang/prerelease/hedtsv",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "8a0891b53c6e9d4bb67241dbc6d1d3bf77d8977a",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/8a0891b53c6e9d4bb67241dbc6d1d3bf77d8977a"
+    },
+    {
+      "path": "library_schemas/lang/prerelease/hedtsv/HED_lang_1.3.0",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "79c1646263f0cb2f5847e3e805020490d7fd8701",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/79c1646263f0cb2f5847e3e805020490d7fd8701"
+    },
+    {
+      "path": "library_schemas/lang/prerelease/hedtsv/HED_lang_1.3.0/HED_lang_1.3.0_AnnotationProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/lang/prerelease/hedtsv/HED_lang_1.3.0/HED_lang_1.3.0_AnnotationPropertyExternal.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ffe9f7070ff51448b57ff3c76154d6ffa070109d",
+      "size": 37,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/ffe9f7070ff51448b57ff3c76154d6ffa070109d"
+    },
+    {
+      "path": "library_schemas/lang/prerelease/hedtsv/HED_lang_1.3.0/HED_lang_1.3.0_AttributeProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6",
+      "size": 37,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6"
+    },
+    {
+      "path": "library_schemas/lang/prerelease/hedtsv/HED_lang_1.3.0/HED_lang_1.3.0_DataProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/lang/prerelease/hedtsv/HED_lang_1.3.0/HED_lang_1.3.0_ObjectProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/lang/prerelease/hedtsv/HED_lang_1.3.0/HED_lang_1.3.0_Prefixes.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2992babb3199a0356cf6c6fc1a1c253560e597e7",
+      "size": 150,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/2992babb3199a0356cf6c6fc1a1c253560e597e7"
+    },
+    {
+      "path": "library_schemas/lang/prerelease/hedtsv/HED_lang_1.3.0/HED_lang_1.3.0_Sources.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4b2a3d2d588987e87f2a81e7090953ad29b47c65",
+      "size": 119,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/4b2a3d2d588987e87f2a81e7090953ad29b47c65"
+    },
+    {
+      "path": "library_schemas/lang/prerelease/hedtsv/HED_lang_1.3.0/HED_lang_1.3.0_Structure.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "180df35fb7d4a99325fde75ed14e0a020caf70f3",
+      "size": 1313,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/180df35fb7d4a99325fde75ed14e0a020caf70f3"
+    },
+    {
+      "path": "library_schemas/lang/prerelease/hedtsv/HED_lang_1.3.0/HED_lang_1.3.0_Tag.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3666ffd0f88514aa9b89571f1b0972f838ad56d0",
+      "size": 47862,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3666ffd0f88514aa9b89571f1b0972f838ad56d0"
+    },
+    {
+      "path": "library_schemas/lang/prerelease/hedtsv/HED_lang_1.3.0/HED_lang_1.3.0_Unit.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6091dd2cc5a4575c5c8d5d8e77ddf061fefcc58f",
+      "size": 71,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6091dd2cc5a4575c5c8d5d8e77ddf061fefcc58f"
+    },
+    {
+      "path": "library_schemas/lang/prerelease/hedtsv/HED_lang_1.3.0/HED_lang_1.3.0_UnitClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/lang/prerelease/hedtsv/HED_lang_1.3.0/HED_lang_1.3.0_UnitModifier.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/lang/prerelease/hedtsv/HED_lang_1.3.0/HED_lang_1.3.0_ValueClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/mouse",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "a7a9fcb6f7e5e991d79bd63364a1cc9bbd89a2cb",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/a7a9fcb6f7e5e991d79bd63364a1cc9bbd89a2cb"
+    },
+    {
+      "path": "library_schemas/mouse/CHANGELOG.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2d45517f89906c267e05b3593535c7c592e98542",
+      "size": 197,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/2d45517f89906c267e05b3593535c7c592e98542"
+    },
+    {
+      "path": "library_schemas/mouse/CONTRIBUTORS.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0038578b6ef83af6a98380e5304ee2b963f70449",
+      "size": 1076,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/0038578b6ef83af6a98380e5304ee2b963f70449"
+    },
+    {
+      "path": "library_schemas/mouse/LICENSE",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b92ec54d7b4d250b83b136705041b9ac240b10b1",
+      "size": 17456,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/b92ec54d7b4d250b83b136705041b9ac240b10b1"
+    },
+    {
+      "path": "library_schemas/mouse/README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ce7d09a78d77a74466eb022a40b831ad1e1d0234",
+      "size": 327,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/ce7d09a78d77a74466eb022a40b831ad1e1d0234"
+    },
+    {
+      "path": "library_schemas/mouse/hedjson",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "3a46cb2f0cd2291852ad793a50cb3600a7001d5d",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/3a46cb2f0cd2291852ad793a50cb3600a7001d5d"
+    },
+    {
+      "path": "library_schemas/mouse/hedjson/HED_mouse_1.0.0.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9bb8da1448f108f413e53a1fa464a0f2d8b0497b",
+      "size": 8087,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/9bb8da1448f108f413e53a1fa464a0f2d8b0497b"
+    },
+    {
+      "path": "library_schemas/mouse/hedtsv",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "3cac657ccb68bce7ef035cb13a288b3fa5db3c8e",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/3cac657ccb68bce7ef035cb13a288b3fa5db3c8e"
+    },
+    {
+      "path": "library_schemas/mouse/hedtsv/HED_mouse_1.0.0",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "0585cf1a0996289caeed603a7ad5453356bf036f",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/0585cf1a0996289caeed603a7ad5453356bf036f"
+    },
+    {
+      "path": "library_schemas/mouse/hedtsv/HED_mouse_1.0.0/HED_mouse_1.0.0_AnnotationProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/mouse/hedtsv/HED_mouse_1.0.0/HED_mouse_1.0.0_AnnotationPropertyExternal.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ffe9f7070ff51448b57ff3c76154d6ffa070109d",
+      "size": 37,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/ffe9f7070ff51448b57ff3c76154d6ffa070109d"
+    },
+    {
+      "path": "library_schemas/mouse/hedtsv/HED_mouse_1.0.0/HED_mouse_1.0.0_AttributeProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6",
+      "size": 37,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6"
+    },
+    {
+      "path": "library_schemas/mouse/hedtsv/HED_mouse_1.0.0/HED_mouse_1.0.0_DataProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/mouse/hedtsv/HED_mouse_1.0.0/HED_mouse_1.0.0_ObjectProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/mouse/hedtsv/HED_mouse_1.0.0/HED_mouse_1.0.0_Prefixes.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cac1ea566e267627e7811db1aab718ac4f8ed791",
+      "size": 40,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/cac1ea566e267627e7811db1aab718ac4f8ed791"
+    },
+    {
+      "path": "library_schemas/mouse/hedtsv/HED_mouse_1.0.0/HED_mouse_1.0.0_Sources.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ea3474da49da337c945a5239096d9a3629e47e2e",
+      "size": 35,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/ea3474da49da337c945a5239096d9a3629e47e2e"
+    },
+    {
+      "path": "library_schemas/mouse/hedtsv/HED_mouse_1.0.0/HED_mouse_1.0.0_Structure.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "fede080a204c705e43d84c4df7eadf267bc536c9",
+      "size": 353,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/fede080a204c705e43d84c4df7eadf267bc536c9"
+    },
+    {
+      "path": "library_schemas/mouse/hedtsv/HED_mouse_1.0.0/HED_mouse_1.0.0_Tag.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "82c35ad963269730dc167f4727e8d2aa03b142e1",
+      "size": 1750,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/82c35ad963269730dc167f4727e8d2aa03b142e1"
+    },
+    {
+      "path": "library_schemas/mouse/hedtsv/HED_mouse_1.0.0/HED_mouse_1.0.0_Unit.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6091dd2cc5a4575c5c8d5d8e77ddf061fefcc58f",
+      "size": 71,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6091dd2cc5a4575c5c8d5d8e77ddf061fefcc58f"
+    },
+    {
+      "path": "library_schemas/mouse/hedtsv/HED_mouse_1.0.0/HED_mouse_1.0.0_UnitClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/mouse/hedtsv/HED_mouse_1.0.0/HED_mouse_1.0.0_UnitModifier.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/mouse/hedtsv/HED_mouse_1.0.0/HED_mouse_1.0.0_ValueClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/mouse/hedwiki",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "05cc17bce7f9873d7ee6c6e6dceb8ba616c2b360",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/05cc17bce7f9873d7ee6c6e6dceb8ba616c2b360"
+    },
+    {
+      "path": "library_schemas/mouse/hedwiki/HED_mouse_1.0.0.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "921500edad96d050150dbe525582f57a31eeee59",
+      "size": 2420,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/921500edad96d050150dbe525582f57a31eeee59"
+    },
+    {
+      "path": "library_schemas/mouse/hedxml",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "d1082c09023e53e42e69ec43b46aa9f0f998d2d2",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/d1082c09023e53e42e69ec43b46aa9f0f998d2d2"
+    },
+    {
+      "path": "library_schemas/mouse/hedxml/HED8.0.0.xsd",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5baf230c9993d88379f6bcc7e8970414d65d497d",
+      "size": 5358,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/5baf230c9993d88379f6bcc7e8970414d65d497d"
+    },
+    {
+      "path": "library_schemas/mouse/hedxml/HED_mouse_1.0.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a4ecc73348d6eb83b16ac48b9ad19b47cf19e8a2",
+      "size": 637165,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/a4ecc73348d6eb83b16ac48b9ad19b47cf19e8a2"
+    },
+    {
+      "path": "library_schemas/mouse/hedxml/HED_mouse_Latest.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a4ecc73348d6eb83b16ac48b9ad19b47cf19e8a2",
+      "size": 637165,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/a4ecc73348d6eb83b16ac48b9ad19b47cf19e8a2"
+    },
+    {
+      "path": "library_schemas/mouse/prerelease",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "3c78b4ff1353d7170eece464cf5275a2dadde8ee",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/3c78b4ff1353d7170eece464cf5275a2dadde8ee"
+    },
+    {
+      "path": "library_schemas/mouse/prerelease/HED_mouse_1.1.0.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3968c46a18a8ab31dc04f9824fa7aadf61d12217",
+      "size": 8087,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3968c46a18a8ab31dc04f9824fa7aadf61d12217"
+    },
+    {
+      "path": "library_schemas/mouse/prerelease/HED_mouse_1.1.0.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "bbd235ea72039746f96b31e45ff406610eaf5309",
+      "size": 2420,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/bbd235ea72039746f96b31e45ff406610eaf5309"
+    },
+    {
+      "path": "library_schemas/mouse/prerelease/HED_mouse_1.1.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1671763db5a9300db7d7abb275a8f6cbde19e8fc",
+      "size": 637165,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/1671763db5a9300db7d7abb275a8f6cbde19e8fc"
+    },
+    {
+      "path": "library_schemas/mouse/prerelease/PRERELEASE_CHANGES.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5fcc1d25859e8de117d01b9ee5bed661cb9c6659",
+      "size": 59,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/5fcc1d25859e8de117d01b9ee5bed661cb9c6659"
+    },
+    {
+      "path": "library_schemas/mouse/prerelease/hedtsv",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "d4ab2e8449f7e495a29da6575b154beb7022d1c5",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/d4ab2e8449f7e495a29da6575b154beb7022d1c5"
+    },
+    {
+      "path": "library_schemas/mouse/prerelease/hedtsv/HED_mouse_1.1.0",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "ba0b82e2f1cb628e768bf17119589653490df463",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/ba0b82e2f1cb628e768bf17119589653490df463"
+    },
+    {
+      "path": "library_schemas/mouse/prerelease/hedtsv/HED_mouse_1.1.0/HED_mouse_1.1.0_AnnotationProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/mouse/prerelease/hedtsv/HED_mouse_1.1.0/HED_mouse_1.1.0_AnnotationPropertyExternal.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ffe9f7070ff51448b57ff3c76154d6ffa070109d",
+      "size": 37,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/ffe9f7070ff51448b57ff3c76154d6ffa070109d"
+    },
+    {
+      "path": "library_schemas/mouse/prerelease/hedtsv/HED_mouse_1.1.0/HED_mouse_1.1.0_AttributeProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6",
+      "size": 37,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6"
+    },
+    {
+      "path": "library_schemas/mouse/prerelease/hedtsv/HED_mouse_1.1.0/HED_mouse_1.1.0_DataProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/mouse/prerelease/hedtsv/HED_mouse_1.1.0/HED_mouse_1.1.0_ObjectProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/mouse/prerelease/hedtsv/HED_mouse_1.1.0/HED_mouse_1.1.0_Prefixes.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cac1ea566e267627e7811db1aab718ac4f8ed791",
+      "size": 40,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/cac1ea566e267627e7811db1aab718ac4f8ed791"
+    },
+    {
+      "path": "library_schemas/mouse/prerelease/hedtsv/HED_mouse_1.1.0/HED_mouse_1.1.0_Sources.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ea3474da49da337c945a5239096d9a3629e47e2e",
+      "size": 35,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/ea3474da49da337c945a5239096d9a3629e47e2e"
+    },
+    {
+      "path": "library_schemas/mouse/prerelease/hedtsv/HED_mouse_1.1.0/HED_mouse_1.1.0_Structure.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d519b9ce34d412a6c9416e0d7c81b22446d7cd63",
+      "size": 353,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d519b9ce34d412a6c9416e0d7c81b22446d7cd63"
+    },
+    {
+      "path": "library_schemas/mouse/prerelease/hedtsv/HED_mouse_1.1.0/HED_mouse_1.1.0_Tag.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "82c35ad963269730dc167f4727e8d2aa03b142e1",
+      "size": 1750,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/82c35ad963269730dc167f4727e8d2aa03b142e1"
+    },
+    {
+      "path": "library_schemas/mouse/prerelease/hedtsv/HED_mouse_1.1.0/HED_mouse_1.1.0_Unit.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6091dd2cc5a4575c5c8d5d8e77ddf061fefcc58f",
+      "size": 71,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6091dd2cc5a4575c5c8d5d8e77ddf061fefcc58f"
+    },
+    {
+      "path": "library_schemas/mouse/prerelease/hedtsv/HED_mouse_1.1.0/HED_mouse_1.1.0_UnitClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/mouse/prerelease/hedtsv/HED_mouse_1.1.0/HED_mouse_1.1.0_UnitModifier.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/mouse/prerelease/hedtsv/HED_mouse_1.1.0/HED_mouse_1.1.0_ValueClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/score",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "0a17994dbe26eee9f633af1bfe2e5e99a72f5831",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/0a17994dbe26eee9f633af1bfe2e5e99a72f5831"
+    },
+    {
+      "path": "library_schemas/score/CHANGELOG.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f07210f38e07ddc3d1f5e2b0afad553aede1cc64",
+      "size": 91933,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/f07210f38e07ddc3d1f5e2b0afad553aede1cc64"
+    },
+    {
+      "path": "library_schemas/score/CONTRIBUTORS.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "66e984722bfff8dec684b4b207c24ff0058e23b7",
+      "size": 772,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/66e984722bfff8dec684b4b207c24ff0058e23b7"
+    },
+    {
+      "path": "library_schemas/score/LICENSE",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b92ec54d7b4d250b83b136705041b9ac240b10b1",
+      "size": 17456,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/b92ec54d7b4d250b83b136705041b9ac240b10b1"
+    },
+    {
+      "path": "library_schemas/score/README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c35fdf327ee899dd553a410608a4ddff8c86ab45",
+      "size": 3049,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/c35fdf327ee899dd553a410608a4ddff8c86ab45"
+    },
+    {
+      "path": "library_schemas/score/hedjson",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "a67b53778596c3b3b5e01eafc9075c8c8d6c5c22",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/a67b53778596c3b3b5e01eafc9075c8c8d6c5c22"
+    },
+    {
+      "path": "library_schemas/score/hedjson/HED_score_2.1.0.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2893f73b4f318e56b8986fa5a75be87dc430c000",
+      "size": 1043758,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/2893f73b4f318e56b8986fa5a75be87dc430c000"
+    },
+    {
+      "path": "library_schemas/score/hedjson/HED_score_2.2.0.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d26986985323d9edcc65782a050c8fb1cc4eb1d8",
+      "size": 381650,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d26986985323d9edcc65782a050c8fb1cc4eb1d8"
+    },
+    {
+      "path": "library_schemas/score/hedtsv",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "ffb3429a70687b6c52dc90a6eb05c0c5a20e3fe0",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/ffb3429a70687b6c52dc90a6eb05c0c5a20e3fe0"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.0.0",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "bf8f5b6fdfd7b11c8f786d3a1eda4c41a814248b",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/bf8f5b6fdfd7b11c8f786d3a1eda4c41a814248b"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.0.0/HED_score_2.0.0_AnnotationProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e1d171f3dce112fb60e475b1837105ed127caa19",
+      "size": 69,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/e1d171f3dce112fb60e475b1837105ed127caa19"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.0.0/HED_score_2.0.0_AnnotationPropertyExternal.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "de03598f28c28b409ccb1537bca70f400ba5aeaa",
+      "size": 216,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/de03598f28c28b409ccb1537bca70f400ba5aeaa"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.0.0/HED_score_2.0.0_AttributeProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6",
+      "size": 37,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.0.0/HED_score_2.0.0_DataProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e1d171f3dce112fb60e475b1837105ed127caa19",
+      "size": 69,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/e1d171f3dce112fb60e475b1837105ed127caa19"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.0.0/HED_score_2.0.0_ObjectProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e1d171f3dce112fb60e475b1837105ed127caa19",
+      "size": 69,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/e1d171f3dce112fb60e475b1837105ed127caa19"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.0.0/HED_score_2.0.0_Prefixes.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c77bc768d4f47bbadc63112e0b1f25667002945e",
+      "size": 674,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/c77bc768d4f47bbadc63112e0b1f25667002945e"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.0.0/HED_score_2.0.0_Structure.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8a0a7c0b658e642874b98005f0c9c61ab5caee7a",
+      "size": 2880,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/8a0a7c0b658e642874b98005f0c9c61ab5caee7a"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.0.0/HED_score_2.0.0_Tag.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "331e3d67a45d2c286c3ec5baaf93be798df6896b",
+      "size": 155063,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/331e3d67a45d2c286c3ec5baaf93be798df6896b"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.0.0/HED_score_2.0.0_Unit.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7b4b7c21cb51ee3e7aa3fa14fdd0945937a4fabc",
+      "size": 88,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/7b4b7c21cb51ee3e7aa3fa14fdd0945937a4fabc"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.0.0/HED_score_2.0.0_UnitClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "95e1d871f818c035361445bda5c675872a9e365a",
+      "size": 75,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/95e1d871f818c035361445bda5c675872a9e365a"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.0.0/HED_score_2.0.0_UnitModifier.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "95e1d871f818c035361445bda5c675872a9e365a",
+      "size": 75,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/95e1d871f818c035361445bda5c675872a9e365a"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.0.0/HED_score_2.0.0_ValueClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "95e1d871f818c035361445bda5c675872a9e365a",
+      "size": 75,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/95e1d871f818c035361445bda5c675872a9e365a"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.1.0",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "b7bc31b58db149bb08e5ecaf0f33ed154e206eb2",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/b7bc31b58db149bb08e5ecaf0f33ed154e206eb2"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.1.0/HED_score_2.1.0_AnnotationProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e1d171f3dce112fb60e475b1837105ed127caa19",
+      "size": 69,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/e1d171f3dce112fb60e475b1837105ed127caa19"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.1.0/HED_score_2.1.0_AnnotationPropertyExternal.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "db7d2ec6c2ea5ca0b5cb82aaa950466e91fef506",
+      "size": 1647,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/db7d2ec6c2ea5ca0b5cb82aaa950466e91fef506"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.1.0/HED_score_2.1.0_AttributeProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6",
+      "size": 37,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.1.0/HED_score_2.1.0_DataProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e1d171f3dce112fb60e475b1837105ed127caa19",
+      "size": 69,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/e1d171f3dce112fb60e475b1837105ed127caa19"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.1.0/HED_score_2.1.0_ObjectProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e1d171f3dce112fb60e475b1837105ed127caa19",
+      "size": 69,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/e1d171f3dce112fb60e475b1837105ed127caa19"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.1.0/HED_score_2.1.0_Prefixes.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e94ef0f224bae11f63fe257574d55936f021e206",
+      "size": 978,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/e94ef0f224bae11f63fe257574d55936f021e206"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.1.0/HED_score_2.1.0_Sources.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "926f716412e978dfdb56c80478082bb036078930",
+      "size": 1213,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/926f716412e978dfdb56c80478082bb036078930"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.1.0/HED_score_2.1.0_Structure.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2758b936025fbfefc60f77b5b8fe7b0145da4ee5",
+      "size": 1702,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/2758b936025fbfefc60f77b5b8fe7b0145da4ee5"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.1.0/HED_score_2.1.0_Tag.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b120cb3be3a082f15c9174eea7322cb5e3b3d7fc",
+      "size": 133612,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/b120cb3be3a082f15c9174eea7322cb5e3b3d7fc"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.1.0/HED_score_2.1.0_Unit.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6091dd2cc5a4575c5c8d5d8e77ddf061fefcc58f",
+      "size": 71,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6091dd2cc5a4575c5c8d5d8e77ddf061fefcc58f"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.1.0/HED_score_2.1.0_UnitClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.1.0/HED_score_2.1.0_UnitModifier.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.1.0/HED_score_2.1.0_ValueClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.2.0",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "61c73b074c78eff29af4fa24a24133aa50e08e02",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/61c73b074c78eff29af4fa24a24133aa50e08e02"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.2.0/HED_score_2.2.0_AnnotationProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.2.0/HED_score_2.2.0_AnnotationPropertyExternal.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ffe9f7070ff51448b57ff3c76154d6ffa070109d",
+      "size": 37,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/ffe9f7070ff51448b57ff3c76154d6ffa070109d"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.2.0/HED_score_2.2.0_AttributeProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6",
+      "size": 37,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.2.0/HED_score_2.2.0_DataProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.2.0/HED_score_2.2.0_ObjectProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.2.0/HED_score_2.2.0_Prefixes.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cac1ea566e267627e7811db1aab718ac4f8ed791",
+      "size": 40,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/cac1ea566e267627e7811db1aab718ac4f8ed791"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.2.0/HED_score_2.2.0_Sources.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3d2558fedf4952a727e2d6c18ce919ce2285aa1a",
+      "size": 1162,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3d2558fedf4952a727e2d6c18ce919ce2285aa1a"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.2.0/HED_score_2.2.0_Structure.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "dde6bb0cdc706e3c4107d07357e9044542a85a50",
+      "size": 1675,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/dde6bb0cdc706e3c4107d07357e9044542a85a50"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.2.0/HED_score_2.2.0_Tag.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8c60514b0fa4d5b7f96e43ee9ec6977e2249c597",
+      "size": 133701,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/8c60514b0fa4d5b7f96e43ee9ec6977e2249c597"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.2.0/HED_score_2.2.0_Unit.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6091dd2cc5a4575c5c8d5d8e77ddf061fefcc58f",
+      "size": 71,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6091dd2cc5a4575c5c8d5d8e77ddf061fefcc58f"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.2.0/HED_score_2.2.0_UnitClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.2.0/HED_score_2.2.0_UnitModifier.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/score/hedtsv/HED_score_2.2.0/HED_score_2.2.0_ValueClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/score/hedwiki",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "f721ef480c84eb1e8772fe419f1df1ae0cb515f8",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/f721ef480c84eb1e8772fe419f1df1ae0cb515f8"
+    },
+    {
+      "path": "library_schemas/score/hedwiki/HED_score_1.0.0.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "093994adf9208947aa3da7dc0a13b4ee890d4f07",
+      "size": 147628,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/093994adf9208947aa3da7dc0a13b4ee890d4f07"
+    },
+    {
+      "path": "library_schemas/score/hedwiki/HED_score_1.1.0.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "79ebcf895d5f7b74202b01b30c05bb5b3aee915a",
+      "size": 141181,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/79ebcf895d5f7b74202b01b30c05bb5b3aee915a"
+    },
+    {
+      "path": "library_schemas/score/hedwiki/HED_score_1.2.0.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "26d8b436aae0a8fa356df42f2d526e79d7f5e1b2",
+      "size": 141790,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/26d8b436aae0a8fa356df42f2d526e79d7f5e1b2"
+    },
+    {
+      "path": "library_schemas/score/hedwiki/HED_score_2.0.0.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "47ab1c7000b8e5ed0d5762c180eca5caa2a1d06e",
+      "size": 129292,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/47ab1c7000b8e5ed0d5762c180eca5caa2a1d06e"
+    },
+    {
+      "path": "library_schemas/score/hedwiki/HED_score_2.1.0.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d8a1e6e4bae8dc0343040782430cf00784806a62",
+      "size": 141818,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d8a1e6e4bae8dc0343040782430cf00784806a62"
+    },
+    {
+      "path": "library_schemas/score/hedwiki/HED_score_2.2.0.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8b909ac7304a6db161ec91145689b649ed4816f3",
+      "size": 137852,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/8b909ac7304a6db161ec91145689b649ed4816f3"
+    },
+    {
+      "path": "library_schemas/score/hedxml",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "1a78bf615eee7285cdb8d4aca627693466f91b6a",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/1a78bf615eee7285cdb8d4aca627693466f91b6a"
+    },
+    {
+      "path": "library_schemas/score/hedxml/HED_score_1.0.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9b4b02a60554b2f312d413b71186615d524bd697",
+      "size": 350310,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/9b4b02a60554b2f312d413b71186615d524bd697"
+    },
+    {
+      "path": "library_schemas/score/hedxml/HED_score_1.1.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "52731f8ee6eb5f316222ce9dcd97ae852d094372",
+      "size": 791720,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/52731f8ee6eb5f316222ce9dcd97ae852d094372"
+    },
+    {
+      "path": "library_schemas/score/hedxml/HED_score_1.2.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2d9e73e9f21100342af09df03e691d22f142ee2e",
+      "size": 792657,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/2d9e73e9f21100342af09df03e691d22f142ee2e"
+    },
+    {
+      "path": "library_schemas/score/hedxml/HED_score_2.0.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3e9d47b5b12d7c1c7598513016c9d32539cb2511",
+      "size": 959084,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3e9d47b5b12d7c1c7598513016c9d32539cb2511"
+    },
+    {
+      "path": "library_schemas/score/hedxml/HED_score_2.1.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "86836214311aac57e7d12d8d167d8c68f4cf6b89",
+      "size": 1024558,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/86836214311aac57e7d12d8d167d8c68f4cf6b89"
+    },
+    {
+      "path": "library_schemas/score/hedxml/HED_score_2.2.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ee61bf8c572220e67077c8da8e2c5bfdc4efb36d",
+      "size": 1049536,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/ee61bf8c572220e67077c8da8e2c5bfdc4efb36d"
+    },
+    {
+      "path": "library_schemas/score/hedxml/HED_score_Latest.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ee61bf8c572220e67077c8da8e2c5bfdc4efb36d",
+      "size": 1049536,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/ee61bf8c572220e67077c8da8e2c5bfdc4efb36d"
+    },
+    {
+      "path": "library_schemas/score/prerelease",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "55fbc1524b5c41b4d40fd75f9f79b87ce166a33f",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/55fbc1524b5c41b4d40fd75f9f79b87ce166a33f"
+    },
+    {
+      "path": "library_schemas/score/prerelease/HED_score_2.3.0.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d952c502dd11eab4c5847d6759ed0fb664d3d06f",
+      "size": 381650,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d952c502dd11eab4c5847d6759ed0fb664d3d06f"
+    },
+    {
+      "path": "library_schemas/score/prerelease/HED_score_2.3.0.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "95217709dfec576f422bc7e5bf6991567533d0d7",
+      "size": 137852,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/95217709dfec576f422bc7e5bf6991567533d0d7"
+    },
+    {
+      "path": "library_schemas/score/prerelease/HED_score_2.3.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d10f0747dea37874074f983e40ce86b432c1410e",
+      "size": 1049536,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d10f0747dea37874074f983e40ce86b432c1410e"
+    },
+    {
+      "path": "library_schemas/score/prerelease/PRERELEASE_CHANGES.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d37d61414fdbaa06455f8d5c2b77cf8bc4287da3",
+      "size": 59,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d37d61414fdbaa06455f8d5c2b77cf8bc4287da3"
+    },
+    {
+      "path": "library_schemas/score/prerelease/PROPOSED.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "748d54e4d894b090f1c83f3ae5385b106507cb0f",
+      "size": 244,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/748d54e4d894b090f1c83f3ae5385b106507cb0f"
+    },
+    {
+      "path": "library_schemas/score/prerelease/hedtsv",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "e17a6b33a0541bed727bddb457cb80f4109a84d0",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/e17a6b33a0541bed727bddb457cb80f4109a84d0"
+    },
+    {
+      "path": "library_schemas/score/prerelease/hedtsv/HED_score_2.3.0",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "7c5a4a5e3b8f3f207d31f91f1dc6011591758e0e",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/7c5a4a5e3b8f3f207d31f91f1dc6011591758e0e"
+    },
+    {
+      "path": "library_schemas/score/prerelease/hedtsv/HED_score_2.3.0/HED_score_2.3.0_AnnotationProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/score/prerelease/hedtsv/HED_score_2.3.0/HED_score_2.3.0_AnnotationPropertyExternal.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ffe9f7070ff51448b57ff3c76154d6ffa070109d",
+      "size": 37,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/ffe9f7070ff51448b57ff3c76154d6ffa070109d"
+    },
+    {
+      "path": "library_schemas/score/prerelease/hedtsv/HED_score_2.3.0/HED_score_2.3.0_AttributeProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6",
+      "size": 37,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6"
+    },
+    {
+      "path": "library_schemas/score/prerelease/hedtsv/HED_score_2.3.0/HED_score_2.3.0_DataProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/score/prerelease/hedtsv/HED_score_2.3.0/HED_score_2.3.0_ObjectProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/score/prerelease/hedtsv/HED_score_2.3.0/HED_score_2.3.0_Prefixes.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cac1ea566e267627e7811db1aab718ac4f8ed791",
+      "size": 40,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/cac1ea566e267627e7811db1aab718ac4f8ed791"
+    },
+    {
+      "path": "library_schemas/score/prerelease/hedtsv/HED_score_2.3.0/HED_score_2.3.0_Sources.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3d2558fedf4952a727e2d6c18ce919ce2285aa1a",
+      "size": 1162,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3d2558fedf4952a727e2d6c18ce919ce2285aa1a"
+    },
+    {
+      "path": "library_schemas/score/prerelease/hedtsv/HED_score_2.3.0/HED_score_2.3.0_Structure.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a7f3336fb74560893cb01e8417a91aeda6e91aa4",
+      "size": 1675,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/a7f3336fb74560893cb01e8417a91aeda6e91aa4"
+    },
+    {
+      "path": "library_schemas/score/prerelease/hedtsv/HED_score_2.3.0/HED_score_2.3.0_Tag.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8c60514b0fa4d5b7f96e43ee9ec6977e2249c597",
+      "size": 133701,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/8c60514b0fa4d5b7f96e43ee9ec6977e2249c597"
+    },
+    {
+      "path": "library_schemas/score/prerelease/hedtsv/HED_score_2.3.0/HED_score_2.3.0_Unit.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6091dd2cc5a4575c5c8d5d8e77ddf061fefcc58f",
+      "size": 71,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6091dd2cc5a4575c5c8d5d8e77ddf061fefcc58f"
+    },
+    {
+      "path": "library_schemas/score/prerelease/hedtsv/HED_score_2.3.0/HED_score_2.3.0_UnitClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/score/prerelease/hedtsv/HED_score_2.3.0/HED_score_2.3.0_UnitModifier.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/score/prerelease/hedtsv/HED_score_2.3.0/HED_score_2.3.0_ValueClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/slam",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "9f32195e7e499a1b48091e28854af93a51f78f58",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/9f32195e7e499a1b48091e28854af93a51f78f58"
+    },
+    {
+      "path": "library_schemas/slam/CHANGELOG.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cf0e8b305289da962b7c7d37342d715ecc02240e",
+      "size": 40,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/cf0e8b305289da962b7c7d37342d715ecc02240e"
+    },
+    {
+      "path": "library_schemas/slam/CONTRIBUTORS.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "261b448a5bcf1aa8b8d00c6961a172c78efc880c",
+      "size": 514,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/261b448a5bcf1aa8b8d00c6961a172c78efc880c"
+    },
+    {
+      "path": "library_schemas/slam/LICENSE",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b92ec54d7b4d250b83b136705041b9ac240b10b1",
+      "size": 17456,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/b92ec54d7b4d250b83b136705041b9ac240b10b1"
+    },
+    {
+      "path": "library_schemas/slam/README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "23d2f4aedc5e81a715c67f93fac496f3a0b523f9",
+      "size": 790,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/23d2f4aedc5e81a715c67f93fac496f3a0b523f9"
+    },
+    {
+      "path": "library_schemas/slam/prerelease",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "256f1215053d85e7621c0cb43c21cb3825ac5276",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/256f1215053d85e7621c0cb43c21cb3825ac5276"
+    },
+    {
+      "path": "library_schemas/slam/prerelease/HED_slam_1.0.0.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2cbc9b4a72ab501c993d515e2efebda2b82ee45f",
+      "size": 17424,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/2cbc9b4a72ab501c993d515e2efebda2b82ee45f"
+    },
+    {
+      "path": "library_schemas/slam/prerelease/HED_slam_1.0.0.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b55c2dda3b4e40c25784b248cb03098ea35dc559",
+      "size": 3957,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/b55c2dda3b4e40c25784b248cb03098ea35dc559"
+    },
+    {
+      "path": "library_schemas/slam/prerelease/HED_slam_1.0.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e98884aa662f05c591caa31bf0996cf12dae912e",
+      "size": 641341,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/e98884aa662f05c591caa31bf0996cf12dae912e"
+    },
+    {
+      "path": "library_schemas/slam/prerelease/PRERELEASE_CHANGES.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f1bc60d7defebed92504658126527fbf145b5839",
+      "size": 144,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/f1bc60d7defebed92504658126527fbf145b5839"
+    },
+    {
+      "path": "library_schemas/slam/prerelease/hedtsv",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "3c942b876fe46e712df14adbcbab8b616b5b3fbb",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/3c942b876fe46e712df14adbcbab8b616b5b3fbb"
+    },
+    {
+      "path": "library_schemas/slam/prerelease/hedtsv/HED_slam_1.0.0",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "6cdc924bf137ac307e42b445379564d595b3da86",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/6cdc924bf137ac307e42b445379564d595b3da86"
+    },
+    {
+      "path": "library_schemas/slam/prerelease/hedtsv/HED_slam_1.0.0/HED_slam_1.0.0_AnnotationProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/slam/prerelease/hedtsv/HED_slam_1.0.0/HED_slam_1.0.0_AnnotationPropertyExternal.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ffe9f7070ff51448b57ff3c76154d6ffa070109d",
+      "size": 37,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/ffe9f7070ff51448b57ff3c76154d6ffa070109d"
+    },
+    {
+      "path": "library_schemas/slam/prerelease/hedtsv/HED_slam_1.0.0/HED_slam_1.0.0_AttributeProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6",
+      "size": 37,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6"
+    },
+    {
+      "path": "library_schemas/slam/prerelease/hedtsv/HED_slam_1.0.0/HED_slam_1.0.0_DataProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/slam/prerelease/hedtsv/HED_slam_1.0.0/HED_slam_1.0.0_ObjectProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/slam/prerelease/hedtsv/HED_slam_1.0.0/HED_slam_1.0.0_Prefixes.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cac1ea566e267627e7811db1aab718ac4f8ed791",
+      "size": 40,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/cac1ea566e267627e7811db1aab718ac4f8ed791"
+    },
+    {
+      "path": "library_schemas/slam/prerelease/hedtsv/HED_slam_1.0.0/HED_slam_1.0.0_Sources.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ea3474da49da337c945a5239096d9a3629e47e2e",
+      "size": 35,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/ea3474da49da337c945a5239096d9a3629e47e2e"
+    },
+    {
+      "path": "library_schemas/slam/prerelease/hedtsv/HED_slam_1.0.0/HED_slam_1.0.0_Structure.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "84f7138839d5ebaae0c0b3757d96d9341e65c5b8",
+      "size": 427,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/84f7138839d5ebaae0c0b3757d96d9341e65c5b8"
+    },
+    {
+      "path": "library_schemas/slam/prerelease/hedtsv/HED_slam_1.0.0/HED_slam_1.0.0_Tag.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ca41055e1b18c3b836b71a72e2b6cf796eb6b787",
+      "size": 3491,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/ca41055e1b18c3b836b71a72e2b6cf796eb6b787"
+    },
+    {
+      "path": "library_schemas/slam/prerelease/hedtsv/HED_slam_1.0.0/HED_slam_1.0.0_Unit.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6091dd2cc5a4575c5c8d5d8e77ddf061fefcc58f",
+      "size": 71,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6091dd2cc5a4575c5c8d5d8e77ddf061fefcc58f"
+    },
+    {
+      "path": "library_schemas/slam/prerelease/hedtsv/HED_slam_1.0.0/HED_slam_1.0.0_UnitClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/slam/prerelease/hedtsv/HED_slam_1.0.0/HED_slam_1.0.0_UnitModifier.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/slam/prerelease/hedtsv/HED_slam_1.0.0/HED_slam_1.0.0_ValueClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/testlib",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "34582a82c3825b1faefef05e08561807f7bf10c0",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/34582a82c3825b1faefef05e08561807f7bf10c0"
+    },
+    {
+      "path": "library_schemas/testlib/README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "08d83b21c0e6fbf445b310333516f2eb7106b622",
+      "size": 265,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/08d83b21c0e6fbf445b310333516f2eb7106b622"
+    },
+    {
+      "path": "library_schemas/testlib/hedjson",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "1b3dd2709997fd1fc52a5ce70cb04c5a087780c3",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/1b3dd2709997fd1fc52a5ce70cb04c5a087780c3"
+    },
+    {
+      "path": "library_schemas/testlib/hedjson/HED_testlib_1.0.2.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "19be71d02e42ff53e313db7e0570704afb4e46a8",
+      "size": 464400,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/19be71d02e42ff53e313db7e0570704afb4e46a8"
+    },
+    {
+      "path": "library_schemas/testlib/hedjson/HED_testlib_2.0.0.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9936a2b29048f750a77b9adaf8bb68e96015750f",
+      "size": 7640,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/9936a2b29048f750a77b9adaf8bb68e96015750f"
+    },
+    {
+      "path": "library_schemas/testlib/hedjson/HED_testlib_2.1.0.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7080ee234b937ac7d278cbc8201a4021a648e2ef",
+      "size": 6538,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/7080ee234b937ac7d278cbc8201a4021a648e2ef"
+    },
+    {
+      "path": "library_schemas/testlib/hedjson/HED_testlib_2.2.0.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e0563b71f854f96f004a5772317c56939b2e7d06",
+      "size": 1926,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/e0563b71f854f96f004a5772317c56939b2e7d06"
+    },
+    {
+      "path": "library_schemas/testlib/hedjson/HED_testlib_3.0.0.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "bd96361ce9cb84649176f4c937b98f29b1a97f0c",
+      "size": 5402,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/bd96361ce9cb84649176f4c937b98f29b1a97f0c"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "a00e02379f11edeb7b5d91dad309112c6983a34b",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/a00e02379f11edeb7b5d91dad309112c6983a34b"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_1.0.2",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "5c7235f8e4bef56aa38f98157aef023871214150",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/5c7235f8e4bef56aa38f98157aef023871214150"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_1.0.2/HED_testlib_1.0.2_AnnotationProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_1.0.2/HED_testlib_1.0.2_AnnotationPropertyExternal.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e4090cddd97c11326d4a0b8cd93e36576e6d052d",
+      "size": 26,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/e4090cddd97c11326d4a0b8cd93e36576e6d052d"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_1.0.2/HED_testlib_1.0.2_AttributeProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "22e8b31df3aaa144c5b33c399a4b23b17369ae14",
+      "size": 726,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/22e8b31df3aaa144c5b33c399a4b23b17369ae14"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_1.0.2/HED_testlib_1.0.2_DataProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_1.0.2/HED_testlib_1.0.2_ObjectProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "fe209f6f1d6bfe472ac0da3cf1eae50193925d4d",
+      "size": 3541,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/fe209f6f1d6bfe472ac0da3cf1eae50193925d4d"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_1.0.2/HED_testlib_1.0.2_Prefixes.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "941c584ed0864d1c4fa39164b1bfb10b11517f13",
+      "size": 29,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/941c584ed0864d1c4fa39164b1bfb10b11517f13"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_1.0.2/HED_testlib_1.0.2_Sources.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "45689de3967ff94dd9e4372e312b78040a820345",
+      "size": 24,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/45689de3967ff94dd9e4372e312b78040a820345"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_1.0.2/HED_testlib_1.0.2_Structure.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c2fdb1031c7b503a243d1adfd832d16149d81d43",
+      "size": 596,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/c2fdb1031c7b503a243d1adfd832d16149d81d43"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_1.0.2/HED_testlib_1.0.2_Tag.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "fb986f765552b819429d741d94c6deb2fa92250c",
+      "size": 114709,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/fb986f765552b819429d741d94c6deb2fa92250c"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_1.0.2/HED_testlib_1.0.2_Unit.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8146abf124c5318892eafe01c4817f90fdfaf314",
+      "size": 1697,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/8146abf124c5318892eafe01c4817f90fdfaf314"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_1.0.2/HED_testlib_1.0.2_UnitClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "74b11d023105504ee9dd46e839d15404522a7156",
+      "size": 747,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/74b11d023105504ee9dd46e839d15404522a7156"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_1.0.2/HED_testlib_1.0.2_UnitModifier.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f52ecd8366ce973608a7d51b28f89e8463be74a1",
+      "size": 3267,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/f52ecd8366ce973608a7d51b28f89e8463be74a1"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_1.0.2/HED_testlib_1.0.2_ValueClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "537043dc0e4953c26ad0a428883b0c8e00937791",
+      "size": 1348,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/537043dc0e4953c26ad0a428883b0c8e00937791"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.0.0",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "38d8a291f67ee66c9c0e583171662b314c4bc5f5",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/38d8a291f67ee66c9c0e583171662b314c4bc5f5"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.0.0/HED_testlib_2.0.0_AnnotationProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.0.0/HED_testlib_2.0.0_AnnotationPropertyExternal.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e4090cddd97c11326d4a0b8cd93e36576e6d052d",
+      "size": 26,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/e4090cddd97c11326d4a0b8cd93e36576e6d052d"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.0.0/HED_testlib_2.0.0_AttributeProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6",
+      "size": 37,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.0.0/HED_testlib_2.0.0_DataProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.0.0/HED_testlib_2.0.0_ObjectProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.0.0/HED_testlib_2.0.0_Prefixes.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "941c584ed0864d1c4fa39164b1bfb10b11517f13",
+      "size": 29,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/941c584ed0864d1c4fa39164b1bfb10b11517f13"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.0.0/HED_testlib_2.0.0_Sources.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "45689de3967ff94dd9e4372e312b78040a820345",
+      "size": 24,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/45689de3967ff94dd9e4372e312b78040a820345"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.0.0/HED_testlib_2.0.0_Structure.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1bd70123f3a96eb0762c9f83760bc134127d1dc4",
+      "size": 488,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/1bd70123f3a96eb0762c9f83760bc134127d1dc4"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.0.0/HED_testlib_2.0.0_Tag.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e20c71f002df00f7d90b2a798d6012a62d1f6565",
+      "size": 1106,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/e20c71f002df00f7d90b2a798d6012a62d1f6565"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.0.0/HED_testlib_2.0.0_Unit.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6091dd2cc5a4575c5c8d5d8e77ddf061fefcc58f",
+      "size": 71,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6091dd2cc5a4575c5c8d5d8e77ddf061fefcc58f"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.0.0/HED_testlib_2.0.0_UnitClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.0.0/HED_testlib_2.0.0_UnitModifier.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.0.0/HED_testlib_2.0.0_ValueClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.1.0",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "5ffebefbcbafd28320f5367345617b9958cd796f",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/5ffebefbcbafd28320f5367345617b9958cd796f"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.1.0/HED_testlib_2.1.0_AnnotationProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.1.0/HED_testlib_2.1.0_AnnotationPropertyExternal.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e4090cddd97c11326d4a0b8cd93e36576e6d052d",
+      "size": 26,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/e4090cddd97c11326d4a0b8cd93e36576e6d052d"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.1.0/HED_testlib_2.1.0_AttributeProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6",
+      "size": 37,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.1.0/HED_testlib_2.1.0_DataProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.1.0/HED_testlib_2.1.0_ObjectProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.1.0/HED_testlib_2.1.0_Prefixes.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "941c584ed0864d1c4fa39164b1bfb10b11517f13",
+      "size": 29,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/941c584ed0864d1c4fa39164b1bfb10b11517f13"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.1.0/HED_testlib_2.1.0_Sources.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "45689de3967ff94dd9e4372e312b78040a820345",
+      "size": 24,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/45689de3967ff94dd9e4372e312b78040a820345"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.1.0/HED_testlib_2.1.0_Structure.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "406fd8813fcf8855004d496e5b722b008214358c",
+      "size": 474,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/406fd8813fcf8855004d496e5b722b008214358c"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.1.0/HED_testlib_2.1.0_Tag.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3de671b2e079f1de9dd3c275b9b64e1acdec7c06",
+      "size": 849,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3de671b2e079f1de9dd3c275b9b64e1acdec7c06"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.1.0/HED_testlib_2.1.0_Unit.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6091dd2cc5a4575c5c8d5d8e77ddf061fefcc58f",
+      "size": 71,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6091dd2cc5a4575c5c8d5d8e77ddf061fefcc58f"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.1.0/HED_testlib_2.1.0_UnitClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.1.0/HED_testlib_2.1.0_UnitModifier.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.1.0/HED_testlib_2.1.0_ValueClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.2.0",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "a60fc1b359b99d94366af60d516f58170ae6fc02",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/a60fc1b359b99d94366af60d516f58170ae6fc02"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.2.0/HED_testlib_2.2.0_AnnotationProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.2.0/HED_testlib_2.2.0_AnnotationPropertyExternal.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e4090cddd97c11326d4a0b8cd93e36576e6d052d",
+      "size": 26,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/e4090cddd97c11326d4a0b8cd93e36576e6d052d"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.2.0/HED_testlib_2.2.0_AttributeProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6",
+      "size": 37,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.2.0/HED_testlib_2.2.0_DataProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.2.0/HED_testlib_2.2.0_ObjectProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.2.0/HED_testlib_2.2.0_Prefixes.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "941c584ed0864d1c4fa39164b1bfb10b11517f13",
+      "size": 29,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/941c584ed0864d1c4fa39164b1bfb10b11517f13"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.2.0/HED_testlib_2.2.0_Sources.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "45689de3967ff94dd9e4372e312b78040a820345",
+      "size": 24,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/45689de3967ff94dd9e4372e312b78040a820345"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.2.0/HED_testlib_2.2.0_Structure.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b1b2c1fbbb6f7eb68cfc2e351b390e94adf35e43",
+      "size": 359,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/b1b2c1fbbb6f7eb68cfc2e351b390e94adf35e43"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.2.0/HED_testlib_2.2.0_Tag.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a51dc9ddd0339ce23060fff89e240ea2cc4e59f5",
+      "size": 284,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/a51dc9ddd0339ce23060fff89e240ea2cc4e59f5"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.2.0/HED_testlib_2.2.0_Unit.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6091dd2cc5a4575c5c8d5d8e77ddf061fefcc58f",
+      "size": 71,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6091dd2cc5a4575c5c8d5d8e77ddf061fefcc58f"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.2.0/HED_testlib_2.2.0_UnitClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.2.0/HED_testlib_2.2.0_UnitModifier.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_2.2.0/HED_testlib_2.2.0_ValueClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_3.0.0",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "8aa8a239790bc42ac6ac746f5420808c67a59fe9",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/8aa8a239790bc42ac6ac746f5420808c67a59fe9"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_3.0.0/HED_testlib_3.0.0_AnnotationProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_3.0.0/HED_testlib_3.0.0_AnnotationPropertyExternal.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e4090cddd97c11326d4a0b8cd93e36576e6d052d",
+      "size": 26,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/e4090cddd97c11326d4a0b8cd93e36576e6d052d"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_3.0.0/HED_testlib_3.0.0_AttributeProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6",
+      "size": 37,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_3.0.0/HED_testlib_3.0.0_DataProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_3.0.0/HED_testlib_3.0.0_ObjectProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_3.0.0/HED_testlib_3.0.0_Prefixes.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "941c584ed0864d1c4fa39164b1bfb10b11517f13",
+      "size": 29,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/941c584ed0864d1c4fa39164b1bfb10b11517f13"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_3.0.0/HED_testlib_3.0.0_Sources.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "45689de3967ff94dd9e4372e312b78040a820345",
+      "size": 24,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/45689de3967ff94dd9e4372e312b78040a820345"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_3.0.0/HED_testlib_3.0.0_Structure.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d6bd501f3c379309a8dbaab509dd4a7089e12956",
+      "size": 449,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d6bd501f3c379309a8dbaab509dd4a7089e12956"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_3.0.0/HED_testlib_3.0.0_Tag.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "fa6fbe214a7c010e84970956a958e32cf235dfe0",
+      "size": 604,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/fa6fbe214a7c010e84970956a958e32cf235dfe0"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_3.0.0/HED_testlib_3.0.0_Unit.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6091dd2cc5a4575c5c8d5d8e77ddf061fefcc58f",
+      "size": 71,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6091dd2cc5a4575c5c8d5d8e77ddf061fefcc58f"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_3.0.0/HED_testlib_3.0.0_UnitClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_3.0.0/HED_testlib_3.0.0_UnitModifier.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/testlib/hedtsv/HED_testlib_3.0.0/HED_testlib_3.0.0_ValueClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/testlib/hedwiki",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "d15e40c9e8e342e8882d843255ef954c4e389fd8",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/d15e40c9e8e342e8882d843255ef954c4e389fd8"
+    },
+    {
+      "path": "library_schemas/testlib/hedwiki/HED_testlib_1.0.2.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "23a31c12265597331ae52fac69bcbd05ca1d2a1b",
+      "size": 131762,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/23a31c12265597331ae52fac69bcbd05ca1d2a1b"
+    },
+    {
+      "path": "library_schemas/testlib/hedwiki/HED_testlib_2.0.0.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1f11061f05cc8602abaf173f736f9572ce2c1d30",
+      "size": 1347,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/1f11061f05cc8602abaf173f736f9572ce2c1d30"
+    },
+    {
+      "path": "library_schemas/testlib/hedwiki/HED_testlib_2.1.0.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "334392d41446c944ddd56197cbff466ee4f0b0ae",
+      "size": 1062,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/334392d41446c944ddd56197cbff466ee4f0b0ae"
+    },
+    {
+      "path": "library_schemas/testlib/hedwiki/HED_testlib_2.2.0.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "bec30bee9ead126076158b2b31559ee5f6f3e2d0",
+      "size": 532,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/bec30bee9ead126076158b2b31559ee5f6f3e2d0"
+    },
+    {
+      "path": "library_schemas/testlib/hedwiki/HED_testlib_3.0.0.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a2ba5fbf965ae8f79458d290ebf15e13b5c5b027",
+      "size": 823,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/a2ba5fbf965ae8f79458d290ebf15e13b5c5b027"
+    },
+    {
+      "path": "library_schemas/testlib/hedxml",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "10c8d44172eb9124ab1d8159049da9c703f3bc5a",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/10c8d44172eb9124ab1d8159049da9c703f3bc5a"
+    },
+    {
+      "path": "library_schemas/testlib/hedxml/HED_testlib_1.0.2.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "72dcd78e9fd5296763247ecb2b0f8b0a15755873",
+      "size": 316637,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/72dcd78e9fd5296763247ecb2b0f8b0a15755873"
+    },
+    {
+      "path": "library_schemas/testlib/hedxml/HED_testlib_2.0.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5f4d8b8a931921bee68744c0ace5f2b608afa98b",
+      "size": 609073,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/5f4d8b8a931921bee68744c0ace5f2b608afa98b"
+    },
+    {
+      "path": "library_schemas/testlib/hedxml/HED_testlib_2.1.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "82ec01e1851ca6e4e6a83018ef3f35e1c4da05fa",
+      "size": 608405,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/82ec01e1851ca6e4e6a83018ef3f35e1c4da05fa"
+    },
+    {
+      "path": "library_schemas/testlib/hedxml/HED_testlib_2.2.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0cf12cfdecd653180510fd36666efc5e06f8d63d",
+      "size": 604712,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/0cf12cfdecd653180510fd36666efc5e06f8d63d"
+    },
+    {
+      "path": "library_schemas/testlib/hedxml/HED_testlib_3.0.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "eaff0c28d5c5008e7215e85d95ab4c7a38921af6",
+      "size": 606933,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/eaff0c28d5c5008e7215e85d95ab4c7a38921af6"
+    },
+    {
+      "path": "library_schemas/testlib/prerelease",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "46aabb3136a321eb96705875536e2f129b55f395",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/46aabb3136a321eb96705875536e2f129b55f395"
+    },
+    {
+      "path": "library_schemas/testlib/prerelease/HED_testlib_4.0.0.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f716e480fd153738f84a86731b5edc193af2c7f0",
+      "size": 3416,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/f716e480fd153738f84a86731b5edc193af2c7f0"
+    },
+    {
+      "path": "library_schemas/testlib/prerelease/HED_testlib_4.0.0.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "60c6a60bde3f4d8f86dddd5f4aa9e0ab902277d6",
+      "size": 1268,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/60c6a60bde3f4d8f86dddd5f4aa9e0ab902277d6"
+    },
+    {
+      "path": "library_schemas/testlib/prerelease/HED_testlib_4.0.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "10924e6c82aa238a13b8e4e19999d082c1ba8acd",
+      "size": 607894,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/10924e6c82aa238a13b8e4e19999d082c1ba8acd"
+    },
+    {
+      "path": "library_schemas/testlib/prerelease/hedtsv",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "a28482e5277a155e6e32a0f1ed5cc145a753a85b",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/a28482e5277a155e6e32a0f1ed5cc145a753a85b"
+    },
+    {
+      "path": "library_schemas/testlib/prerelease/hedtsv/HED_testlib_4.0.0",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "f64a5356eec0ca3d435f16a09854289e15af7a2c",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/f64a5356eec0ca3d435f16a09854289e15af7a2c"
+    },
+    {
+      "path": "library_schemas/testlib/prerelease/hedtsv/HED_testlib_4.0.0/HED_testlib_4.0.0_AnnotationProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/testlib/prerelease/hedtsv/HED_testlib_4.0.0/HED_testlib_4.0.0_AnnotationPropertyExternal.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cc6f4346b514e299de11cfc390d09c5c50ffe7fe",
+      "size": 163,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/cc6f4346b514e299de11cfc390d09c5c50ffe7fe"
+    },
+    {
+      "path": "library_schemas/testlib/prerelease/hedtsv/HED_testlib_4.0.0/HED_testlib_4.0.0_AttributeProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6",
+      "size": 37,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6ebbb9aaa77e1c5ef0b7a838a0ae012fbed3c7a6"
+    },
+    {
+      "path": "library_schemas/testlib/prerelease/hedtsv/HED_testlib_4.0.0/HED_testlib_4.0.0_DataProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/testlib/prerelease/hedtsv/HED_testlib_4.0.0/HED_testlib_4.0.0_ObjectProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5558ea71014086c87f4e6b24173a7cb7f2eccfc",
+      "size": 48,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d5558ea71014086c87f4e6b24173a7cb7f2eccfc"
+    },
+    {
+      "path": "library_schemas/testlib/prerelease/hedtsv/HED_testlib_4.0.0/HED_testlib_4.0.0_Prefixes.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "382326d19ddf15b61b65e2d757f0c83b35f5d8b9",
+      "size": 116,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/382326d19ddf15b61b65e2d757f0c83b35f5d8b9"
+    },
+    {
+      "path": "library_schemas/testlib/prerelease/hedtsv/HED_testlib_4.0.0/HED_testlib_4.0.0_Sources.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "93b166ea9aea8e8ee9fd7208ffe1a6f74c30520e",
+      "size": 132,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/93b166ea9aea8e8ee9fd7208ffe1a6f74c30520e"
+    },
+    {
+      "path": "library_schemas/testlib/prerelease/hedtsv/HED_testlib_4.0.0/HED_testlib_4.0.0_Structure.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b8cd4f93f9224731210d2f2bb3d301c5bb8d1e51",
+      "size": 336,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/b8cd4f93f9224731210d2f2bb3d301c5bb8d1e51"
+    },
+    {
+      "path": "library_schemas/testlib/prerelease/hedtsv/HED_testlib_4.0.0/HED_testlib_4.0.0_Tag.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "76f7ef9af8bc65bfc1dce248b25b0832fd7a714f",
+      "size": 402,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/76f7ef9af8bc65bfc1dce248b25b0832fd7a714f"
+    },
+    {
+      "path": "library_schemas/testlib/prerelease/hedtsv/HED_testlib_4.0.0/HED_testlib_4.0.0_Unit.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6091dd2cc5a4575c5c8d5d8e77ddf061fefcc58f",
+      "size": 71,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6091dd2cc5a4575c5c8d5d8e77ddf061fefcc58f"
+    },
+    {
+      "path": "library_schemas/testlib/prerelease/hedtsv/HED_testlib_4.0.0/HED_testlib_4.0.0_UnitClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/testlib/prerelease/hedtsv/HED_testlib_4.0.0/HED_testlib_4.0.0_UnitModifier.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "library_schemas/testlib/prerelease/hedtsv/HED_testlib_4.0.0/HED_testlib_4.0.0_ValueClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3fcdf05bcaa8e6700919094dd04b1190938a710c",
+      "size": 58,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3fcdf05bcaa8e6700919094dd04b1190938a710c"
+    },
+    {
+      "path": "lychee.toml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4495f74a27eef94e6fbe55c1e3e4806196a9d55a",
+      "size": 1520,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/4495f74a27eef94e6fbe55c1e3e4806196a9d55a"
+    },
+    {
+      "path": "pyproject.toml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7c9c7038ee06dd05257bfe2ad4b368571f0bc30e",
+      "size": 3261,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/7c9c7038ee06dd05257bfe2ad4b368571f0bc30e"
+    },
+    {
+      "path": "schema_versions.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b82457bfc9eb8755baf9055acdc8a523a0461859",
+      "size": 10298,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/b82457bfc9eb8755baf9055acdc8a523a0461859"
+    },
+    {
+      "path": "schemas_latest_json",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "d462a7191c9e93e34008f2a0c0cfb847b4315b6e",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/d462a7191c9e93e34008f2a0c0cfb847b4315b6e"
+    },
+    {
+      "path": "schemas_latest_json/HEDLatest.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cf3003aa080947852e6e14876871e05328d4e9bc",
+      "size": 652682,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/cf3003aa080947852e6e14876871e05328d4e9bc"
+    },
+    {
+      "path": "schemas_latest_json/HED_lang_Latest.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c69a4f49e07ff0a7b445b3bae122e93e4042776f",
+      "size": 840863,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/c69a4f49e07ff0a7b445b3bae122e93e4042776f"
+    },
+    {
+      "path": "schemas_latest_json/HED_mouse_Latest.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ab061bca5de04b7c714f89d6d469dcda81a7dce4",
+      "size": 661597,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/ab061bca5de04b7c714f89d6d469dcda81a7dce4"
+    },
+    {
+      "path": "schemas_latest_json/HED_score_Latest.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "57c76e4df60af34437b3645fbb3dc2cc64390413",
+      "size": 1061303,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/57c76e4df60af34437b3645fbb3dc2cc64390413"
+    },
+    {
+      "path": "schemas_xml_unmerged",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "51c465c1dd1498f397c67c15ab1b182bd95bc80e",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/51c465c1dd1498f397c67c15ab1b182bd95bc80e"
+    },
+    {
+      "path": "schemas_xml_unmerged/HED8.0.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9dec294e5bfb8aa2def5f363ba173262b2b125d5",
+      "size": 316871,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/9dec294e5bfb8aa2def5f363ba173262b2b125d5"
+    },
+    {
+      "path": "schemas_xml_unmerged/HED8.1.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f5b7cfc439165dc8d0067a175945e1cc0e107a58",
+      "size": 335759,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/f5b7cfc439165dc8d0067a175945e1cc0e107a58"
+    },
+    {
+      "path": "schemas_xml_unmerged/HED8.2.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1f55c7ae8db9045418ab5735ac151edd8481ed6e",
+      "size": 345995,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/1f55c7ae8db9045418ab5735ac151edd8481ed6e"
+    },
+    {
+      "path": "schemas_xml_unmerged/HED8.3.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e9c9723066f91a682cab74e6a9d341482e6f4bb5",
+      "size": 594657,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/e9c9723066f91a682cab74e6a9d341482e6f4bb5"
+    },
+    {
+      "path": "schemas_xml_unmerged/HED8.4.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "789183885c41134ae1b0a90532d17c1aaebe52de",
+      "size": 603799,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/789183885c41134ae1b0a90532d17c1aaebe52de"
+    },
+    {
+      "path": "schemas_xml_unmerged/HED8.5.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a4cbb7662e7ddae5a8fe1166567aa257e479f441",
+      "size": 627940,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/a4cbb7662e7ddae5a8fe1166567aa257e479f441"
+    },
+    {
+      "path": "schemas_xml_unmerged/HED_lang_1.0.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "fde275ddebce93d0950a1c17bb0b8bfb8c50fe84",
+      "size": 93213,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/fde275ddebce93d0950a1c17bb0b8bfb8c50fe84"
+    },
+    {
+      "path": "schemas_xml_unmerged/HED_lang_1.1.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "fa53b1fb3b7d3bc6b839ddd599476611f7240437",
+      "size": 146804,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/fa53b1fb3b7d3bc6b839ddd599476611f7240437"
+    },
+    {
+      "path": "schemas_xml_unmerged/HED_lang_1.2.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "feac18fd149b9c2f924c5635825227be8f52a99a",
+      "size": 140751,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/feac18fd149b9c2f924c5635825227be8f52a99a"
+    },
+    {
+      "path": "schemas_xml_unmerged/HED_mouse_1.0.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7c5b685a5e8f46ffd5faa56d7c484edfd6c21950",
+      "size": 6165,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/7c5b685a5e8f46ffd5faa56d7c484edfd6c21950"
+    },
+    {
+      "path": "schemas_xml_unmerged/HED_score_1.0.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f0b8f8e32eb0ddd6abf4a41902ac070c1a894ae8",
+      "size": 350436,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/f0b8f8e32eb0ddd6abf4a41902ac070c1a894ae8"
+    },
+    {
+      "path": "schemas_xml_unmerged/HED_score_1.1.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b4194d97e5c04bd00402a459773f73c8b1236a7a",
+      "size": 320158,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/b4194d97e5c04bd00402a459773f73c8b1236a7a"
+    },
+    {
+      "path": "schemas_xml_unmerged/HED_score_1.2.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "dde96849137082c9a2544f7e6dca5f220cc5539d",
+      "size": 321095,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/dde96849137082c9a2544f7e6dca5f220cc5539d"
+    },
+    {
+      "path": "schemas_xml_unmerged/HED_score_2.0.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "68f306bbd7f49cda85ce7691b8ef17ef8d71053d",
+      "size": 292550,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/68f306bbd7f49cda85ce7691b8ef17ef8d71053d"
+    },
+    {
+      "path": "schemas_xml_unmerged/HED_score_2.1.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2324755285ad66afd0b81a31d6facd6ceb78200e",
+      "size": 355949,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/2324755285ad66afd0b81a31d6facd6ceb78200e"
+    },
+    {
+      "path": "schemas_xml_unmerged/HED_score_2.2.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e0c6cf91763a35360606152ccff8c394857e3d70",
+      "size": 349168,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/e0c6cf91763a35360606152ccff8c394857e3d70"
+    },
+    {
+      "path": "scripts",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "862b13c01189820f5e3c95b301f996460671a039",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/862b13c01189820f5e3c95b301f996460671a039"
+    },
+    {
+      "path": "scripts/README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c6d3d79b72d117ff584ac541a71c22f63e4129ad",
+      "size": 7453,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/c6d3d79b72d117ff584ac541a71c22f63e4129ad"
+    },
+    {
+      "path": "scripts/do_schema_release.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d04febf4c48e5fc0081622437cb511f1b3ccab2c",
+      "size": 41431,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d04febf4c48e5fc0081622437cb511f1b3ccab2c"
+    },
+    {
+      "path": "scripts/generate_schema_versions.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2f34e6d36255dd47c12a56b0ff84ee11dd10e826",
+      "size": 18084,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/2f34e6d36255dd47c12a56b0ff84ee11dd10e826"
+    },
+    {
+      "path": "scripts/update_latest_json.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d0914197a9d00924501ca664707f342e7cdf9123",
+      "size": 14426,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d0914197a9d00924501ca664707f342e7cdf9123"
+    },
+    {
+      "path": "scripts/verify_branch.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3d0a03a0a40decaa179e41028e1dc2183854b546",
+      "size": 8718,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/3d0a03a0a40decaa179e41028e1dc2183854b546"
+    },
+    {
+      "path": "standard_schema",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "ff08fb0c308de21d82743a84e4caf311e7f3a17a",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/ff08fb0c308de21d82743a84e4caf311e7f3a17a"
+    },
+    {
+      "path": "standard_schema/CHANGELOG.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "105baa907a13080dd530aca99a8cf1cec2677793",
+      "size": 140076,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/105baa907a13080dd530aca99a8cf1cec2677793"
+    },
+    {
+      "path": "standard_schema/LICENSE",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b92ec54d7b4d250b83b136705041b9ac240b10b1",
+      "size": 17456,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/b92ec54d7b4d250b83b136705041b9ac240b10b1"
+    },
+    {
+      "path": "standard_schema/README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "629cb02b3d5de63c2aa86f83d92ef328aeb29beb",
+      "size": 3424,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/629cb02b3d5de63c2aa86f83d92ef328aeb29beb"
+    },
+    {
+      "path": "standard_schema/hedjson",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "54c1cb95cbea38741c163e72f61273378cf3a48e",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/54c1cb95cbea38741c163e72f61273378cf3a48e"
+    },
+    {
+      "path": "standard_schema/hedjson/HED8.4.0.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "44cb83d2d3c5952a90fa2d635c5e3eff8c9009bf",
+      "size": 636538,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/44cb83d2d3c5952a90fa2d635c5e3eff8c9009bf"
+    },
+    {
+      "path": "standard_schema/hedjson/HED8.5.0.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cf3003aa080947852e6e14876871e05328d4e9bc",
+      "size": 652682,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/cf3003aa080947852e6e14876871e05328d4e9bc"
+    },
+    {
+      "path": "standard_schema/hedtsv",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "ad1ca014335322fe215fa7574237f344e9610a87",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/ad1ca014335322fe215fa7574237f344e9610a87"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.3.0",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "7761b4cbfeccc601a34571569fcc90c6f040f609",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/7761b4cbfeccc601a34571569fcc90c6f040f609"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.3.0/HED8.3.0_AnnotationProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "66f01d058094cfa42b84e83c5c062357b30f1e62",
+      "size": 685,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/66f01d058094cfa42b84e83c5c062357b30f1e62"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.3.0/HED8.3.0_AttributeProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "33e828f27eccc961e896b77211d4ea8d9cf84968",
+      "size": 1888,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/33e828f27eccc961e896b77211d4ea8d9cf84968"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.3.0/HED8.3.0_DataProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "417d96acd932d187691e5aa566ed548a7eb1bc84",
+      "size": 3003,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/417d96acd932d187691e5aa566ed548a7eb1bc84"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.3.0/HED8.3.0_ObjectProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "888fb8504b5052e30766e66315f6e85e3e9f446d",
+      "size": 1052,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/888fb8504b5052e30766e66315f6e85e3e9f446d"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.3.0/HED8.3.0_Structure.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "791a108732191e426adc51aa7847b6b06bb08257",
+      "size": 1135,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/791a108732191e426adc51aa7847b6b06bb08257"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.3.0/HED8.3.0_Tag.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "da435e5e39a4d01d86c7c448dc65ccd19cd37a12",
+      "size": 165745,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/da435e5e39a4d01d86c7c448dc65ccd19cd37a12"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.3.0/HED8.3.0_Unit.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7b4c9e001db5ec9b89cde4eadfed87961145abe0",
+      "size": 9362,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/7b4c9e001db5ec9b89cde4eadfed87961145abe0"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.3.0/HED8.3.0_UnitClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8fed7519d7415ac8e0e12d461aac5758b851ea1f",
+      "size": 1882,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/8fed7519d7415ac8e0e12d461aac5758b851ea1f"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.3.0/HED8.3.0_UnitModifier.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c31c19367c13e6d02d4db495839c742aea4e9f11",
+      "size": 8404,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/c31c19367c13e6d02d4db495839c742aea4e9f11"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.3.0/HED8.3.0_ValueClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8e1fd35e9fb3e625678c191c1a4d4dd82bd29b6f",
+      "size": 2211,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/8e1fd35e9fb3e625678c191c1a4d4dd82bd29b6f"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.4.0",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "016f79d888baf52d0ccd393d224b756fd6c3e2f6",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/016f79d888baf52d0ccd393d224b756fd6c3e2f6"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.4.0/HED8.4.0_AnnotationProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2faf7f576d6aa762596219b47b992faab32a198f",
+      "size": 830,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/2faf7f576d6aa762596219b47b992faab32a198f"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.4.0/HED8.4.0_AnnotationPropertyExternal.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "db7d2ec6c2ea5ca0b5cb82aaa950466e91fef506",
+      "size": 1647,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/db7d2ec6c2ea5ca0b5cb82aaa950466e91fef506"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.4.0/HED8.4.0_AttributeProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "33e828f27eccc961e896b77211d4ea8d9cf84968",
+      "size": 1888,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/33e828f27eccc961e896b77211d4ea8d9cf84968"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.4.0/HED8.4.0_DataProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "417d96acd932d187691e5aa566ed548a7eb1bc84",
+      "size": 3003,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/417d96acd932d187691e5aa566ed548a7eb1bc84"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.4.0/HED8.4.0_ObjectProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "888fb8504b5052e30766e66315f6e85e3e9f446d",
+      "size": 1052,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/888fb8504b5052e30766e66315f6e85e3e9f446d"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.4.0/HED8.4.0_Prefixes.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e94ef0f224bae11f63fe257574d55936f021e206",
+      "size": 978,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/e94ef0f224bae11f63fe257574d55936f021e206"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.4.0/HED8.4.0_Sources.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d756c98c5abf461eafd8b63c80f9989f15ce46d7",
+      "size": 92,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d756c98c5abf461eafd8b63c80f9989f15ce46d7"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.4.0/HED8.4.0_Structure.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "215353dcec063b1926af1f35883b31d910ad35f1",
+      "size": 1166,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/215353dcec063b1926af1f35883b31d910ad35f1"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.4.0/HED8.4.0_Tag.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8788cfb46681b5a6c5b4290bc284002dcd0d65c3",
+      "size": 146593,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/8788cfb46681b5a6c5b4290bc284002dcd0d65c3"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.4.0/HED8.4.0_Unit.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "83566f2c339e1619b2ae53f376d0ff38062d123b",
+      "size": 4184,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/83566f2c339e1619b2ae53f376d0ff38062d123b"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.4.0/HED8.4.0_UnitClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a1ab47f68d6e1ae5fbb6872f38064ead4714e540",
+      "size": 1114,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/a1ab47f68d6e1ae5fbb6872f38064ead4714e540"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.4.0/HED8.4.0_UnitModifier.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "13638d95056ab09449d64e74932676a28444dced",
+      "size": 4747,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/13638d95056ab09449d64e74932676a28444dced"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.4.0/HED8.4.0_ValueClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "587f673868be07ca16cab4707f2c0176d3ae4fa6",
+      "size": 1393,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/587f673868be07ca16cab4707f2c0176d3ae4fa6"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.5.0",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "d0b9ccf08516cab2d4ad93d41a9087149ad8734c",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/d0b9ccf08516cab2d4ad93d41a9087149ad8734c"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.5.0/HED8.5.0_AnnotationProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "19612c854a3719df67e55ef316c67b48ec78ffc3",
+      "size": 729,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/19612c854a3719df67e55ef316c67b48ec78ffc3"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.5.0/HED8.5.0_AnnotationPropertyExternal.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ea06f445e31bc9324bdfde4606d75e3321b39cd9",
+      "size": 2128,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/ea06f445e31bc9324bdfde4606d75e3321b39cd9"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.5.0/HED8.5.0_AttributeProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "33e828f27eccc961e896b77211d4ea8d9cf84968",
+      "size": 1888,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/33e828f27eccc961e896b77211d4ea8d9cf84968"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.5.0/HED8.5.0_DataProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ff7ce0e3c5728496047acdf124d76cd4f541cb07",
+      "size": 2751,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/ff7ce0e3c5728496047acdf124d76cd4f541cb07"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.5.0/HED8.5.0_ObjectProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9e69e1e47787d6ee1ec41e0cb8236d04915ddd0b",
+      "size": 927,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/9e69e1e47787d6ee1ec41e0cb8236d04915ddd0b"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.5.0/HED8.5.0_Prefixes.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9bfacb839f42fb373e4a9bf5be1213a3ae5b99e8",
+      "size": 1002,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/9bfacb839f42fb373e4a9bf5be1213a3ae5b99e8"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.5.0/HED8.5.0_Sources.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c275f1e2b7ee087bfe20d83d4f588099f0bea3a9",
+      "size": 215,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/c275f1e2b7ee087bfe20d83d4f588099f0bea3a9"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.5.0/HED8.5.0_Structure.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1cf66d0e8a77a0369b254d0eae12d5aa3eec9ddc",
+      "size": 1165,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/1cf66d0e8a77a0369b254d0eae12d5aa3eec9ddc"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.5.0/HED8.5.0_Tag.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8f3964ea7dadf2707bf7d4af5a2a8a073055464e",
+      "size": 149151,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/8f3964ea7dadf2707bf7d4af5a2a8a073055464e"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.5.0/HED8.5.0_Unit.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "039b19de8176a969d9d0fa4b453075c14d607f41",
+      "size": 6076,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/039b19de8176a969d9d0fa4b453075c14d607f41"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.5.0/HED8.5.0_UnitClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "bce94e351a81742a7bc54e9ad2e0574929f66d6e",
+      "size": 3909,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/bce94e351a81742a7bc54e9ad2e0574929f66d6e"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.5.0/HED8.5.0_UnitModifier.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6a85f21551330a31f4fd354ede73a9d2044bfb4f",
+      "size": 4719,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6a85f21551330a31f4fd354ede73a9d2044bfb4f"
+    },
+    {
+      "path": "standard_schema/hedtsv/HED8.5.0/HED8.5.0_ValueClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "08318292f905718d0e69e6da26aa386d92ee88e1",
+      "size": 1568,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/08318292f905718d0e69e6da26aa386d92ee88e1"
+    },
+    {
+      "path": "standard_schema/hedwiki",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "60745a93e0925b2ebdf08cc65839819d34da6e4d",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/60745a93e0925b2ebdf08cc65839819d34da6e4d"
+    },
+    {
+      "path": "standard_schema/hedwiki/HED8.0.0.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7ed30c1d01ce10a62e4f763fb20a558fe27664b2",
+      "size": 132012,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/7ed30c1d01ce10a62e4f763fb20a558fe27664b2"
+    },
+    {
+      "path": "standard_schema/hedwiki/HED8.1.0.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "966d45ec8a7eb7193f64855a29b7f50bfbd07d7f",
+      "size": 137207,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/966d45ec8a7eb7193f64855a29b7f50bfbd07d7f"
+    },
+    {
+      "path": "standard_schema/hedwiki/HED8.2.0.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "eb57614cb14515c3d30519c4df5990083d1ba017",
+      "size": 141583,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/eb57614cb14515c3d30519c4df5990083d1ba017"
+    },
+    {
+      "path": "standard_schema/hedwiki/HED8.3.0.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4a3290275e8907ee7174cc77bb68c2283db2e4f6",
+      "size": 181952,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/4a3290275e8907ee7174cc77bb68c2283db2e4f6"
+    },
+    {
+      "path": "standard_schema/hedwiki/HED8.4.0.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "62e7e27d42a242ffc0cf579a2b7d420513b11bbd",
+      "size": 186630,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/62e7e27d42a242ffc0cf579a2b7d420513b11bbd"
+    },
+    {
+      "path": "standard_schema/hedwiki/HED8.5.0.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ddd2a132614a2a8d8dabfdd8c9939eb19768fbdc",
+      "size": 195207,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/ddd2a132614a2a8d8dabfdd8c9939eb19768fbdc"
+    },
+    {
+      "path": "standard_schema/hedwiki/deprecated",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "7c8e760942776cb26cb97df30071ba7817db644c",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/7c8e760942776cb26cb97df30071ba7817db644c"
+    },
+    {
+      "path": "standard_schema/hedwiki/deprecated/HED7.2.0.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a4934aea9eaa6849e2937653640b915ff5df2fd0",
+      "size": 68049,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/a4934aea9eaa6849e2937653640b915ff5df2fd0"
+    },
+    {
+      "path": "standard_schema/hedwiki/deprecated/HED7.3.0.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "aab94a3c447eaf3ede4347d18e790c1c0a37b051",
+      "size": 68419,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/aab94a3c447eaf3ede4347d18e790c1c0a37b051"
+    },
+    {
+      "path": "standard_schema/hedwiki/deprecated/HED8.0.0-alpha.1.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "200bcfc17080ede587a303442c298d6057ac1232",
+      "size": 46416,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/200bcfc17080ede587a303442c298d6057ac1232"
+    },
+    {
+      "path": "standard_schema/hedwiki/deprecated/HED8.0.0-alpha.2.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ad31516e8918772f4e313d59d6b224cc7a025f65",
+      "size": 47331,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/ad31516e8918772f4e313d59d6b224cc7a025f65"
+    },
+    {
+      "path": "standard_schema/hedwiki/deprecated/HED8.0.0-alpha.3.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2f08bafff6099e459ea5c616b020247e6a9fb0b9",
+      "size": 119847,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/2f08bafff6099e459ea5c616b020247e6a9fb0b9"
+    },
+    {
+      "path": "standard_schema/hedwiki/deprecated/HED8.0.0-beta.1.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4ec95f83e26a4bdca1b3ee6a8235ff0f342ae7f4",
+      "size": 120557,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/4ec95f83e26a4bdca1b3ee6a8235ff0f342ae7f4"
+    },
+    {
+      "path": "standard_schema/hedxml",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "e1d118420bb2fae357c62d6e29404173459500e9",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/e1d118420bb2fae357c62d6e29404173459500e9"
+    },
+    {
+      "path": "standard_schema/hedxml/HED8.0.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "24a5241a239c84b0c71921fc41cbf016cdb2e94b",
+      "size": 316118,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/24a5241a239c84b0c71921fc41cbf016cdb2e94b"
+    },
+    {
+      "path": "standard_schema/hedxml/HED8.0.0.xsd",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5baf230c9993d88379f6bcc7e8970414d65d497d",
+      "size": 5358,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/5baf230c9993d88379f6bcc7e8970414d65d497d"
+    },
+    {
+      "path": "standard_schema/hedxml/HED8.1.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f5b7cfc439165dc8d0067a175945e1cc0e107a58",
+      "size": 335759,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/f5b7cfc439165dc8d0067a175945e1cc0e107a58"
+    },
+    {
+      "path": "standard_schema/hedxml/HED8.2.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1f55c7ae8db9045418ab5735ac151edd8481ed6e",
+      "size": 345995,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/1f55c7ae8db9045418ab5735ac151edd8481ed6e"
+    },
+    {
+      "path": "standard_schema/hedxml/HED8.3.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e9c9723066f91a682cab74e6a9d341482e6f4bb5",
+      "size": 594657,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/e9c9723066f91a682cab74e6a9d341482e6f4bb5"
+    },
+    {
+      "path": "standard_schema/hedxml/HED8.4.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "789183885c41134ae1b0a90532d17c1aaebe52de",
+      "size": 603799,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/789183885c41134ae1b0a90532d17c1aaebe52de"
+    },
+    {
+      "path": "standard_schema/hedxml/HED8.4.0.xsd",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cdf6b924c1fea93752957b1e2ffb123ffd07970f",
+      "size": 8166,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/cdf6b924c1fea93752957b1e2ffb123ffd07970f"
+    },
+    {
+      "path": "standard_schema/hedxml/HED8.5.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a4cbb7662e7ddae5a8fe1166567aa257e479f441",
+      "size": 627940,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/a4cbb7662e7ddae5a8fe1166567aa257e479f441"
+    },
+    {
+      "path": "standard_schema/hedxml/HEDLatest.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a4cbb7662e7ddae5a8fe1166567aa257e479f441",
+      "size": 627940,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/a4cbb7662e7ddae5a8fe1166567aa257e479f441"
+    },
+    {
+      "path": "standard_schema/hedxml/deprecated",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "d30c43837625554a6b73e5c8a061bb5114c14226",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/d30c43837625554a6b73e5c8a061bb5114c14226"
+    },
+    {
+      "path": "standard_schema/hedxml/deprecated/HED1.3.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9daa43043b4d09d8a3722ece21006e39cb659660",
+      "size": 53093,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/9daa43043b4d09d8a3722ece21006e39cb659660"
+    },
+    {
+      "path": "standard_schema/hedxml/deprecated/HED4.0.5.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cf102f3d1fe042ef17d70a3f8188f56f8a9a8151",
+      "size": 124887,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/cf102f3d1fe042ef17d70a3f8188f56f8a9a8151"
+    },
+    {
+      "path": "standard_schema/hedxml/deprecated/HED5.2.3.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2dc590843babc2b9ab2426a7b71b7e70a5c54245",
+      "size": 126912,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/2dc590843babc2b9ab2426a7b71b7e70a5c54245"
+    },
+    {
+      "path": "standard_schema/hedxml/deprecated/HED6.0.5.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2897add8d000aa483e887dd07d0a0a44f8486f94",
+      "size": 126467,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/2897add8d000aa483e887dd07d0a0a44f8486f94"
+    },
+    {
+      "path": "standard_schema/hedxml/deprecated/HED7.0.1.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d3605957a3110c17ae5830242cdd5d5f44acf68f",
+      "size": 126543,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d3605957a3110c17ae5830242cdd5d5f44acf68f"
+    },
+    {
+      "path": "standard_schema/hedxml/deprecated/HED7.0.2.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c161c0e8550104dff71c728e15e7aaf0f703cd0d",
+      "size": 126552,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/c161c0e8550104dff71c728e15e7aaf0f703cd0d"
+    },
+    {
+      "path": "standard_schema/hedxml/deprecated/HED7.0.3.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "62828c477270e59a856acea6fa3eb8ba22a82876",
+      "size": 126498,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/62828c477270e59a856acea6fa3eb8ba22a82876"
+    },
+    {
+      "path": "standard_schema/hedxml/deprecated/HED7.0.4.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "891a677bfe07eca6b42d07e3d7da4bc6d5ebad3b",
+      "size": 126256,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/891a677bfe07eca6b42d07e3d7da4bc6d5ebad3b"
+    },
+    {
+      "path": "standard_schema/hedxml/deprecated/HED7.0.5.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "98e072151b2b59d9546d11b5544a163f004d0c7e",
+      "size": 126522,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/98e072151b2b59d9546d11b5544a163f004d0c7e"
+    },
+    {
+      "path": "standard_schema/hedxml/deprecated/HED7.1.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "54c94ce964884518645f0dbb94bd839b3ff9dae3",
+      "size": 134694,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/54c94ce964884518645f0dbb94bd839b3ff9dae3"
+    },
+    {
+      "path": "standard_schema/hedxml/deprecated/HED7.1.1.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f166b8b2cef3374d7f40fdc5ccdfef004519db31",
+      "size": 135058,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/f166b8b2cef3374d7f40fdc5ccdfef004519db31"
+    },
+    {
+      "path": "standard_schema/hedxml/deprecated/HED7.1.2.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ab2b7bc8c036cc050050a9224cdd0be80135f634",
+      "size": 135058,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/ab2b7bc8c036cc050050a9224cdd0be80135f634"
+    },
+    {
+      "path": "standard_schema/hedxml/deprecated/HED7.2.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d62c07afd37e5b47f5e0daeac484f223945869bf",
+      "size": 140396,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/d62c07afd37e5b47f5e0daeac484f223945869bf"
+    },
+    {
+      "path": "standard_schema/hedxml/deprecated/HED8.0.0-alpha.1.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5616154ab4ec3687502abe3e6d786cd6ca28172f",
+      "size": 117639,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/5616154ab4ec3687502abe3e6d786cd6ca28172f"
+    },
+    {
+      "path": "standard_schema/hedxml/deprecated/HED8.0.0-alpha.2.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c5595ebe35aa91145ea9e7eaa421683de3a6cd27",
+      "size": 119709,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/c5595ebe35aa91145ea9e7eaa421683de3a6cd27"
+    },
+    {
+      "path": "standard_schema/hedxml/deprecated/HED8.0.0-beta.1.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "836155d132f25ffccd9b27d2c8f4a0c4cb030f50",
+      "size": 269284,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/836155d132f25ffccd9b27d2c8f4a0c4cb030f50"
+    },
+    {
+      "path": "standard_schema/hedxml/deprecated/HED8.0.0-beta.1.xsd",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "37803c0233466a29248c1088ce0ce65608f568c9",
+      "size": 4632,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/37803c0233466a29248c1088ce0ce65608f568c9"
+    },
+    {
+      "path": "standard_schema/prerelease",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "5aae8c6d6fe61fed86dd1f299d83f1118d13c5d5",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/5aae8c6d6fe61fed86dd1f299d83f1118d13c5d5"
+    },
+    {
+      "path": "standard_schema/prerelease/HED8.6.0.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "38cf2b9056553c3fffd25de8d2be8d9526a9ca10",
+      "size": 652682,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/38cf2b9056553c3fffd25de8d2be8d9526a9ca10"
+    },
+    {
+      "path": "standard_schema/prerelease/HED8.6.0.mediawiki",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cfd2252b98628800be40cbfd2e20edae14b0c60a",
+      "size": 195207,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/cfd2252b98628800be40cbfd2e20edae14b0c60a"
+    },
+    {
+      "path": "standard_schema/prerelease/HED8.6.0.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "65bbfa2cd6cd246b029a82979d5a5719e517b0a1",
+      "size": 627940,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/65bbfa2cd6cd246b029a82979d5a5719e517b0a1"
+    },
+    {
+      "path": "standard_schema/prerelease/PRERELEASE_CHANGES.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a5287314c000889447801b23f8c8589c0ec8b6a1",
+      "size": 45,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/a5287314c000889447801b23f8c8589c0ec8b6a1"
+    },
+    {
+      "path": "standard_schema/prerelease/PROPOSED.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "14dad3c906e037b80b8b350058103a43af3a17bd",
+      "size": 2919,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/14dad3c906e037b80b8b350058103a43af3a17bd"
+    },
+    {
+      "path": "standard_schema/prerelease/hedtsv",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "55a67a3d235967e239efb80cde4a20e86fcc67f2",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/55a67a3d235967e239efb80cde4a20e86fcc67f2"
+    },
+    {
+      "path": "standard_schema/prerelease/hedtsv/HED8.6.0",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "e9056a7ae2251af25972cba3a1651b51ff9284eb",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/e9056a7ae2251af25972cba3a1651b51ff9284eb"
+    },
+    {
+      "path": "standard_schema/prerelease/hedtsv/HED8.6.0/HED8.6.0_AnnotationProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "19612c854a3719df67e55ef316c67b48ec78ffc3",
+      "size": 729,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/19612c854a3719df67e55ef316c67b48ec78ffc3"
+    },
+    {
+      "path": "standard_schema/prerelease/hedtsv/HED8.6.0/HED8.6.0_AnnotationPropertyExternal.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ea06f445e31bc9324bdfde4606d75e3321b39cd9",
+      "size": 2128,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/ea06f445e31bc9324bdfde4606d75e3321b39cd9"
+    },
+    {
+      "path": "standard_schema/prerelease/hedtsv/HED8.6.0/HED8.6.0_AttributeProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "33e828f27eccc961e896b77211d4ea8d9cf84968",
+      "size": 1888,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/33e828f27eccc961e896b77211d4ea8d9cf84968"
+    },
+    {
+      "path": "standard_schema/prerelease/hedtsv/HED8.6.0/HED8.6.0_DataProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ff7ce0e3c5728496047acdf124d76cd4f541cb07",
+      "size": 2751,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/ff7ce0e3c5728496047acdf124d76cd4f541cb07"
+    },
+    {
+      "path": "standard_schema/prerelease/hedtsv/HED8.6.0/HED8.6.0_ObjectProperty.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9e69e1e47787d6ee1ec41e0cb8236d04915ddd0b",
+      "size": 927,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/9e69e1e47787d6ee1ec41e0cb8236d04915ddd0b"
+    },
+    {
+      "path": "standard_schema/prerelease/hedtsv/HED8.6.0/HED8.6.0_Prefixes.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9bfacb839f42fb373e4a9bf5be1213a3ae5b99e8",
+      "size": 1002,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/9bfacb839f42fb373e4a9bf5be1213a3ae5b99e8"
+    },
+    {
+      "path": "standard_schema/prerelease/hedtsv/HED8.6.0/HED8.6.0_Sources.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c275f1e2b7ee087bfe20d83d4f588099f0bea3a9",
+      "size": 215,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/c275f1e2b7ee087bfe20d83d4f588099f0bea3a9"
+    },
+    {
+      "path": "standard_schema/prerelease/hedtsv/HED8.6.0/HED8.6.0_Structure.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "90613401704552def9e50563f6d6032a1318f6fa",
+      "size": 1165,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/90613401704552def9e50563f6d6032a1318f6fa"
+    },
+    {
+      "path": "standard_schema/prerelease/hedtsv/HED8.6.0/HED8.6.0_Tag.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8f3964ea7dadf2707bf7d4af5a2a8a073055464e",
+      "size": 149151,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/8f3964ea7dadf2707bf7d4af5a2a8a073055464e"
+    },
+    {
+      "path": "standard_schema/prerelease/hedtsv/HED8.6.0/HED8.6.0_Unit.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "039b19de8176a969d9d0fa4b453075c14d607f41",
+      "size": 6076,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/039b19de8176a969d9d0fa4b453075c14d607f41"
+    },
+    {
+      "path": "standard_schema/prerelease/hedtsv/HED8.6.0/HED8.6.0_UnitClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "bce94e351a81742a7bc54e9ad2e0574929f66d6e",
+      "size": 3909,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/bce94e351a81742a7bc54e9ad2e0574929f66d6e"
+    },
+    {
+      "path": "standard_schema/prerelease/hedtsv/HED8.6.0/HED8.6.0_UnitModifier.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6a85f21551330a31f4fd354ede73a9d2044bfb4f",
+      "size": 4719,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/6a85f21551330a31f4fd354ede73a9d2044bfb4f"
+    },
+    {
+      "path": "standard_schema/prerelease/hedtsv/HED8.6.0/HED8.6.0_ValueClass.tsv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "08318292f905718d0e69e6da26aa386d92ee88e1",
+      "size": 1568,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/08318292f905718d0e69e6da26aa386d92ee88e1"
+    },
+    {
+      "path": "tests",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "15619d1e5ee21d8fcfd745e8e5a572270f23743e",
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/trees/15619d1e5ee21d8fcfd745e8e5a572270f23743e"
+    },
+    {
+      "path": "tests/__init__.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "40d38c9f871c75f12899cab61c708626a4101eaa",
+      "size": 40,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/40d38c9f871c75f12899cab61c708626a4101eaa"
+    },
+    {
+      "path": "tests/test_do_schema_release.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "fd6593fbcc6df542c0e4f08664dace0b3c0dca77",
+      "size": 25891,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/fd6593fbcc6df542c0e4f08664dace0b3c0dca77"
+    },
+    {
+      "path": "tests/test_manifest_scripts.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1a522884c675ece76f91554aaf01741295dfef8c",
+      "size": 22964,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/1a522884c675ece76f91554aaf01741295dfef8c"
+    },
+    {
+      "path": "tests/test_retired_ids.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "174364833fa6420d8d0ba09312d2d9deabaca83b",
+      "size": 7588,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/174364833fa6420d8d0ba09312d2d9deabaca83b"
+    },
+    {
+      "path": "tests/test_verify_branch.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "23d3c4b06419262fb8786a7d5e9c05db3ea33ac2",
+      "size": 6053,
+      "url": "https://api.github.com/repos/hed-standard/hed-schemas/git/blobs/23d3c4b06419262fb8786a7d5e9c05db3ea33ac2"
+    }
+  ],
+  "truncated": false
+}
