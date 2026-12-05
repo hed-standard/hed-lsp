@@ -114,12 +114,16 @@ To use your own engine, run the daemon (see [HTTP Daemon](#http-daemon)) and poi
 }
 ```
 
-`hed.engine.url` can be set only in your user settings, not in a workspace, so a project you open cannot send your HED strings to another server.
+A workspace can only lower the privacy risk.
+A workspace or folder setting may set `hed.engine.mode` to `local`, but a workspace value of `remote` is ignored: only your user setting, or the default, sends strings to an engine.
+`hed.engine.url` comes only from your user settings, so a project you open cannot send your HED strings to another server.
+In an untrusted workspace (Restricted Mode), VS Code ignores the workspace's values of both settings.
 The language server makes its requests directly; it does not use the VS Code proxy settings, so behind a proxy that blocks direct connections the local engine answers.
 
-Semantic search depends on the mode.
-In `local` mode, `hed.enableSemanticSearch` downloads a model of about 600 MB on first use, and the extension offers it once.
-In `remote` mode nothing is downloaded and the engine is asked for semantic results; the public engine gives keyword suggestions until its semantic search is turned on.
+Semantic search (`hed.enableSemanticSearch`) depends on the mode.
+In `local` mode, completion uses the local model, which is downloaded (about 600 MB) on first use, and the extension offers the download once.
+In `remote` mode nothing is ever downloaded: completion uses the local model only if it is already cached, from local mode or an earlier version, and keywords otherwise.
+Tag suggestions through `hed/suggest` ask the engine for semantic results; the public engine gives keyword suggestions until its semantic search is turned on.
 
 ### Privacy statement of the public engine
 
@@ -232,9 +236,16 @@ bun run compile
 # Run tests
 cd server && bun run test
 
-# Package extension
-bunx --package @vscode/vsce vsce package
+# Package extension (one VSIX for every platform)
+bunx --package @vscode/vsce vsce package --no-dependencies
+
+# Package one VSIX per platform into dist/, each with only its own ONNX Runtime binaries
+bun run package:platforms
 ```
+
+`bun run package:platforms` runs `scripts/package-vsix.sh`, which builds `dist/hed-lsp-<target>-<version>.vsix` for darwin-arm64, darwin-x64, linux-x64, linux-arm64, win32-x64, and win32-arm64, or for the targets given as arguments.
+The Marketplace serves each platform its own package; publish them with `vsce publish --packagePath dist/*.vsix`.
+The ONNX Runtime package has no darwin-x64 binary, so on Intel Macs local semantic search is unavailable; validation and completion work.
 
 ## Project Structure
 
