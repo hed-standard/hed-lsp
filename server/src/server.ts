@@ -88,6 +88,12 @@ let remoteEngine: RemoteEngine | undefined;
 let fallbackNoticeSent = false;
 /** Whether the last remote request failed, so recovery is logged once. */
 let remoteFailing = false;
+/**
+ * Counts configuration changes. A validation that started under earlier settings is stale: one still
+ * waiting for a free request slot is not sent, so a switch to local mode stops every queued request,
+ * and its diagnostics are dropped; the change revalidates every open document.
+ */
+let settingsGeneration = 0;
 
 /**
  * The remote engine for these settings, or undefined in local mode. Each request carries its own
@@ -151,12 +157,17 @@ async function getGlobalSettings(): Promise<ServerSettings> {
  * Apply `hed.enableSemanticSearch` to the local embedding model, which completion uses.
  * - Off: the model is not used.
  * - On, local engine: the model is used, and downloaded (about 600 MB) if it is not cached.
- * - On, remote engine, model cached: completion uses the cached model; nothing is downloaded.
- * - On, remote engine, model not cached: completion uses keywords; nothing is downloaded.
+ * - On, remote engine, model loaded or every file of it cached: completion uses it; nothing is
+ *   downloaded, and a download that local mode started is stopped.
+ * - On, remote engine, model not fully cached: completion uses keywords; nothing is downloaded.
  * In remote mode `hed/suggest` asks the remote engine for semantic results in every case.
  */
 function applySemanticSettings(settings: Partial<ServerSettings>): void {
 	const mode = effectiveEngineSettings(settings).mode;
+	if (mode === 'remote') {
+		// Remote mode downloads nothing: a download that local mode started is stopped, even one in flight.
+		embeddingsManager.stopDownloads();
+	}
 	if (settings.enableSemanticSearch !== true) {
 		embeddingsManager.setEnabled(false);
 		connection.console.log(`[HED] Semantic search disabled, engine ${mode}`);
@@ -171,8 +182,14 @@ function applySemanticSettings(settings: Partial<ServerSettings>): void {
 		});
 		return;
 	}
-	if (embeddingsManager.isModelCached()) {
-		embeddingsManager.setRuntimeOptions({ allowDownload: false });
+	if (embeddingsManager.isModelLoaded()) {
+		embeddingsManager.setEnabled(true);
+		connection.console.log(
+			'[HED] Semantic search enabled, engine remote: completion uses the loaded model, and nothing is downloaded',
+		);
+		return;
+	}
+	if (embeddingsManager.isModelCacheComplete()) {
 		embeddingsManager.setEnabled(true);
 		connection.console.log(
 			'[HED] Semantic search enabled, engine remote: completion uses the cached model, and nothing is downloaded',
@@ -184,7 +201,7 @@ function applySemanticSettings(settings: Partial<ServerSettings>): void {
 	}
 	embeddingsManager.setEnabled(false);
 	connection.console.log(
-		'[HED] Semantic search enabled, engine remote: the model is not cached, so completion uses keywords, and nothing is downloaded',
+		'[HED] Semantic search enabled, engine remote: the model is not fully cached, so completion uses keywords, and nothing is downloaded',
 	);
 }
 
@@ -287,6 +304,7 @@ function getDocumentSettings(resource: string): Thenable<ServerSettings> {
  * Handle configuration changes.
  */
 connection.onDidChangeConfiguration(async (change) => {
+	settingsGeneration++;
 	if (hasConfigurationCapability) {
 		documentSettings.clear();
 	} else {
@@ -384,7 +402,8 @@ async function validateDocumentNow(document: TextDocument): Promise<void> {
 	// A later edit may finish validating first, above all with the remote engine; the diagnostics of
 	// an older version of the document are dropped instead of replacing newer ones.
 	const version = document.version;
-	const isCurrent = () => documents.get(document.uri)?.version === version;
+	const generation = settingsGeneration;
+	const isCurrent = () => documents.get(document.uri)?.version === version && settingsGeneration === generation;
 
 	try {
 		const settings = await getDocumentSettings(document.uri);
@@ -551,7 +570,10 @@ connection.onRequest('hed/suggest', async (params: HedSuggestParams): Promise<Re
 		return await suggestBatch(params.queries, {
 			schema: requested || (await schemaManager.schemaVersionUsed()),
 			top: params.top,
-			// In remote mode the local model is never loaded, so the local engine answers with keywords.
+			// When the remote engine could not answer, the local fallback gives keyword and schema
+			// suggestions on purpose: suggestBatch would load the model when asked for semantic results,
+			// and in remote mode the model may be downloaded only in local mode. Completion may still use
+			// a model that is already loaded or fully cached.
 			semantic: engine ? false : params.semantic,
 		});
 	} catch (error) {

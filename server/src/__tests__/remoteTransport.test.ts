@@ -19,7 +19,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createMessageConnection, StreamMessageReader, StreamMessageWriter } from 'vscode-languageserver/node';
-import { MODEL_ID } from '../engine/embeddingConfig.js';
+import { DTYPE, MODEL_ID } from '../engine/embeddingConfig.js';
 import { defaultSettings } from '../types.js';
 import { BUNDLED, BUNDLED_WITH_LIBRARIES, type DaemonProcess, spawnDaemon } from './daemonHarness.js';
 
@@ -333,13 +333,18 @@ describe('language server in remote mode, against the compiled daemon', () => {
 		}
 	}, 120000);
 
-	it('in remote mode, uses a cached model for completion and never downloads one', async () => {
-		const notCached = startServer();
+	it('in remote mode, uses a fully cached model for completion and never downloads one', async () => {
+		// The model's cache directory exists but lacks its files, as after an interrupted download.
+		const partialHome = fs.mkdtempSync(path.join(os.tmpdir(), 'hed-lsp-home-'));
+		fs.mkdirSync(path.join(partialHome, '.cache', 'huggingface', 'hub', ...MODEL_ID.split('/'), 'onnx'), {
+			recursive: true,
+		});
+		const notCached = startServer({ home: partialHome });
 		try {
 			await initialize(notCached);
 			await configure(notCached, { mode: 'remote', url: daemonUrl }, { enableSemanticSearch: true }, []);
 			const expected =
-				'[HED] Semantic search enabled, engine remote: the model is not cached, so completion uses keywords, and nothing is downloaded';
+				'[HED] Semantic search enabled, engine remote: the model is not fully cached, so completion uses keywords, and nothing is downloaded';
 			const deadline = Date.now() + 10000;
 			while (!notCached.logs.includes(expected) && Date.now() < deadline) {
 				await new Promise((resolve) => setTimeout(resolve, 50));
@@ -351,10 +356,14 @@ describe('language server in remote mode, against the compiled daemon', () => {
 			await stopServer(notCached);
 		}
 
-		// The model's cache directory exists: the server loads it from the cache with downloads off.
-		// The directory is empty here, so the load fails without touching the network.
+		// Every file of the model is in the cache: the server loads it from the cache with downloads
+		// off. The files hold no real model here, so the load fails without touching the network.
 		const home = fs.mkdtempSync(path.join(os.tmpdir(), 'hed-lsp-home-'));
-		fs.mkdirSync(path.join(home, '.cache', 'huggingface', 'hub', ...MODEL_ID.split('/')), { recursive: true });
+		const modelDir = path.join(home, '.cache', 'huggingface', 'hub', ...MODEL_ID.split('/'));
+		fs.mkdirSync(path.join(modelDir, 'onnx'), { recursive: true });
+		for (const file of ['config.json', 'tokenizer.json', 'tokenizer_config.json', `onnx/model_${DTYPE}.onnx`]) {
+			fs.writeFileSync(path.join(modelDir, file), '{}');
+		}
 		const cached = startServer({ home });
 		try {
 			await initialize(cached);
@@ -444,6 +453,46 @@ describe('language server in remote mode, against the compiled daemon', () => {
 			expect(session.fallbacks).toEqual([]);
 			expect(proxy.requests()).toBe(7);
 			expect(proxy.peak()).toBeLessThanOrEqual(3);
+		} finally {
+			await stopServer(session);
+			await proxy.close();
+		}
+	}, 120000);
+
+	it('sends no queued validation after a switch to local mode', async () => {
+		// Every request takes a second, so of five documents three are sent and two wait for a slot.
+		const proxy = await startProxy(daemonUrl, () => 1000);
+		const session = startServer();
+		try {
+			await initialize(session);
+			session.connection.sendNotification('workspace/didChangeConfiguration', {
+				settings: {
+					hed: {
+						...defaultSettings,
+						schemaVersion: BUNDLED_WITH_LIBRARIES,
+						debounceMs: 10,
+						engine: { mode: 'remote', url: proxy.url },
+					},
+				},
+			});
+			const uris = Array.from({ length: 5 }, (_, index) => `file:///no-such-dataset/queued-${index}_events.json`);
+			for (const [index, uri] of uris.entries()) {
+				openDocument(session, uri, 'json', JSON.stringify({ trial_type: { HED: { a: `Label/Queued-${index}` } } }));
+			}
+			const deadline = Date.now() + 10000;
+			while (proxy.requests() < 3 && Date.now() < deadline) {
+				await new Promise((resolve) => setTimeout(resolve, 20));
+			}
+			expect(proxy.requests()).toBe(3);
+
+			// Switch to local while two validations wait for a slot.
+			const local = await configure(session, undefined, {}, uris);
+			await new Promise((resolve) => setTimeout(resolve, 2500));
+			expect(proxy.requests()).toBe(3);
+			for (const uri of uris) {
+				expect(local[uri]).toEqual([]);
+			}
+			expect(session.fallbacks).toEqual([]);
 		} finally {
 			await stopServer(session);
 			await proxy.close();

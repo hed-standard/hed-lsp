@@ -168,6 +168,12 @@ export function activate(context: ExtensionContext) {
 	context.subscriptions.push(
 		workspace.onDidChangeConfiguration((event) => {
 			if (event.affectsConfiguration('hed.engine.mode')) {
+				// In remote mode the server stops a model download, so its progress is no longer shown.
+				isLocalEngine().then((local) => {
+					if (!local) {
+						statusBarItem.hide();
+					}
+				});
 				promptForSemanticSearch(context);
 			}
 		}),
