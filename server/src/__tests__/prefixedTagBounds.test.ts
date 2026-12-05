@@ -44,7 +44,7 @@ describe('bounds of issues about prefixed tags', () => {
 	});
 
 	it('keeps the range of a tag without a prefix', async () => {
-		expect(await marked('Sensory-event, Buton-press', LANG)).toEqual([['TAG_INVALID', 'Buton-press']]);
+		expect(await marked('Sensory-event, Bogus-press', LANG)).toEqual([['TAG_INVALID', 'Bogus-press']]);
 		// The same text as a value inside another tag is not the tag.
 		const hed = 'Label/Bogus-tag, Bogus-tag';
 		const issues = await validate(hed, { schema: LANG });
