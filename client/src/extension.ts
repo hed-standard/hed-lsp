@@ -4,7 +4,15 @@
  */
 
 import * as path from 'node:path';
-import { type ExtensionContext, StatusBarAlignment, type StatusBarItem, Uri, window, workspace } from 'vscode';
+import {
+	type ExtensionContext,
+	MarkdownString,
+	StatusBarAlignment,
+	type StatusBarItem,
+	Uri,
+	window,
+	workspace,
+} from 'vscode';
 
 import {
 	LanguageClient,
@@ -19,8 +27,8 @@ let engineStatusItem: StatusBarItem;
 
 const SEMANTIC_SEARCH_PROMPT_KEY = 'hed.semanticSearchPromptShown';
 
-/** How long the notice that the local engine stood in for the remote one stays in the status bar. */
-const ENGINE_NOTICE_MS = 60_000;
+/** The privacy statement of the public engine, in the README. */
+const PRIVACY_URL = 'https://github.com/hed-standard/hed-lsp#privacy-statement-of-the-public-engine';
 
 /**
  * Sent by the server once per session, when a request in remote mode was answered by the local engine
@@ -32,17 +40,60 @@ interface EngineFallback {
 	message: string;
 }
 
+/** The engine in effect, as the server decides it from the settings (`hed/engineMode`). */
+interface EngineMode {
+	mode: string;
+	url: string;
+}
+
 /**
- * Whether the engine in effect is local, as the server decides it (see `hed/engineMode`), so that the
- * extension and the server agree on every value of the setting. Unknown until the server answers.
+ * The engine in effect, as the server decides it, so that the extension and the server agree on every
+ * value of the setting and a workspace `remote` that the server ignores never shows as remote.
+ * Undefined until the server answers.
  */
-async function isLocalEngine(): Promise<boolean> {
+async function engineMode(): Promise<EngineMode | undefined> {
 	try {
-		const engine = await client.sendRequest<{ mode: string }>('hed/engineMode');
-		return engine.mode === 'local';
+		return await client.sendRequest<EngineMode>('hed/engineMode');
 	} catch {
-		return false;
+		return undefined;
 	}
+}
+
+/** Whether the engine in effect is local. */
+async function isLocalEngine(): Promise<boolean> {
+	return (await engineMode())?.mode === 'local';
+}
+
+/** The host of an engine URL, such as hedtools.org, or the URL itself when it cannot be parsed. */
+function engineHost(url: string): string {
+	try {
+		return new URL(url).host;
+	} catch {
+		return url;
+	}
+}
+
+/**
+ * Show the engine in effect in the status bar, where it stays while the extension runs. A fallback
+ * notice replaces it until the server says the engine answers again or the settings change.
+ */
+async function showEngine(): Promise<void> {
+	const engine = await engineMode();
+	if (!engine) {
+		return;
+	}
+	if (engine.mode === 'remote') {
+		engineStatusItem.text = `$(cloud) HED: ${engineHost(engine.url)}`;
+		const tooltip = new MarkdownString(
+			`HED engine: **remote**. The HED strings in the files you edit are sent to ${engine.url} for validation and tag suggestions. See the [privacy statement](${PRIVACY_URL}). Click to open the engine settings; set \`hed.engine.mode\` to \`local\` to keep them on this computer.`,
+		);
+		engineStatusItem.tooltip = tooltip;
+	} else {
+		engineStatusItem.text = '$(device-desktop) HED: local';
+		engineStatusItem.tooltip =
+			'HED engine: local. Validation and tag suggestions run on this computer, and no HED strings are sent anywhere. Click to open the engine settings.';
+	}
+	engineStatusItem.show();
 }
 
 /**
@@ -82,7 +133,7 @@ export function activate(context: ExtensionContext) {
 	statusBarItem.name = 'HED Semantic Search';
 	context.subscriptions.push(statusBarItem);
 
-	// Status bar item for the one notice per session that the local engine answered instead of the remote one
+	// Status bar item that shows the engine in effect while the extension runs, and the fallback notice
 	engineStatusItem = window.createStatusBarItem(StatusBarAlignment.Left, 99);
 	engineStatusItem.name = 'HED Engine';
 	engineStatusItem.command = {
@@ -160,6 +211,10 @@ export function activate(context: ExtensionContext) {
 		client.onNotification('hed/engineFallback', (fallback: EngineFallback) => {
 			handleEngineFallback(fallback);
 		});
+		client.onNotification('hed/engineRecovered', () => {
+			showEngine();
+		});
+		showEngine();
 
 		// The semantic search model is downloaded only in local mode, so the download prompt is offered
 		// only there, at startup or when the user switches to local mode.
@@ -167,6 +222,9 @@ export function activate(context: ExtensionContext) {
 	});
 	context.subscriptions.push(
 		workspace.onDidChangeConfiguration((event) => {
+			if (event.affectsConfiguration('hed.engine')) {
+				showEngine();
+			}
 			if (event.affectsConfiguration('hed.engine.mode')) {
 				// In remote mode the server stops a model download, so its progress is no longer shown.
 				isLocalEngine().then((local) => {
@@ -181,16 +239,14 @@ export function activate(context: ExtensionContext) {
 }
 
 /**
- * Show, once per session, that the local engine answered because the remote engine could not. The
- * server sends this notification once; the details are in the HED Language Server output.
+ * Show that the local engine answered because the remote engine could not. The server sends this
+ * notification once per session, and `hed/engineRecovered` once the engine answers again, which
+ * restores the remote text; the details are in the HED Language Server output.
  */
 function handleEngineFallback(fallback: EngineFallback): void {
-	engineStatusItem.text = '$(cloud-offline) HED: local engine';
+	engineStatusItem.text = '$(cloud-offline) HED: local (engine unreachable)';
 	engineStatusItem.tooltip = `HED validation and suggestions used the local engine because the engine at ${fallback.url} could not answer: ${fallback.message}. Remote requests resume on their own. Details are in the "HED Language Server" output. Click to open the engine settings.`;
 	engineStatusItem.show();
-	setTimeout(() => {
-		engineStatusItem.hide();
-	}, ENGINE_NOTICE_MS);
 }
 
 /**
