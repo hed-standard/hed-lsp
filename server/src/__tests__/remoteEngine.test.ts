@@ -194,7 +194,10 @@ describe('remote engine against a real daemon', () => {
 		const engine = new RemoteEngine(daemon.url);
 		const before = requestsTo(daemon, '/v1/validate');
 		const remote = await validateDocumentRemote(engine, document, regions, BUNDLED_WITH_LIBRARIES);
-		expect(requestsTo(daemon, '/v1/validate')).toBe(before + 1);
+		// One request, with the two strings within the limit; the long one never leaves.
+		const sent = daemon.logLines().filter((line) => line.path === '/v1/validate');
+		expect(sent).toHaveLength(before + 1);
+		expect(sent.at(-1)?.items).toBe(2);
 		expect(remote).toEqual(await validateDocument(document, regions, BUNDLED_WITH_LIBRARIES));
 	}, 60000);
 
