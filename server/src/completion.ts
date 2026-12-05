@@ -3,12 +3,13 @@
  * Provides schema-aware autocomplete for HED strings.
  */
 
+import type { Schemas } from 'hed-validator';
 import { type CompletionItem, CompletionItemKind, InsertTextFormat, type Position } from 'vscode-languageserver';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
 import { getContentOffset, getHedRegionAtPosition, getTagAtOffset, parseJsonForHedStrings } from './documentParser.js';
 import { embeddingsManager, type SemanticMatch } from './engine/embeddings.js';
 import { lookupOwn } from './engine/keywordLookup.js';
-import { schemaManager } from './engine/schemaManager.js';
+import { SchemaManager, schemaManager } from './engine/schemaManager.js';
 import { SEMANTIC_MAPPINGS } from './engine/semanticMappings.js';
 import { semanticSuggestion } from './engine/suggestionEngine.js';
 import { getTsvHedRegionAtPosition, isTsvDocument, parseTsvForHedStrings } from './tsvParser.js';
@@ -22,6 +23,56 @@ function getRegionAtPosition(document: TextDocument, position: Position): HedReg
 		return getTsvHedRegionAtPosition(document, position);
 	}
 	return getHedRegionAtPosition(document, position);
+}
+
+/** How long completion leaves a document schema that failed to load before trying it again. */
+export const FAILED_SCHEMA_RETRY_MS = 60_000;
+
+/** When each document schema version last failed to load, so a keystroke does not refetch it. */
+const failedSchemaLoads = new Map<string, number>();
+
+/**
+ * Composes a detected version the way `getSchemaForDocument` does (a standard version given alone
+ * gets the default libraries) without loading anything; only its current version is used.
+ */
+const versionComposer = new SchemaManager();
+
+/** The schema version of a document: from its dataset_description.json, or the configured version. */
+async function documentSchemaVersion(uri: string): Promise<string> {
+	const detected = await schemaManager.detectSchemaVersion(uri);
+	if (!detected) {
+		return schemaManager.getCurrentVersion();
+	}
+	versionComposer.setCurrentVersion(detected);
+	return versionComposer.getCurrentVersion();
+}
+
+/** The schema completion works against, and the version to search it by (undefined for the default). */
+interface DocumentSchema {
+	schemas: Schemas;
+	version: string | undefined;
+}
+
+/**
+ * The schema of a document. When it cannot be loaded, the default schema stands in (it falls back to
+ * the bundled schema), so the direct matches still come back, and the failure is remembered for
+ * FAILED_SCHEMA_RETRY_MS so that each keystroke does not fetch the version again.
+ */
+async function documentSchema(uri: string): Promise<DocumentSchema> {
+	const version = await documentSchemaVersion(uri);
+	const failedAt = failedSchemaLoads.get(version);
+	if (failedAt === undefined || Date.now() - failedAt >= FAILED_SCHEMA_RETRY_MS) {
+		try {
+			const schemas = await schemaManager.getSchema(version);
+			failedSchemaLoads.delete(version);
+			return { schemas, version };
+		} catch (error) {
+			failedSchemaLoads.set(version, Date.now());
+			const reason = error instanceof Error ? error.message : String(error);
+			console.log(`[HED] Completion could not load ${version} (${reason}); using the default schema for 60 seconds`);
+		}
+	}
+	return { schemas: await schemaManager.getSchema(), version: undefined };
 }
 
 /**
@@ -290,9 +341,13 @@ async function getCompletionsForContext(context: CompletionContext, document: Te
 					break;
 				}
 
-				// Normal child tag completion
+				// Normal child tag completion. A value child (`Duration-#`) is not valid HED as it is; the
+				// value is typed after the slash.
 				const childTags = await schemaManager.getChildTags(context.parentTag);
 				for (const tag of childTags) {
+					if (tag.shortForm.endsWith('-#')) {
+						continue;
+					}
 					if (!context.prefix || matchesPrefix(tag.shortForm, context.prefix)) {
 						items.push(createCompletionItem(tag, context.afterSeparator, context.parentTag));
 					}
@@ -302,8 +357,12 @@ async function getCompletionsForContext(context: CompletionContext, document: Te
 
 		case 'partial':
 			if (context.prefix) {
+				// Every match comes from, or is checked against, the document's schema, written with the
+				// prefixes that schema gives its libraries.
+				const { schemas, version } = await documentSchema(document.uri);
+
 				// Use enhanced search that finds tags containing the query anywhere
-				const matchingTags = await schemaManager.searchTagsContaining(context.prefix);
+				const matchingTags = await schemaManager.searchTagsContaining(context.prefix, version);
 
 				// Add exact and partial matches. A value child (`RGB-red-#`) is not valid HED as it is, and
 				// its term matches the same search, so only the term is offered.
@@ -317,7 +376,6 @@ async function getCompletionsForContext(context: CompletionContext, document: Te
 				// Direct matches are ranked higher via sortText priority. Each match is checked against the
 				// document's schema, as the suggestion engine checks it: written with the prefix the document
 				// gives its library, dropped when the schema lacks it, and a value child offered as its term.
-				const schemas = await schemaManager.getSchemaForDocument(document.uri);
 				const semanticMatches = await getSemanticSuggestions(context.prefix);
 				for (const match of semanticMatches) {
 					const fullTag = semanticSuggestion(schemas, match);
@@ -329,7 +387,7 @@ async function getCompletionsForContext(context: CompletionContext, document: Te
 
 				// If few or no matches, suggest extensible parent tags
 				if (matchingTags.length < 5) {
-					const extensibleParents = await schemaManager.findExtensibleParents(context.prefix);
+					const extensibleParents = await schemaManager.findExtensibleParents(context.prefix, version);
 					for (const parent of extensibleParents) {
 						// Don't add if already in items
 						if (!items.some((item) => item.label === parent.shortForm)) {
