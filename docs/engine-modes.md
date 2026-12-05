@@ -24,7 +24,8 @@ The server decides from it (`effectiveEngineSettings` in `server/src/remoteEngin
 - The URL is the user's setting, or the default; a workspace value is ignored.
 
 The extension asks the server for the mode in effect (`hed/engineMode`) before it offers the model download, so the two always agree.
-Both settings are in `capabilities.untrustedWorkspaces.restrictedConfigurations`, so in Restricted Mode VS Code ignores their workspace values as well.
+`hed.engine.url` is in `capabilities.untrustedWorkspaces.restrictedConfigurations`, so in Restricted Mode VS Code ignores its workspace value as well.
+`hed.engine.mode` is not restricted: a workspace's `local` must still apply in Restricted Mode, and the server ignores a workspace's `remote` in every workspace.
 
 ## What is sent
 
@@ -91,10 +92,12 @@ The lines never contain HED strings or queries.
 | `hed.enableSemanticSearch` on | Completion | `hed/suggest` |
 |---|---|---|
 | Local mode | The local model, downloaded (about 600 MB) on first use; the extension offers the download once | The local model |
-| Remote mode, model cached | The cached local model, loaded with downloads turned off | The remote engine, with `semantic: true` |
-| Remote mode, model not cached | Keywords | The remote engine, with `semantic: true` |
+| Remote mode, model loaded or every file of it cached | That model; a cached one is loaded with downloads turned off | The remote engine, with `semantic: true` |
+| Remote mode, model not fully cached | Keywords | The remote engine, with `semantic: true` |
 
 Nothing is downloaded in remote mode, and the download prompt appears only in local mode.
+Switching to remote mode stops a download that local mode started, even a file in flight (`embeddingsManager.stopDownloads`), and the model is not used until it is complete.
+The cache counts as complete when the configuration, the tokenizer files, and the weights are all there; transformers.js writes each file under a temporary name and renames it when it is complete, so a file present is a whole file.
 A user of an earlier version who turned semantic search on and downloaded the model keeps semantic completion in remote mode.
 When the remote engine cannot answer a `hed/suggest` request, the local engine answers with keywords and the schema, without the model.
 The public engine runs with semantic search off for now and answers with keyword suggestions.

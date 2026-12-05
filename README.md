@@ -117,12 +117,12 @@ To use your own engine, run the daemon (see [HTTP Daemon](#http-daemon)) and poi
 A workspace can only lower the privacy risk.
 A workspace or folder setting may set `hed.engine.mode` to `local`, but a workspace value of `remote` is ignored: only your user setting, or the default, sends strings to an engine.
 `hed.engine.url` comes only from your user settings, so a project you open cannot send your HED strings to another server.
-In an untrusted workspace (Restricted Mode), VS Code ignores the workspace's values of both settings.
+In an untrusted workspace (Restricted Mode), VS Code also ignores the workspace's value of `hed.engine.url`; a workspace's `hed.engine.mode` still applies there, because it can only choose `local`.
 The language server makes its requests directly; it does not use the VS Code proxy settings, so behind a proxy that blocks direct connections the local engine answers.
 
 Semantic search (`hed.enableSemanticSearch`) depends on the mode.
 In `local` mode, completion uses the local model, which is downloaded (about 600 MB) on first use, and the extension offers the download once.
-In `remote` mode nothing is ever downloaded: completion uses the local model only if it is already cached, from local mode or an earlier version, and keywords otherwise.
+In `remote` mode nothing is ever downloaded, and switching to it stops a download that local mode started: completion uses the local model only if it is already loaded or every file of it is cached, from local mode or an earlier version, and keywords otherwise.
 Tag suggestions through `hed/suggest` ask the engine for semantic results; the public engine gives keyword suggestions until its semantic search is turned on.
 
 ### Privacy statement of the public engine
