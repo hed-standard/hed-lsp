@@ -10,6 +10,7 @@ import { embeddingsManager, type SemanticMatch } from './engine/embeddings.js';
 import { lookupOwn } from './engine/keywordLookup.js';
 import { schemaManager } from './engine/schemaManager.js';
 import { SEMANTIC_MAPPINGS } from './engine/semanticMappings.js';
+import { semanticSuggestion } from './engine/suggestionEngine.js';
 import { getTsvHedRegionAtPosition, isTsvDocument, parseTsvForHedStrings } from './tsvParser.js';
 import type { HedRegion, HedTag } from './types.js';
 
@@ -304,21 +305,25 @@ async function getCompletionsForContext(context: CompletionContext, document: Te
 				// Use enhanced search that finds tags containing the query anywhere
 				const matchingTags = await schemaManager.searchTagsContaining(context.prefix);
 
-				if (matchingTags.length > 0) {
-					// Add exact and partial matches
-					for (const tag of matchingTags) {
+				// Add exact and partial matches. A value child (`RGB-red-#`) is not valid HED as it is, and
+				// its term matches the same search, so only the term is offered.
+				for (const tag of matchingTags) {
+					if (!tag.shortForm.endsWith('-#')) {
 						items.push(createCompletionItem(tag, false));
 					}
 				}
 
 				// Always run semantic search (fast with pre-loaded embeddings)
-				// Direct matches are ranked higher via sortText priority
+				// Direct matches are ranked higher via sortText priority. Each match is checked against the
+				// document's schema, as the suggestion engine checks it: written with the prefix the document
+				// gives its library, dropped when the schema lacks it, and a value child offered as its term.
+				const schemas = await schemaManager.getSchemaForDocument(document.uri);
 				const semanticMatches = await getSemanticSuggestions(context.prefix);
 				for (const match of semanticMatches) {
+					const fullTag = semanticSuggestion(schemas, match);
 					// Skip if already in items (direct match takes precedence)
-					const fullTag = match.prefix + match.tag;
-					if (!items.some((item) => item.label === fullTag)) {
-						items.push(createSemanticSuggestionFromMatch(match, context.prefix));
+					if (fullTag && !items.some((item) => item.label === fullTag)) {
+						items.push(createSemanticSuggestionFromMatch(match, fullTag, context.prefix));
 					}
 				}
 
@@ -496,7 +501,8 @@ async function getSemanticSuggestions(query: string): Promise<SemanticMatch[]> {
 }
 
 /**
- * Static keyword matches from SEMANTIC_MAPPINGS, used when embedding search fails.
+ * Static keyword matches from SEMANTIC_MAPPINGS, used when embedding search fails. They are not
+ * checked against a schema here; the caller checks them with `semanticSuggestion`.
  */
 export function staticMappingMatches(query: string): SemanticMatch[] {
 	const mapped = lookupOwn(SEMANTIC_MAPPINGS, query.toLowerCase());
@@ -514,15 +520,14 @@ export function staticMappingMatches(query: string): SemanticMatch[] {
 /**
  * Create a completion item from an embedding search match.
  */
-function createSemanticSuggestionFromMatch(match: SemanticMatch, searchTerm: string): CompletionItem {
-	const fullTag = match.prefix + match.tag;
+function createSemanticSuggestionFromMatch(match: SemanticMatch, fullTag: string, searchTerm: string): CompletionItem {
 	const similarityPercent = Math.round(match.similarity * 100);
 
 	return {
 		label: fullTag,
 		kind: CompletionItemKind.Reference,
 		detail: `${similarityPercent}% similar to "${searchTerm}"`,
-		documentation: formatSemanticMatchDocumentation(match, searchTerm),
+		documentation: formatSemanticMatchDocumentation(match, fullTag, searchTerm),
 		insertText: fullTag,
 		insertTextFormat: InsertTextFormat.PlainText,
 		// Priority 4 = after direct matches (2) and extension suggestions (3)
@@ -537,11 +542,11 @@ function createSemanticSuggestionFromMatch(match: SemanticMatch, searchTerm: str
 /**
  * Format documentation for an embedding-based semantic match.
  */
-function formatSemanticMatchDocumentation(match: SemanticMatch, searchTerm: string): string {
+function formatSemanticMatchDocumentation(match: SemanticMatch, fullTag: string, searchTerm: string): string {
 	const lines: string[] = [];
 	const similarityPercent = Math.round(match.similarity * 100);
 
-	lines.push(`**Semantic Match: \`${match.prefix}${match.tag}\`**`);
+	lines.push(`**Semantic Match: \`${fullTag}\`**`);
 	lines.push('');
 	lines.push(`The term "${searchTerm}" is similar to this HED tag (${similarityPercent}% match).`);
 	lines.push('');
