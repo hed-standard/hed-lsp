@@ -60,6 +60,7 @@ export type FallbackReason =
 	| 'unknown-schema'
 	| 'schema-unavailable'
 	| 'schema-substituted'
+	| 'unsupported-request'
 	| 'bad-response';
 
 /** Words for each reason, for the log and the status bar. */
@@ -72,6 +73,7 @@ export const FALLBACK_TEXT: Record<FallbackReason, string> = {
 	'unknown-schema': 'the engine does not serve this schema',
 	'schema-unavailable': 'the engine could not load this schema',
 	'schema-substituted': 'the engine served a different schema than the one requested',
+	'unsupported-request': 'the request asks for more than the engine accepts',
 	'bad-response': 'the engine gave an answer this version does not understand',
 };
 
@@ -99,6 +101,9 @@ export const REMOTE_LIMITS = {
 	maxQueries: 50,
 	maxSemanticQueries: 20,
 	maxQueryChars: 512,
+	/** `top` is an integer in this range. */
+	minTop: 1,
+	maxTop: 50,
 	/** Below the daemon's 512 KiB, with room for the rest of the body. */
 	maxBodyBytes: 512 * 1024 - 4096,
 } as const;
@@ -267,6 +272,11 @@ export class RemoteEngine {
 	 */
 	async suggest(queries: string[], options: RemoteSuggestOptions): Promise<RemoteSuggestions> {
 		const semantic = options.semantic === true;
+		const { top } = options;
+		if (top !== undefined && !(Number.isInteger(top) && top >= REMOTE_LIMITS.minTop && top <= REMOTE_LIMITS.maxTop)) {
+			// The daemon would refuse the whole request; nothing is sent and nothing is paused.
+			throw new RemoteEngineUnavailable('unsupported-request', false, `top ${top}`);
+		}
 		const unanswered: string[] = [];
 		const toSend: string[] = [];
 		for (const query of new Set(queries)) {
@@ -283,8 +293,8 @@ export class RemoteEngine {
 		const maxCount = semantic ? REMOTE_LIMITS.maxSemanticQueries : REMOTE_LIMITS.maxQueries;
 		for (const group of chunk(toSend, maxCount, REMOTE_LIMITS.maxBodyBytes, jsonBytes)) {
 			const request: Record<string, unknown> = { queries: group, schema: options.schema, semantic };
-			if (options.top !== undefined) {
-				request.top = options.top;
+			if (top !== undefined) {
+				request.top = top;
 			}
 			const body = (await this.post('/v1/suggest', request, options.schema, group.length)) as {
 				results?: { index: number; suggestions?: { tag: string }[]; error?: unknown }[];

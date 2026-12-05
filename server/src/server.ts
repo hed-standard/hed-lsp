@@ -522,7 +522,8 @@ connection.onRequest('hed/suggest', async (params: HedSuggestParams): Promise<Re
 		return await suggestBatch(params.queries, {
 			schema: requested || (await schemaManager.schemaVersionUsed()),
 			top: params.top,
-			semantic: params.semantic,
+			// In remote mode the local model is never loaded, so the local engine answers with keywords.
+			semantic: engine ? false : params.semantic,
 		});
 	} catch (error) {
 		connection.console.error(`hed/suggest error: ${error instanceof Error ? error.message : error}`);

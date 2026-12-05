@@ -36,6 +36,7 @@ A request in remote mode is answered by the local engine when the remote engine 
 | `unknown-schema` | 400 `UNKNOWN_SCHEMA`: the engine does not serve the schema | That schema after 10 minutes; other schemas at once |
 | `schema-unavailable` | 503 `SCHEMA_UNAVAILABLE`: the engine could not load the schema | That schema after the `Retry-After`; other schemas at once |
 | `schema-substituted` | The engine ran a bundled stand-in for the schema, as its `schema.used` says | That schema after 10 minutes; other schemas at once |
+| `unsupported-request` | A `hed/suggest` request with a `top` outside 1 to 50, which the engine would refuse; nothing is sent | At once |
 | `bad-response` | Any other answer, such as a 500 or a body this version does not understand | After 30 seconds |
 | `invalid-url` | `hed.engine.url` is not an `http` or `https` URL | Never, until the setting changes |
 
@@ -47,6 +48,7 @@ The extension shows it in the status bar for a minute; clicking it opens the eng
 
 Inside a remote answer, a string the engine did not validate in full is validated locally: a string longer than the 4096 characters the daemon accepts, an item that failed on its own, or an item whose issues the daemon cut to its output limits.
 A suggestion query that is blank or longer than 512 characters, or that failed on its own, is answered locally too.
+The local engine answers suggestions in remote mode with keywords and the schema only, because the embedding model is never loaded in remote mode.
 
 ## Limits and caching
 

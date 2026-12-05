@@ -230,6 +230,19 @@ describe('remote engine against a real daemon', () => {
 		expect(merged.modulator).toContain('sc:Modulator');
 	}, 60000);
 
+	it('answers locally, without a request or a pause, a top the daemon would refuse', async () => {
+		const engine = new RemoteEngine(daemon.url);
+		const before = requestsTo(daemon, '/v1/suggest');
+		for (const top of [0, 51, 1.5]) {
+			const error = await unavailable(engine.suggest(['red'], { schema: BUNDLED, top }));
+			expect(error.reason).toBe('unsupported-request');
+			expect(error.fromNetwork).toBe(false);
+		}
+		expect(requestsTo(daemon, '/v1/suggest')).toBe(before);
+		expect(Object.keys((await engine.suggest(['red'], { schema: BUNDLED, top: 50 })).results)).toEqual(['red']);
+		expect(requestsTo(daemon, '/v1/suggest')).toBe(before + 1);
+	}, 60000);
+
 	it('falls back on 400 UNKNOWN_SCHEMA and does not ask again for that schema', async () => {
 		const engine = new RemoteEngine(daemon.url);
 		const unknown = '8.4.0,sc:score_9.9.9';
