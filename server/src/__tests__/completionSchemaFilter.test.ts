@@ -124,12 +124,12 @@ describe('completion when the document schema cannot be loaded', () => {
 
 	beforeAll(() => {
 		previousSink = setLogger({
-			info: () => {},
-			error: (message) => {
+			info: (message) => {
 				if (message === `[HED] Loading schema: ${missing}`) {
 					loads.push(message);
 				}
 			},
+			error: () => {},
 		});
 	});
 

@@ -605,5 +605,4 @@ bun run compile && bun scripts/watch-releases.ts
   Moving it to a worker thread is the remedy if non-semantic latency suffers.
 - Concurrent requests are interleaved: a long batch yields between items, so requests share the thread and each takes longer.
   This is deliberate, because it keeps small requests responsive while a large one runs, and the caps on requests in flight bound the overload.
-- Some informational engine messages, such as a schema being loaded, are logged at level `error`, because the engine writes them to standard error.
 - The limits are starting values and have not yet been measured on the public host.
