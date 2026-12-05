@@ -184,39 +184,59 @@ function applySemanticSettings(settings: Partial<ServerSettings>): void {
 	}
 	if (settings.enableSemanticSearch !== true) {
 		embeddingsManager.setEnabled(false);
-		connection.console.log(`[HED] Semantic search disabled, engine ${mode}`);
+		noteSemanticState(`[HED] Semantic search disabled, engine ${mode}`);
 		return;
 	}
 	if (mode === 'local') {
 		embeddingsManager.setRuntimeOptions({});
 		embeddingsManager.setEnabled(true);
-		connection.console.log('[HED] Semantic search enabled, engine local: starting model download...');
+		const changed = noteSemanticState('[HED] Semantic search enabled, engine local: starting model download...');
 		embeddingsManager.initializeModel().then((success) => {
-			connection.console.log(success ? '[HED] Model download complete' : '[HED] Model download failed');
+			if (changed) {
+				connection.console.log(success ? '[HED] Model download complete' : '[HED] Model download failed');
+			}
 		});
 		return;
 	}
 	if (embeddingsManager.isModelLoaded()) {
 		embeddingsManager.setEnabled(true);
-		connection.console.log(
+		noteSemanticState(
 			'[HED] Semantic search enabled, engine remote: completion uses the loaded model, and nothing is downloaded',
 		);
 		return;
 	}
 	if (embeddingsManager.isModelCacheComplete()) {
 		embeddingsManager.setEnabled(true);
-		connection.console.log(
+		const changed = noteSemanticState(
 			'[HED] Semantic search enabled, engine remote: completion uses the cached model, and nothing is downloaded',
 		);
 		embeddingsManager.initializeModel().then((success) => {
-			connection.console.log(success ? '[HED] Cached model loaded' : '[HED] Cached model could not be loaded');
+			if (changed) {
+				connection.console.log(success ? '[HED] Cached model loaded' : '[HED] Cached model could not be loaded');
+			}
 		});
 		return;
 	}
 	embeddingsManager.setEnabled(false);
-	connection.console.log(
+	noteSemanticState(
 		'[HED] Semantic search enabled, engine remote: the model is not fully cached, so completion uses keywords, and nothing is downloaded',
 	);
+}
+
+/** The semantic search state last logged. */
+let lastSemanticState: string | undefined;
+
+/**
+ * Log the semantic search state once at startup and then only when it changes, since the settings
+ * are applied again on every configuration pull. Returns whether it changed.
+ */
+function noteSemanticState(line: string): boolean {
+	if (line === lastSemanticState) {
+		return false;
+	}
+	lastSemanticState = line;
+	connection.console.log(line);
+	return true;
 }
 
 // Debounce timer for validation

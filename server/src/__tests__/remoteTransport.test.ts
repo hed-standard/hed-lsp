@@ -40,6 +40,8 @@ interface Session {
 	connection: ReturnType<typeof createMessageConnection>;
 	home: string;
 	logs: string[];
+	/** The LSP message type of each log line, in the same order: 1 error, 2 warning, 3 info, 4 log. */
+	logTypes: number[];
 	published: PublishedDiagnostics[];
 	fallbacks: { url: string; reason: string; message: string }[];
 	recoveries: { url: string }[];
@@ -69,13 +71,15 @@ function startServer(options: { home?: string; configuration?: () => Record<stri
 		connection,
 		home,
 		logs: [],
+		logTypes: [],
 		published: [],
 		fallbacks: [],
 		recoveries: [],
 		progress: [],
 	};
-	connection.onNotification('window/logMessage', (params: { message: string }) => {
+	connection.onNotification('window/logMessage', (params: { type: number; message: string }) => {
 		session.logs.push(params.message);
+		session.logTypes.push(params.type);
 	});
 	connection.onNotification('textDocument/publishDiagnostics', (params: PublishedDiagnostics) => {
 		session.published.push(params);
@@ -406,6 +410,35 @@ describe('language server in remote mode, against the compiled daemon', () => {
 			expect(cached.progress.some((progress) => progress.status === 'downloading')).toBe(false);
 		} finally {
 			await stopServer(cached);
+		}
+	}, 120000);
+
+	it('logs the semantic search state once until it changes, and a schema load as information', async () => {
+		const session = startServer();
+		try {
+			await initialize(session);
+			const disabledRemote = '[HED] Semantic search disabled, engine remote';
+			for (let pull = 0; pull < 4; pull++) {
+				await configure(session, { mode: 'remote', url: daemonUrl }, {}, []);
+			}
+			await configure(session, undefined, {}, []);
+			await configure(session, undefined, {}, []);
+			const deadline = Date.now() + 10000;
+			while (!session.logs.includes('[HED] Semantic search disabled, engine local') && Date.now() < deadline) {
+				await new Promise((resolve) => setTimeout(resolve, 20));
+			}
+			expect(session.logs.filter((line) => line === disabledRemote)).toHaveLength(1);
+			expect(session.logs.filter((line) => line === '[HED] Semantic search disabled, engine local')).toHaveLength(1);
+
+			// A local validation loads its schema; the line is information, not an error.
+			const from = session.published.length;
+			openDocument(session, DOCUMENTS[0].uri, DOCUMENTS[0].languageId, fixtureText(DOCUMENTS[0].file));
+			await diagnosticsAfter(session, from, [DOCUMENTS[0].uri]);
+			const load = session.logs.findIndex((line) => line.startsWith('[HED] Loading schema: '));
+			expect(load).toBeGreaterThanOrEqual(0);
+			expect(session.logTypes[load]).not.toBe(1);
+		} finally {
+			await stopServer(session);
 		}
 	}, 120000);
 
