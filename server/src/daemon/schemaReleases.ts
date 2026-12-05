@@ -1,0 +1,395 @@
+/**
+ * Released schema parts of hed-standard/hed-schemas, for `HED_LSP_SCHEMAS=auto`.
+ *
+ * A part is one released schema written without a prefix: a standard version (`8.5.0`) or a library
+ * version (`lang_1.2.0`). One request to the Git trees API of hed-schemas lists every file on `main`,
+ * and the released parts are read from their paths. The discovered list is kept on disk, so a
+ * daemon that starts while GitHub cannot be reached still knows what was released, and a failed
+ * discovery keeps the last good list.
+ *
+ * This module also holds the rules a requested spec must meet in auto mode, the choice of the
+ * default standard version, and the canary that a newly discovered part passes before it is served.
+ * Nothing here reads the wall clock for a limit; `checkedAt` is a timestamp for people.
+ */
+
+// cspell:words hedxml testlib Hedlspcanarynotatag
+
+import * as crypto from 'node:crypto';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { schemaManager, schemaVersionUsed, validate } from '../engine/index.js';
+
+/** The Git trees API request that lists every file of hed-schemas on `main`. */
+export const RELEASES_TREE_URL = 'https://api.github.com/repos/hed-standard/hed-schemas/git/trees/main?recursive=1';
+
+/** How long one discovery request may take. */
+export const DISCOVERY_TIMEOUT_MS = 10_000;
+
+/** Libraries in hed-schemas that are fixtures of the tools, not releases. */
+const NOT_RELEASED_LIBRARIES = new Set(['testlib']);
+
+const STANDARD_PATH = /^standard_schema\/hedxml\/HED(\d+\.\d+\.\d+)\.xml$/;
+const LIBRARY_PATH = /^library_schemas\/([a-z][a-z0-9]*)\/hedxml\/HED_\1_(\d+\.\d+\.\d+)\.xml$/;
+
+const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
+const LIBRARY_PART = /^([a-z][a-z0-9]*)_(\d+\.\d+\.\d+)$/;
+const PREFIX = /^[a-z]{1,8}$/;
+
+/** A part of a spec, read: its prefix ('' for none), its name without the prefix, and what it is. */
+export interface SpecPart {
+	prefix: string;
+	/** The part without its prefix, as it appears in the released list: `8.5.0` or `lang_1.2.0`. */
+	name: string;
+	/** The library name, or '' for the standard schema. */
+	library: string;
+	version: string;
+}
+
+/** Read one part of a spec, such as `la:lang_1.2.0`, or null when it has no valid form. */
+export function parseSpecPart(text: string): SpecPart | null {
+	const colon = text.indexOf(':');
+	const prefix = colon === -1 ? '' : text.slice(0, colon);
+	const name = colon === -1 ? text : text.slice(colon + 1);
+	if (colon !== -1 && !PREFIX.test(prefix)) {
+		return null;
+	}
+	if (VERSION.test(name)) {
+		return { prefix, name, library: '', version: name };
+	}
+	const library = LIBRARY_PART.exec(name);
+	return library ? { prefix, name, library: library[1], version: library[2] } : null;
+}
+
+/** Compare two `major.minor.patch` versions: negative, zero, or positive. */
+export function compareVersions(a: string, b: string): number {
+	const left = a.split('.').map(Number);
+	const right = b.split('.').map(Number);
+	for (let i = 0; i < 3; i++) {
+		const difference = (left[i] ?? 0) - (right[i] ?? 0);
+		if (difference !== 0) {
+			return difference;
+		}
+	}
+	return 0;
+}
+
+/** The major version of `major.minor.patch`. */
+export function majorOf(version: string): number {
+	return Number(version.split('.')[0]);
+}
+
+/** Sort parts: standard versions first, oldest to newest, then libraries by name and version. */
+function sortParts(parts: Iterable<string>): string[] {
+	return [...new Set(parts)].sort((a, b) => {
+		const left = parseSpecPart(a) as SpecPart;
+		const right = parseSpecPart(b) as SpecPart;
+		if (left.library !== right.library) {
+			return left.library < right.library ? -1 : 1;
+		}
+		return compareVersions(left.version, right.version);
+	});
+}
+
+/**
+ * The released parts named by a Git trees API response: each standard release in
+ * `standard_schema/hedxml/` and each library release in `library_schemas/<library>/hedxml/`. The
+ * `Latest` files, `deprecated/` and `prerelease/` directories, and the test library are not
+ * releases, and a library without a `hedxml` directory has none. Throws when the response is not a
+ * tree listing or is truncated, because a partial list would hide releases.
+ */
+export function parseReleaseTree(body: unknown): string[] {
+	const tree = (body as { tree?: unknown } | null)?.tree;
+	if (!Array.isArray(tree)) {
+		throw new Error('the trees response has no tree list');
+	}
+	if ((body as { truncated?: unknown }).truncated === true) {
+		throw new Error('the trees response is truncated');
+	}
+	const parts: string[] = [];
+	for (const entry of tree) {
+		const filePath = (entry as { path?: unknown })?.path;
+		if (typeof filePath !== 'string' || (entry as { type?: unknown }).type !== 'blob') {
+			continue;
+		}
+		const standard = STANDARD_PATH.exec(filePath);
+		if (standard) {
+			parts.push(standard[1]);
+			continue;
+		}
+		const library = LIBRARY_PATH.exec(filePath);
+		if (library && !NOT_RELEASED_LIBRARIES.has(library[1])) {
+			parts.push(`${library[1]}_${library[2]}`);
+		}
+	}
+	if (parts.length === 0) {
+		throw new Error('the trees response lists no released schema');
+	}
+	return sortParts(parts);
+}
+
+/** Fetch the trees listing of hed-schemas and return its released parts. Throws on any failure. */
+export async function discoverReleases(fetchImpl: typeof fetch, timeoutMs = DISCOVERY_TIMEOUT_MS): Promise<string[]> {
+	const response = await fetchImpl(RELEASES_TREE_URL, {
+		headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'hed-lsp-daemon' },
+		signal: AbortSignal.timeout(timeoutMs),
+	});
+	if (!response.ok) {
+		throw new Error(`the trees request answered HTTP ${response.status}`);
+	}
+	return parseReleaseTree(await response.json());
+}
+
+/** What is kept in `releases.json`. */
+interface StoredReleases {
+	checkedAt: string;
+	parts: string[];
+}
+
+/** Write `data` to `file` atomically: a temporary file in the same directory, then a rename. */
+function writeFileAtomic(file: string, data: string): void {
+	fs.mkdirSync(path.dirname(file), { recursive: true });
+	const temporary = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+	try {
+		fs.writeFileSync(temporary, data, 'utf-8');
+		fs.renameSync(temporary, file);
+	} catch (error) {
+		fs.rmSync(temporary, { force: true });
+		throw error;
+	}
+}
+
+/** Read `releases.json`, or null when it is missing or not a list of parts. */
+export function readStoredReleases(file: string): StoredReleases | null {
+	let data: unknown;
+	try {
+		data = JSON.parse(fs.readFileSync(file, 'utf-8'));
+	} catch {
+		return null;
+	}
+	const { checkedAt, parts } = (data ?? {}) as Partial<StoredReleases>;
+	if (
+		typeof checkedAt !== 'string' ||
+		!Array.isArray(parts) ||
+		parts.length === 0 ||
+		!parts.every((part) => typeof part === 'string' && parseSpecPart(part)?.prefix === '')
+	) {
+		return null;
+	}
+	return { checkedAt, parts: sortParts(parts) };
+}
+
+/** A short message for an error, without a stack. */
+function messageOf(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
+}
+
+export interface ReleaseWatcherOptions {
+	/** Where the discovered list is kept: `<cacheDir>/releases.json`. */
+	file: string;
+	/** Time between discoveries, in milliseconds. */
+	periodMs: number;
+	/** The fetch used for discovery. Defaults to the global fetch at the time of each request. */
+	fetchImpl?: typeof fetch;
+	/** Called after each discovery that succeeds, with the parts. */
+	onDiscovered?: (parts: readonly string[]) => void;
+	/** Called after each discovery that fails, with the message kept in `lastError`. */
+	onFailed?: (message: string) => void;
+}
+
+/**
+ * The released parts and when they were last discovered. `start` reads the list kept on disk, so it
+ * is known at once, discovers again in the background, and then every `periodMs`. A discovery that
+ * fails keeps the last good list and records its message in `lastError`; one that succeeds clears
+ * it, replaces the list, and writes it to disk.
+ */
+export class ReleaseWatcher {
+	private current: readonly string[] = [];
+	private checked: string | null = null;
+	private error: string | null = null;
+	private timer: NodeJS.Timeout | null = null;
+	private running: Promise<void> | null = null;
+
+	constructor(private readonly options: ReleaseWatcherOptions) {}
+
+	/** The released parts, sorted, or an empty list before anything was discovered. */
+	get parts(): readonly string[] {
+		return this.current;
+	}
+
+	/** When the list was last discovered, as an ISO 8601 time, or null. */
+	get checkedAt(): string | null {
+		return this.checked;
+	}
+
+	/** The message of the last discovery when it failed, or null when it succeeded. */
+	get lastError(): string | null {
+		return this.error;
+	}
+
+	/** Read the list kept on disk, discover once in the background, and then every period. */
+	start(): void {
+		const stored = readStoredReleases(this.options.file);
+		if (stored) {
+			this.current = stored.parts;
+			this.checked = stored.checkedAt;
+		}
+		void this.refresh();
+		if (!this.timer) {
+			this.timer = setInterval(() => void this.refresh(), this.options.periodMs);
+			this.timer.unref();
+		}
+	}
+
+	/** Stop the periodic discovery. */
+	stop(): void {
+		if (this.timer) {
+			clearInterval(this.timer);
+			this.timer = null;
+		}
+	}
+
+	/** Discover once. Concurrent calls share one request. Never rejects. */
+	refresh(): Promise<void> {
+		if (!this.running) {
+			this.running = this.discover().finally(() => {
+				this.running = null;
+			});
+		}
+		return this.running;
+	}
+
+	private async discover(): Promise<void> {
+		let parts: string[];
+		try {
+			parts = await discoverReleases(this.options.fetchImpl ?? ((input, init) => globalThis.fetch(input, init)));
+		} catch (error) {
+			this.error = `discovery failed: ${messageOf(error)}`;
+			this.options.onFailed?.(this.error);
+			return;
+		}
+		this.current = parts;
+		this.checked = new Date().toISOString();
+		this.error = null;
+		try {
+			writeFileAtomic(this.options.file, `${JSON.stringify({ checkedAt: this.checked, parts }, null, 1)}\n`);
+		} catch (error) {
+			this.options.onFailed?.(`could not keep the released list on disk: ${messageOf(error)}`);
+		}
+		this.options.onDiscovered?.(parts);
+	}
+}
+
+/** The rules a spec must meet in auto mode. */
+export interface AcceptanceRules {
+	/** Parts that may be named: the released ones and those of the static list. */
+	isKnown(name: string): boolean;
+	/** Why a part is not served although known, such as a failed canary, or null. */
+	refusal(name: string): string | null;
+	maxLibraries: number;
+}
+
+/**
+ * Check the parts of a spec against the rules of auto mode and return the reason it is refused, or
+ * null when it is accepted: every part has a valid form with a prefix of one to eight lowercase
+ * letters or none, is known, and is not refused; there is at most one standard version; and there
+ * are at most `maxLibraries` libraries. Whether parts that share a prefix can be merged, which needs
+ * their `withStandard`, is decided by the validator when the spec loads.
+ */
+export function acceptanceRefusal(parts: readonly string[], rules: AcceptanceRules): string | null {
+	let standards = 0;
+	let libraries = 0;
+	for (const text of parts) {
+		const part = parseSpecPart(text);
+		if (!part) {
+			return `"${text}" is not a schema version, a library version, or one of those after a prefix of 1 to 8 lowercase letters`;
+		}
+		if (!rules.isKnown(part.name)) {
+			return `"${part.name}" is not a released schema`;
+		}
+		const refused = rules.refusal(part.name);
+		if (refused !== null) {
+			return refused;
+		}
+		if (part.library) {
+			libraries++;
+		} else {
+			standards++;
+		}
+	}
+	if (standards > 1) {
+		return 'a spec names at most one standard schema version';
+	}
+	if (libraries > rules.maxLibraries) {
+		return `a spec names at most ${rules.maxLibraries} libraries`;
+	}
+	return null;
+}
+
+/**
+ * The default standard version to serve: the newest of `promoted` with the same major version as
+ * `current`, or `current` when none is newer. A new major is never adopted at run time.
+ */
+export function nextDefault(current: string, promoted: Iterable<string>): string {
+	let best = current;
+	for (const name of promoted) {
+		const part = parseSpecPart(name);
+		if (
+			part &&
+			part.library === '' &&
+			majorOf(part.version) === majorOf(current) &&
+			compareVersions(part.version, best) > 0
+		) {
+			best = part.version;
+		}
+	}
+	return best;
+}
+
+/** A part that loaded but did not behave as a schema should. */
+export class CanaryFailure extends Error {
+	constructor(
+		readonly part: string,
+		detail: string,
+	) {
+		super(`${part} failed its canary: ${detail}`);
+		this.name = 'CanaryFailure';
+	}
+}
+
+/** A tag that no schema defines, so validating it must report an error. */
+export const CANARY_INVALID = 'Hedlspcanarynotatag';
+
+/**
+ * Load a part on its own and check that it serves: it loads as itself, not as a fallback; a tag of
+ * the standard schema and one tag of its library, when it is one, each validate without an error;
+ * and an unknown tag gives one. Throws CanaryFailure when a check fails, and the load error itself
+ * when the part cannot load, which is not the part's fault.
+ */
+export async function runCanary(part: string): Promise<void> {
+	const parsed = parseSpecPart(part);
+	if (parsed === null || parsed.prefix !== '') {
+		throw new CanaryFailure(part, 'not a part without a prefix');
+	}
+	const used = await schemaVersionUsed(part);
+	if (used !== part) {
+		throw new CanaryFailure(part, `it loaded as ${used}`);
+	}
+	const samples = await schemaManager.sampleTags(part);
+	const wanted = parsed.library ? [parsed.library] : [''];
+	for (const library of wanted) {
+		const sample = samples.find((candidate) => candidate.library === library);
+		if (!sample) {
+			throw new CanaryFailure(part, library ? `it has no tag of the ${library} library` : 'it has no standard tag');
+		}
+	}
+	for (const sample of samples) {
+		const issues = await validate(sample.tag, { schema: part });
+		if (issues.some((issue) => issue.level === 'error')) {
+			throw new CanaryFailure(part, `its own tag ${sample.tag} did not validate`);
+		}
+	}
+	const invalid = await validate(CANARY_INVALID, { schema: part });
+	if (!invalid.some((issue) => issue.level === 'error')) {
+		throw new CanaryFailure(part, 'an unknown tag validated');
+	}
+}
