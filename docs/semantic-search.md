@@ -166,7 +166,11 @@ The index is built for one schema set (`EMBEDDING_SCHEMA_VERSION`, currently `8.
   A library loaded there without a prefix makes the unprefixed matches stand for that library as well as for the standard schema.
 
 The check looks each tag up in the schema the request already loaded, which the schema manager caches, so it never loads a schema per request.
-Editor completion applies the same check to its semantic and keyword matches, against the schema of the document (from its `dataset_description.json`, or the configured version), and offers no `<term>-#` form.
+Editor completion of a partly typed tag works against the schema of the document (from its `dataset_description.json`, or the configured version).
+Its schema-search matches and extension suggestions come from that schema, with the prefixes it gives its libraries, and its semantic and keyword matches get the same check as above.
+When that schema cannot be loaded, completion uses the default schema instead and does not try the document's version again for 60 seconds.
+Completion offers no `<term>-#` form, neither for a partly typed tag nor after `Term/`.
+Completion at the top level and after `Term/` still lists tags of the configured schema, not the document's.
 A dropped match is not replaced, so a request under another schema can get fewer than `top` semantic suggestions.
 
 ## Score Calculation
