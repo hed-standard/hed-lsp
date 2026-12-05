@@ -19,8 +19,8 @@
 # --offline expects a daemon with no network, such as one run with `docker run --network none`, where
 # the container publishes no port: copy this script into the container and run it there with
 # `docker exec`. The daemon must then be degraded: the default schema 8.5.0, which the validator does
-# not bundle, is served by the bundled 8.4.0; 8.5.0 with the libraries, which has no bundled form, is
-# refused as SCHEMA_UNAVAILABLE; and 8.4.0, with or without the libraries, loads from the bundled files.
+# not bundle, is served by the bundled 8.4.0; 8.5.0 with any of the libraries, which have no bundled
+# form, is refused as SCHEMA_UNAVAILABLE; and 8.4.0 and 8.3.0 load from the bundled files.
 #
 # The slim image has no curl, so without curl the requests go through node. Exit status 0 means
 # every check passed.
@@ -36,8 +36,8 @@ OFFLINE=0
 
 # The allowlist the daemon ships with, and the default schema.
 DEFAULT_SCHEMA="8.5.0"
-LIBRARIES="sc:score_2.1.0,la:lang_1.1.0"
-ALLOWLIST=("8.5.0" "8.5.0,${LIBRARIES}" "8.4.0" "8.4.0,${LIBRARIES}" "8.3.0")
+LIBRARIES="sc:score_2.2.0,la:lang_1.2.0,mo:mouse_1.0.0"
+ALLOWLIST=("8.5.0" "8.5.0,${LIBRARIES}" "8.5.0,la:lang_1.2.0" "8.5.0,sc:score_2.2.0" "8.4.0" "8.3.0")
 
 for arg in "$@"; do
 	case "$arg" in
@@ -219,12 +219,13 @@ request GET /v1/schemas
 check_answer "/v1/schemas lists the allowlist" 200 \
 	'JSON.stringify(j.schemas.map((s) => s.spec).sort()) === JSON.stringify('"$(allowlist_json)"'.sort()) && j.default === "'"$DEFAULT_SCHEMA"'"'
 if [ "$OFFLINE" = 1 ]; then
-	check_json "8.5.0 is served by the bundled 8.4.0, 8.5.0 with the libraries has failed, and the bundled sets are loaded" \
+	check_json "8.5.0 is served by the bundled 8.4.0, 8.5.0 with libraries has failed, and the bundled sets are loaded" \
 		'(() => {
 			const by = Object.fromEntries(j.schemas.map((s) => [s.spec, s]));
-			const bundled = ["8.4.0", "8.4.0,'"$LIBRARIES"'", "8.3.0"];
+			const bundled = ["8.4.0", "8.3.0"];
+			const libraries = ["8.5.0,'"$LIBRARIES"'", "8.5.0,la:lang_1.2.0", "8.5.0,sc:score_2.2.0"];
 			return by["8.5.0"].status === "loaded" && by["8.5.0"].used === "8.4.0"
-				&& by["8.5.0,'"$LIBRARIES"'"].status === "failed"
+				&& libraries.every((spec) => by[spec].status === "failed")
 				&& bundled.every((spec) => by[spec].status === "loaded" && by[spec].used === spec);
 		})()'
 fi
@@ -250,10 +251,6 @@ if [ "$OFFLINE" = 1 ]; then
 	write_json "$TMP/library.json" "{\"strings\":[\"Sensory-event\"],\"schema\":\"8.5.0,${LIBRARIES}\"}"
 	request POST /v1/validate "$TMP/library.json"
 	check_answer "8.5.0 with the libraries is refused as SCHEMA_UNAVAILABLE" 503 'j.error.code === "SCHEMA_UNAVAILABLE"'
-	write_json "$TMP/bundled-library.json" "{\"strings\":[\"Sensory-event, sc:Modulator\"],\"schema\":\"8.4.0,${LIBRARIES}\"}"
-	request POST /v1/validate "$TMP/bundled-library.json"
-	check_answer "8.4.0 with the libraries validates a library tag from the bundled files" 200 \
-		'j.schema.used === "8.4.0,'"$LIBRARIES"'" && j.results[0].valid === true'
 fi
 
 # A body over the limit (524288 bytes by default) gets 413.
