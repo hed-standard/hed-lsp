@@ -204,8 +204,8 @@ describe('SchemaRegistry with the real engine', () => {
 		schemaManager.clearCache();
 		const loads: string[] = [];
 		const sink: LogSink = {
-			info: () => {},
-			error: (message) => message.startsWith('[HED] Loading') && loads.push(message),
+			info: (message) => message.startsWith('[HED] Loading') && loads.push(message),
+			error: () => {},
 		};
 		const previous = setLogger(sink);
 		try {
@@ -287,7 +287,10 @@ describe('SchemaRegistry failures', () => {
 		clock = 1_000_000;
 		schemaManager.clearCache();
 		engineLines = [];
-		previousSink = setLogger({ info: () => {}, error: (message) => engineLines.push(message) });
+		previousSink = setLogger({
+			info: (message) => engineLines.push(message),
+			error: (message) => engineLines.push(message),
+		});
 	});
 	afterEach(() => {
 		setLogger(previousSink);

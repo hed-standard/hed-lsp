@@ -4,14 +4,24 @@
  */
 
 import * as path from 'node:path';
-import { type ExtensionContext, StatusBarAlignment, type StatusBarItem, Uri, window, workspace } from 'vscode';
+import {
+	type ExtensionContext,
+	MarkdownString,
+	StatusBarAlignment,
+	type StatusBarItem,
+	Uri,
+	window,
+	workspace,
+} from 'vscode';
 
 import {
 	LanguageClient,
 	type LanguageClientOptions,
 	type ServerOptions,
+	State,
 	TransportKind,
 } from 'vscode-languageclient/node';
+import { engineIndicator, type IndicatorState } from './engineIndicator.js';
 
 let client: LanguageClient;
 let statusBarItem: StatusBarItem;
@@ -19,11 +29,8 @@ let engineStatusItem: StatusBarItem;
 
 const SEMANTIC_SEARCH_PROMPT_KEY = 'hed.semanticSearchPromptShown';
 
-/** How long the notice that the local engine stood in for the remote one stays in the status bar. */
-const ENGINE_NOTICE_MS = 60_000;
-
 /**
- * Sent by the server once per session, when a request in remote mode was answered by the local engine
+ * Sent by the server once per outage, when a request in remote mode was answered by the local engine
  * because the remote engine could not answer it.
  */
 interface EngineFallback {
@@ -32,17 +39,64 @@ interface EngineFallback {
 	message: string;
 }
 
+/** The engine in effect, as the server decides it from the settings (`hed/engineMode`). */
+interface EngineMode {
+	mode: string;
+	url: string;
+}
+
 /**
- * Whether the engine in effect is local, as the server decides it (see `hed/engineMode`), so that the
- * extension and the server agree on every value of the setting. Unknown until the server answers.
+ * The engine in effect, as the server decides it, so that the extension and the server agree on every
+ * value of the setting and a workspace `remote` that the server ignores never shows as remote.
+ * Undefined until the server answers.
  */
-async function isLocalEngine(): Promise<boolean> {
+async function engineMode(): Promise<EngineMode | undefined> {
 	try {
-		const engine = await client.sendRequest<{ mode: string }>('hed/engineMode');
-		return engine.mode === 'local';
+		return await client.sendRequest<EngineMode>('hed/engineMode');
 	} catch {
-		return false;
+		return undefined;
 	}
+}
+
+/** Whether the engine in effect is local. */
+async function isLocalEngine(): Promise<boolean> {
+	return (await engineMode())?.mode === 'local';
+}
+
+/** What the engine indicator shows: the engine last read from the server, and a fallback notice. */
+const indicator: IndicatorState = {};
+/** Counts calls of `showEngine`, so the answer of an older call never overwrites a newer one. */
+let indicatorGeneration = 0;
+
+/** Whether two answers of `hed/engineMode` name the same engine in effect. */
+function sameEngine(a: IndicatorState['engine'], b: IndicatorState['engine']): boolean {
+	return a?.mode === b?.mode && a?.url === b?.url;
+}
+
+/** Draw the engine indicator from its state. */
+function renderEngine(): void {
+	const view = engineIndicator(indicator);
+	engineStatusItem.text = view.text;
+	engineStatusItem.tooltip = view.markdown ? new MarkdownString(view.tooltip) : view.tooltip;
+	engineStatusItem.show();
+}
+
+/**
+ * Read the engine in effect from the server and show it. When the server cannot say, the indicator
+ * shows that the engine is unknown rather than an older state.
+ */
+async function showEngine(): Promise<void> {
+	const generation = ++indicatorGeneration;
+	const engine = await engineMode();
+	if (generation !== indicatorGeneration) {
+		return;
+	}
+	if (!sameEngine(engine, indicator.engine)) {
+		// A fallback was about the earlier engine; the server starts its notices over on the same change.
+		indicator.fallback = undefined;
+	}
+	indicator.engine = engine;
+	renderEngine();
 }
 
 /**
@@ -82,7 +136,7 @@ export function activate(context: ExtensionContext) {
 	statusBarItem.name = 'HED Semantic Search';
 	context.subscriptions.push(statusBarItem);
 
-	// Status bar item for the one notice per session that the local engine answered instead of the remote one
+	// Status bar item that shows the engine in effect while the extension runs, and the fallback notice
 	engineStatusItem = window.createStatusBarItem(StatusBarAlignment.Left, 99);
 	engineStatusItem.name = 'HED Engine';
 	engineStatusItem.command = {
@@ -151,6 +205,21 @@ export function activate(context: ExtensionContext) {
 	// Create the language client
 	client = new LanguageClient('hedLanguageServer', 'HED Language Server', serverOptions, clientOptions);
 
+	// The indicator follows the server: every time it is running, after the start or a restart, the
+	// engine is read again and a fallback notice of an earlier server is dropped.
+	context.subscriptions.push(
+		client.onDidChangeState((event) => {
+			if (event.newState === State.Running) {
+				indicator.fallback = undefined;
+				showEngine();
+			} else if (event.newState === State.Stopped) {
+				indicator.engine = undefined;
+				indicatorGeneration++;
+				renderEngine();
+			}
+		}),
+	);
+
 	// Start the client (also launches the server)
 	client.start().then(() => {
 		// Listen for model progress notifications
@@ -160,6 +229,10 @@ export function activate(context: ExtensionContext) {
 		client.onNotification('hed/engineFallback', (fallback: EngineFallback) => {
 			handleEngineFallback(fallback);
 		});
+		client.onNotification('hed/engineRecovered', () => {
+			indicator.fallback = undefined;
+			showEngine();
+		});
 
 		// The semantic search model is downloaded only in local mode, so the download prompt is offered
 		// only there, at startup or when the user switches to local mode.
@@ -167,6 +240,9 @@ export function activate(context: ExtensionContext) {
 	});
 	context.subscriptions.push(
 		workspace.onDidChangeConfiguration((event) => {
+			if (event.affectsConfiguration('hed.engine')) {
+				showEngine();
+			}
 			if (event.affectsConfiguration('hed.engine.mode')) {
 				// In remote mode the server stops a model download, so its progress is no longer shown.
 				isLocalEngine().then((local) => {
@@ -181,16 +257,13 @@ export function activate(context: ExtensionContext) {
 }
 
 /**
- * Show, once per session, that the local engine answered because the remote engine could not. The
- * server sends this notification once; the details are in the HED Language Server output.
+ * Show that the local engine answered because the remote engine could not. The server sends this
+ * notification once per outage, and `hed/engineRecovered` when a whole call is answered again,
+ * which restores the remote text; the details are in the HED Language Server output.
  */
 function handleEngineFallback(fallback: EngineFallback): void {
-	engineStatusItem.text = '$(cloud-offline) HED: local engine';
-	engineStatusItem.tooltip = `HED validation and suggestions used the local engine because the engine at ${fallback.url} could not answer: ${fallback.message}. Remote requests resume on their own. Details are in the "HED Language Server" output. Click to open the engine settings.`;
-	engineStatusItem.show();
-	setTimeout(() => {
-		engineStatusItem.hide();
-	}, ENGINE_NOTICE_MS);
+	indicator.fallback = { url: fallback.url, message: fallback.message };
+	renderEngine();
 }
 
 /**

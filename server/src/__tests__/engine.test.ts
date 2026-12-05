@@ -260,12 +260,12 @@ describe('schema loading', () => {
 		schemaManager.clearCache();
 		const loads: string[] = [];
 		const previous = setLogger({
-			info: () => {},
-			error: (...args) => {
+			info: (...args) => {
 				if (String(args[0]).startsWith('[HED] Loading schema')) {
 					loads.push(String(args[0]));
 				}
 			},
+			error: () => {},
 		});
 		try {
 			await Promise.all([1, 2, 3, 4].map(() => schemaManager.getSchema('8.3.0')));
@@ -279,12 +279,12 @@ describe('schema loading', () => {
 	it('does not keep a failed load, so a later call tries again', async () => {
 		const loads: string[] = [];
 		const previous = setLogger({
-			info: () => {},
-			error: (...args) => {
+			info: (...args) => {
 				if (String(args[0]).startsWith('[HED] Loading schema')) {
 					loads.push(String(args[0]));
 				}
 			},
+			error: () => {},
 		});
 		try {
 			await expect(schemaManager.getSchema('9.9.9')).rejects.toThrow();

@@ -71,13 +71,13 @@ function releasesOf(parts: readonly string[]): ReleaseSource {
 function watchLoads(): { loads: string[]; restore: () => void } {
 	const loads: string[] = [];
 	const previous = setLogger({
-		info: () => undefined,
-		error: (...args: unknown[]) => {
+		info: (...args: unknown[]) => {
 			const line = String(args[0]);
 			if (line.startsWith('[HED] Loading schema: ')) {
 				loads.push(line.slice('[HED] Loading schema: '.length));
 			}
 		},
+		error: () => undefined,
 	} as LogSink);
 	return { loads, restore: () => setLogger(previous) };
 }

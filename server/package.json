@@ -12,7 +12,7 @@
 		"compile": "tsc -b",
 		"daemon": "node out/daemon/main.js",
 		"watch": "tsc -b -w",
-		"test": "tsc -b && vitest run",
+		"test": "tsc -b ../client . && vitest run",
 		"test:watch": "vitest"
 	},
 	"dependencies": {

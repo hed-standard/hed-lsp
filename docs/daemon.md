@@ -225,6 +225,7 @@ More strings than the limit get 400 `BATCH_TOO_LARGE`.
 - `valid` is true when no issue has the level `error`.
   A string with only warnings is valid.
 - Each issue has `code`, the HED error code; `level`, `error` or `warning`; `message`; and `bounds`, the start and end character offsets in the string when the issue points at a part of it.
+  A message names a library tag without its prefix, as the validator writes it (`Nonexistent-tag` for `la:Nonexistent-tag`), while `bounds` cover the prefixed tag as written; an issue whose tag cannot be told apart from another occurrence of the same name has no `bounds`.
 - `issueCount` is the number of issues found, and `valid` counts all of them, even those left out of `issues`.
 - `truncated` is true when an issue was left out or a message was cut.
   A string with no issues is never truncated.
@@ -605,5 +606,4 @@ bun run compile && bun scripts/watch-releases.ts
   Moving it to a worker thread is the remedy if non-semantic latency suffers.
 - Concurrent requests are interleaved: a long batch yields between items, so requests share the thread and each takes longer.
   This is deliberate, because it keeps small requests responsive while a large one runs, and the caps on requests in flight bound the overload.
-- Some informational engine messages, such as a schema being loaded, are logged at level `error`, because the engine writes them to standard error.
 - The limits are starting values and have not yet been measured on the public host.

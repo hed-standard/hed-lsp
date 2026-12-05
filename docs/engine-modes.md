@@ -59,8 +59,10 @@ While a pause lasts, requests go to the local engine without touching the networ
 A `Retry-After` is honored up to 10 minutes.
 Pauses are kept per route, `/v1/validate` and `/v1/suggest`, and per schema for the schema reasons, so a refused suggestion request, such as one that meets a busy semantic queue or a semantic rate limit, never pauses validation.
 
-The language server sends the client one `hed/engineFallback` notification per session, with `url`, `reason`, and `message`, the first time the local engine answers in remote mode.
-The extension shows it in the status bar for a minute; clicking it opens the engine settings.
+The language server sends the client one notice per outage: one `hed/engineFallback` notification, with `url`, `reason`, and `message`, the first time the local engine answers in remote mode, and later failures of the same outage are in the log only.
+The outage ends when a whole remote call completes without falling back and the engine answered it over the network, never from the cache alone, and not when only some requests of a call were answered; the server then sends one `hed/engineRecovered` notification, with `url`, and the next failure is a new outage with its own notice.
+A change of the engine in effect (its mode or URL) also ends the outage, without a recovery notification: a failure of the new engine is a new outage.
+The extension's status bar indicator, which always shows the engine in use (from `hed/engineMode`), switches to `HED: <host> (local fallback)` on the fallback, and back to the remote text on the recovery, on a change of the engine in effect, or on a restart of the language server, the same moments at which the server starts its notices over; clicking it opens the engine settings.
 
 Inside a remote answer, a string the engine did not validate in full is validated locally: a string longer than the 4096 characters the daemon accepts, an item that failed on its own, or an item whose issues the daemon cut to its output limits.
 A suggestion query that is blank or longer than 512 characters, or that failed on its own, is answered locally too.

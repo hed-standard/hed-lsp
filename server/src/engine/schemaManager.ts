@@ -265,7 +265,7 @@ export class SchemaManager {
 	 */
 	private async loadSchema(normalizedVersion: string): Promise<Schemas> {
 		try {
-			log.error(`[HED] Loading schema: ${normalizedVersion}`);
+			log.info(`[HED] Loading schema: ${normalizedVersion}`);
 			return await buildSchemasFromVersion(normalizedVersion);
 		} catch (error) {
 			if (normalizedVersion === DEFAULT_HED_SCHEMA) {

@@ -40,8 +40,11 @@ interface Session {
 	connection: ReturnType<typeof createMessageConnection>;
 	home: string;
 	logs: string[];
+	/** The LSP message type of each log line, in the same order: 1 error, 2 warning, 3 info, 4 log. */
+	logTypes: number[];
 	published: PublishedDiagnostics[];
 	fallbacks: { url: string; reason: string; message: string }[];
+	recoveries: { url: string }[];
 	progress: { status: string }[];
 }
 
@@ -63,15 +66,29 @@ function startServer(options: { home?: string; configuration?: () => Record<stri
 		new StreamMessageReader(child.stdout!),
 		new StreamMessageWriter(child.stdin!),
 	);
-	const session: Session = { child, connection, home, logs: [], published: [], fallbacks: [], progress: [] };
-	connection.onNotification('window/logMessage', (params: { message: string }) => {
+	const session: Session = {
+		child,
+		connection,
+		home,
+		logs: [],
+		logTypes: [],
+		published: [],
+		fallbacks: [],
+		recoveries: [],
+		progress: [],
+	};
+	connection.onNotification('window/logMessage', (params: { type: number; message: string }) => {
 		session.logs.push(params.message);
+		session.logTypes.push(params.type);
 	});
 	connection.onNotification('textDocument/publishDiagnostics', (params: PublishedDiagnostics) => {
 		session.published.push(params);
 	});
 	connection.onNotification('hed/engineFallback', (params: Session['fallbacks'][number]) => {
 		session.fallbacks.push(params);
+	});
+	connection.onNotification('hed/engineRecovered', (params: { url: string }) => {
+		session.recoveries.push(params);
 	});
 	connection.onNotification('hed/modelProgress', (params: { status: string }) => {
 		session.progress.push(params);
@@ -177,10 +194,14 @@ interface Proxy {
 
 /**
  * A stand-in in front of the real daemon: request n (from 0) waits `delayMs(n)`, a request beyond
- * four in flight gets 503 OVERLOADED, as the daemon answers one client, and everything else is
- * forwarded to the daemon unchanged.
+ * four in flight, or any request n for which `failing(n)` is true, gets 503 OVERLOADED with `Retry-After:
+ * 1`, as the daemon answers one client, and everything else is forwarded to the daemon unchanged.
  */
-async function startProxy(target: string, delayMs: (n: number) => number): Promise<Proxy> {
+async function startProxy(
+	target: string,
+	delayMs: (n: number) => number,
+	failing: (n: number) => boolean = () => false,
+): Promise<Proxy> {
 	let inFlight = 0;
 	let peak = 0;
 	let count = 0;
@@ -194,7 +215,7 @@ async function startProxy(target: string, delayMs: (n: number) => number): Promi
 		const chunks: Buffer[] = [];
 		request.on('data', (piece: Buffer) => chunks.push(piece));
 		request.on('end', () => {
-			if (inFlight > 4) {
+			if (inFlight > 4 || failing(n)) {
 				response.writeHead(503, { 'Content-Type': 'application/json', 'Retry-After': '1' });
 				response.end(JSON.stringify({ apiVersion: '1.0', error: { code: 'OVERLOADED', message: 'busy' } }));
 				done();
@@ -306,7 +327,7 @@ describe('language server in remote mode, against the compiled daemon', () => {
 				session.logs.some((line) => line.includes(`[HED] engine ${refused}:`) && line.includes('local engine')),
 			).toBe(true);
 
-			// A second failing validation, after an edit, sends no second notification.
+			// A second failing validation in the same outage, after an edit, sends no second notification.
 			const fromEdit = session.published.length;
 			session.connection.sendNotification('textDocument/didChange', {
 				textDocument: { uri: DOCUMENTS[0].uri, version: 2 },
@@ -325,9 +346,27 @@ describe('language server in remote mode, against the compiled daemon', () => {
 			expect(semantic['button press'].length).toBeGreaterThan(0);
 			expect(session.logs.some((line) => line.includes('[HED Embeddings] Loading'))).toBe(false);
 
-			// Back to the daemon: remote again, no further notification.
+			expect(session.recoveries).toEqual([]);
+
+			// Back to the daemon: a change of the engine in effect ends the outage of the earlier engine
+			// on both sides (the extension drops its fallback state on the same change), so no recovery
+			// notification is owed.
 			expect(await configure(session, { mode: 'remote', url: daemonUrl })).toEqual(local);
 			expect(session.fallbacks).toHaveLength(1);
+			expect(session.recoveries).toEqual([]);
+			expect(await session.connection.sendRequest('hed/engineMode')).toEqual({ mode: 'remote', url: daemonUrl });
+
+			// A new engine that is down is a new outage, with its own notice, and so is the next one.
+			expect(await configure(session, { mode: 'remote', url: refused })).toEqual(local);
+			expect(session.fallbacks).toHaveLength(2);
+			const refusedToo = await refusedUrl();
+			expect(await configure(session, { mode: 'remote', url: refusedToo })).toEqual(local);
+			expect(session.fallbacks).toHaveLength(3);
+			expect(session.fallbacks[2]).toMatchObject({ url: refusedToo, reason: 'unreachable' });
+			// The same settings again change nothing, so the outage goes on without a new notice.
+			expect(await configure(session, { mode: 'remote', url: refusedToo })).toEqual(local);
+			expect(session.fallbacks).toHaveLength(3);
+			expect(session.recoveries).toEqual([]);
 		} finally {
 			await stopServer(session);
 		}
@@ -378,10 +417,134 @@ describe('language server in remote mode, against the compiled daemon', () => {
 			expect(cached.logs).toContain(
 				'[HED] Semantic search enabled, engine remote: completion uses the cached model, and nothing is downloaded',
 			);
+			// The same settings again: the state line is not repeated, but the new load the pull starts
+			// is logged, because each load that runs is.
+			await configure(cached, { mode: 'remote', url: daemonUrl }, { enableSemanticSearch: true }, []);
+			const retried = Date.now() + 30000;
+			while (cached.logs.filter((line) => line === '[HED] Cached model could not be loaded').length < 2) {
+				if (Date.now() > retried) {
+					throw new Error(`the retried load was not logged:\n${cached.logs.join('\n')}`);
+				}
+				await new Promise((resolve) => setTimeout(resolve, 50));
+			}
+			expect(
+				cached.logs.filter((line) => line.startsWith('[HED] Semantic search enabled, engine remote:')),
+			).toHaveLength(1);
 			expect(cached.logs.some((line) => line.includes('[HED Embeddings] Loading Qwen3-Embedding model'))).toBe(true);
 			expect(cached.progress.some((progress) => progress.status === 'downloading')).toBe(false);
 		} finally {
 			await stopServer(cached);
+		}
+	}, 120000);
+
+	it('logs the semantic search state once until it changes, and a schema load as information', async () => {
+		const session = startServer();
+		try {
+			await initialize(session);
+			const disabledRemote = '[HED] Semantic search disabled, engine remote';
+			for (let pull = 0; pull < 4; pull++) {
+				await configure(session, { mode: 'remote', url: daemonUrl }, {}, []);
+			}
+			await configure(session, undefined, {}, []);
+			await configure(session, undefined, {}, []);
+			const deadline = Date.now() + 10000;
+			while (!session.logs.includes('[HED] Semantic search disabled, engine local') && Date.now() < deadline) {
+				await new Promise((resolve) => setTimeout(resolve, 20));
+			}
+			expect(session.logs.filter((line) => line === disabledRemote)).toHaveLength(1);
+			expect(session.logs.filter((line) => line === '[HED] Semantic search disabled, engine local')).toHaveLength(1);
+
+			// A local validation loads its schema; the line is information, not an error.
+			const from = session.published.length;
+			openDocument(session, DOCUMENTS[0].uri, DOCUMENTS[0].languageId, fixtureText(DOCUMENTS[0].file));
+			await diagnosticsAfter(session, from, [DOCUMENTS[0].uri]);
+			const load = session.logs.findIndex((line) => line.startsWith('[HED] Loading schema: '));
+			expect(load).toBeGreaterThanOrEqual(0);
+			expect(session.logTypes[load]).not.toBe(1);
+		} finally {
+			await stopServer(session);
+		}
+	}, 120000);
+
+	it('sends the recovery only when the engine itself answers, never for results from the cache', async () => {
+		let failing = false;
+		let failAt = -1;
+		const proxy = await startProxy(
+			daemonUrl,
+			() => 0,
+			(n) => failing || n === failAt,
+		);
+		const session = startServer();
+		try {
+			await initialize(session);
+			session.connection.sendNotification('workspace/didChangeConfiguration', {
+				settings: {
+					hed: {
+						...defaultSettings,
+						schemaVersion: BUNDLED_WITH_LIBRARIES,
+						debounceMs: 10,
+						engine: { mode: 'remote', url: proxy.url },
+					},
+				},
+			});
+			const uri = 'file:///no-such-dataset/recovery_events.json';
+			const cached = JSON.stringify({ trial_type: { HED: { a: 'Sensory-event, Red' } } });
+			let version = 1;
+			const edit = async (text: string) => {
+				const from = session.published.length;
+				version++;
+				session.connection.sendNotification('textDocument/didChange', {
+					textDocument: { uri, version },
+					contentChanges: [{ text }],
+				});
+				await diagnosticsAfter(session, from, [uri]);
+			};
+			const from = session.published.length;
+			openDocument(session, uri, 'json', cached);
+			await diagnosticsAfter(session, from, [uri]);
+			expect(proxy.requests()).toBe(1);
+
+			// The engine fails for a new string: the one fallback notice.
+			failing = true;
+			await edit(JSON.stringify({ trial_type: { HED: { a: 'Sensory-event, Blue' } } }));
+			expect(session.fallbacks).toHaveLength(1);
+
+			// Back to strings the engine already answered: they come from the cache, which is no recovery.
+			await edit(cached);
+			expect(proxy.requests()).toBe(2);
+			expect(session.recoveries).toEqual([]);
+
+			// The engine answers a new string: now the recovery is sent.
+			failing = false;
+			await new Promise((resolve) => setTimeout(resolve, 1100));
+			await edit(JSON.stringify({ trial_type: { HED: { a: 'Sensory-event, Green' } } }));
+			expect(proxy.requests()).toBe(3);
+			expect(session.recoveries).toEqual([{ url: proxy.url }]);
+
+			// The recovery ended that outage: the next failure is a new one, with its own notice.
+			failing = true;
+			await edit(JSON.stringify({ trial_type: { HED: { a: 'Sensory-event, Yellow' } } }));
+			expect(session.fallbacks).toHaveLength(2);
+
+			// A call whose first request is answered and whose second fails falls back as a whole, and
+			// is no recovery.
+			failing = false;
+			await new Promise((resolve) => setTimeout(resolve, 1100));
+			failAt = proxy.requests() + 1;
+			const many = Object.fromEntries(Array.from({ length: 150 }, (_, index) => [`k${index}`, `Label/Chunk-${index}`]));
+			await edit(JSON.stringify({ trial_type: { HED: many } }));
+			expect(proxy.requests()).toBe(failAt + 1);
+			expect(session.recoveries).toHaveLength(1);
+			expect(session.fallbacks).toHaveLength(2);
+
+			// A whole call answered by the engine: the second recovery.
+			failAt = -1;
+			await new Promise((resolve) => setTimeout(resolve, 1100));
+			await edit(JSON.stringify({ trial_type: { HED: { a: 'Sensory-event, Purple' } } }));
+			expect(session.recoveries).toHaveLength(2);
+		} finally {
+			await stopServer(session);
+			await proxy.close();
 		}
 	}, 120000);
 
