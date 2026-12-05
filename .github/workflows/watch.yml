@@ -1,0 +1,324 @@
+name: Watch
+
+# Scheduled checks that open an issue without anyone looking (docs/daemon.md, "Monitoring"):
+# - health: every 6 hours, GET /v1/health of the public daemon; one open issue while it fails, closed when it passes.
+# - releases: every Monday 15:00 UTC, the hed-schemas releases against the static lists; a pull request that
+#   raises the static floor when every newer part loads, an issue naming the part when one does not.
+# Both use only the workflow token. No job that holds a write token installs packages or runs code of the
+# repository: release-check installs, builds, and loads schemas with read permissions, and release-publish
+# only checks its artifact and runs git and gh. The release jobs push only bot/schema-floor-* branches, never main.
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+    - cron: '0 15 * * 1'
+  workflow_dispatch:
+    inputs:
+      check:
+        description: Which check to run
+        type: choice
+        options: [health, releases, both]
+        default: health
+
+permissions: {}
+
+env:
+  DAEMON_URL: https://hedtools.org/hed-lsp
+  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+jobs:
+  health:
+    name: Public daemon health
+    if: ${{ github.repository == 'hed-standard/hed-lsp' && (github.event.schedule == '0 */6 * * *' || (github.event_name == 'workflow_dispatch' && inputs.check != 'releases')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # One health run at a time, scheduled or dispatched, so two runs cannot open two issues.
+    concurrency:
+      group: watch-health
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.3
+
+      # The script needs no dependencies. Exit status 1 is a failed check, 2 a broken script.
+      - name: Check /v1/health
+        id: check
+        run: |
+          set +e
+          bun scripts/watch-health.ts --url "$DAEMON_URL" > "$RUNNER_TEMP/health.md"
+          status=$?
+          set -e
+          tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/health.md"
+          if [ "$status" -gt 1 ]; then exit "$status"; fi
+          if [ "$status" -eq 1 ]; then echo "failed=true" >> "$GITHUB_OUTPUT"; else echo "failed=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Open, update, or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FAILED: ${{ steps.check.outputs.failed }}
+          TITLE: Public daemon health check failed
+        run: |
+          set -euo pipefail
+          number="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label operations --limit 100 \
+            --json number,title --jq '[.[] | select(.title == env.TITLE)][0].number // empty')"
+          { cat "$RUNNER_TEMP/health.md"; echo; echo "Run: $RUN_URL"; } > "$RUNNER_TEMP/body.md"
+          if [ "$FAILED" = true ]; then
+            if ! gh api "repos/$GITHUB_REPOSITORY/labels/operations" > /dev/null 2>&1; then
+              gh label create operations --repo "$GITHUB_REPOSITORY" --color 5319E7 \
+                --description "Operations, monitoring, and observability"
+            fi
+            if [ -z "$number" ]; then
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --label operations --body-file "$RUNNER_TEMP/body.md"
+              exit 0
+            fi
+            # Comment only when the set of reasons changed, or once a day while it stays the same; the red run
+            # still shows every failure. The key is the hidden health-reasons marker of the report.
+            key="$(sed -n 's/.*health-reasons: \([0-9a-f]*\).*/\1/p' "$RUNNER_TEMP/health.md")"
+            last="$( {
+              gh issue view "$number" --repo "$GITHUB_REPOSITORY" --json body,createdAt \
+                --jq '"\(.createdAt) \((.body | capture("health-reasons: (?<k>[0-9a-f]+)")? // {k: "none"}).k)"'
+              gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$number/comments?per_page=100" \
+                --jq '.[] | select(.body | test("health-reasons: [0-9a-f]+")) | "\(.created_at) \(.body | capture("health-reasons: (?<k>[0-9a-f]+)").k)"'
+            } | tail -n 1)"
+            age=$(( $(date -u +%s) - $(date -u -d "${last%% *}" +%s) ))
+            if [ "${last#* }" = "$key" ] && [ "$age" -lt 86400 ]; then
+              echo "The same failure was reported on #$number ${age} s ago; no new comment."
+            else
+              gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/body.md"
+            fi
+          elif [ -n "$number" ]; then
+            gh issue close "$number" --repo "$GITHUB_REPOSITORY" --reason completed --comment "$(cat "$RUNNER_TEMP/body.md")"
+          else
+            echo "The check passed and no issue is open."
+          fi
+
+      - name: Fail the run when the check failed
+        if: steps.check.outputs.failed == 'true'
+        run: exit 1
+
+  release-check:
+    name: hed-schemas releases (check)
+    if: ${{ github.repository == 'hed-standard/hed-lsp' && (github.event.schedule == '0 15 * * 1' || (github.event_name == 'workflow_dispatch' && inputs.check != 'health')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: watch-releases
+      cancel-in-progress: false
+    # Read only: this job runs package scripts (bun install) and the engine, so it holds no write token.
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      outcome: ${{ steps.check.outputs.outcome }}
+      suppressed: ${{ steps.check.outputs.suppressed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.3
+      - run: bun install --frozen-lockfile
+      - run: bun run compile
+
+      # A closed, unmerged raise pull request for the same lists suppresses the raise (see the script).
+      - name: List the closed pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr list --repo "$GITHUB_REPOSITORY" --state closed --base main --limit 200 \
+            --json number,headRefName,mergedAt,body,isCrossRepository,author > "$RUNNER_TEMP/closed.json"
+
+      # Exit status 0 is current or raise, 1 a part that does not load, anything else a broken run. The outcome
+      # must be one of the three and agree with the status, or the step fails.
+      - name: Compare releases and load the newer parts
+        id: check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          set +e
+          bun scripts/watch-releases.ts --apply --closed "$RUNNER_TEMP/closed.json" \
+            --body "$RUNNER_TEMP/out/releases.md" > "$RUNNER_TEMP/out/releases.json"
+          status=$?
+          set -e
+          { echo '### hed-schemas releases'; echo; echo '```json'; cat "$RUNNER_TEMP/out/releases.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -gt 1 ]; then echo "::error::watch-releases.ts exited $status"; exit "$status"; fi
+          outcome="$(jq -er '.outcome | select(test("^(current|raise|fail)$"))' "$RUNNER_TEMP/out/releases.json")"
+          if { [ "$status" -eq 1 ] && [ "$outcome" != fail ]; } || { [ "$status" -eq 0 ] && [ "$outcome" = fail ]; }; then
+            echo "::error::exit status $status does not match outcome $outcome"
+            exit 1
+          fi
+          echo "outcome=$outcome" >> "$GITHUB_OUTPUT"
+          echo "suppressed=$(jq -r '.suppressedBy // ""' "$RUNNER_TEMP/out/releases.json")" >> "$GITHUB_OUTPUT"
+          jq -r '.unlisted[] | "::notice::Released but not in the static lists: \(.)"' "$RUNNER_TEMP/out/releases.json"
+          if [ "$(jq -r .applied "$RUNNER_TEMP/out/releases.json")" = true ]; then
+            for file in server/src/daemon/config.ts server/src/engine/schemaManager.ts server/src/__tests__/daemonConfig.test.ts; do
+              mkdir -p "$RUNNER_TEMP/out/files/$(dirname "$file")"
+              cp "$file" "$RUNNER_TEMP/out/files/$file"
+            done
+          fi
+
+      - name: Keep the result for the publish job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: watch-releases
+          path: ${{ runner.temp }}/out/
+          retention-days: 7
+
+      # On another branch nothing is published, so a part that does not load fails the run here.
+      - name: Fail a dry run when a release does not load
+        if: steps.check.outputs.outcome == 'fail' && github.ref != 'refs/heads/main'
+        run: exit 1
+
+  release-publish:
+    name: hed-schemas releases (publish)
+    needs: release-check
+    # Only from main, so a dispatch on another branch is a dry run that changes nothing.
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: watch-releases-publish
+      cancel-in-progress: false
+    # Write permissions, so this job installs nothing and runs no code of the repository: git, gh, and jq only.
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    env:
+      OUTCOME: ${{ needs.release-check.outputs.outcome }}
+      SUPPRESSED: ${{ needs.release-check.outputs.suppressed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: watch-releases
+          path: ${{ runner.temp }}/out
+
+      # The artifact may hold only the report and the three list files; anything else stops the job.
+      - name: Check the artifact
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/out"
+          find . -type f | sort > "$RUNNER_TEMP/artifact.txt"
+          cat "$RUNNER_TEMP/artifact.txt"
+          if grep -vxE '\./(releases\.json|releases\.md|files/server/src/daemon/config\.ts|files/server/src/engine/schemaManager\.ts|files/server/src/__tests__/daemonConfig\.test\.ts)' "$RUNNER_TEMP/artifact.txt"; then
+            echo "::error::the artifact holds a file outside the allowed paths"
+            exit 1
+          fi
+          test "$(jq -r .outcome releases.json)" = "$OUTCOME"
+
+      # Only a pull request the workflow opened counts: from a branch of this repository, by the workflow token.
+      # A fork can name its branch bot/schema-floor-* too.
+      - name: Find an open raise pull request
+        id: open
+        if: env.OUTCOME == 'raise' && env.SUPPRESSED == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          { echo; echo "Run: $RUN_URL"; } >> "$RUNNER_TEMP/out/releases.md"
+          number="$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --base main --limit 100 \
+            --json number,headRefName,isCrossRepository,author \
+            --jq '[.[] | select((.headRefName | startswith("bot/schema-floor-")) and .isCrossRepository == false and .author.login == "app/github-actions")][0].number // empty')"
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      - name: Comment on the open raise pull request
+        if: steps.open.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ steps.open.outputs.number }}
+        run: gh pr comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/out/releases.md"
+
+      - name: Apply the raise
+        if: steps.open.outcome == 'success' && steps.open.outputs.number == ''
+        run: cp -R "$RUNNER_TEMP/out/files/." .
+
+      # At least one file changed, each one a modified, tracked list file: a standard-only raise leaves
+      # schemaManager.ts as it is. An untracked file or any other path stops the job.
+      - name: Check the changed files
+        if: steps.open.outcome == 'success' && steps.open.outputs.number == ''
+        run: |
+          set -euo pipefail
+          allowed=' server/src/daemon/config.ts server/src/engine/schemaManager.ts server/src/__tests__/daemonConfig.test.ts '
+          status="$(git status --porcelain --untracked-files=all)"
+          if [ -z "$status" ]; then
+            echo "::error::the raise changes no file"
+            exit 1
+          fi
+          while IFS= read -r line; do
+            code="${line:0:2}"
+            file="${line:3}"
+            if [ "$code" != ' M' ]; then
+              echo "::error::not a modified list file: $line"
+              exit 1
+            fi
+            case "$allowed" in
+              *" $file "*) echo "changed: $file" ;;
+              *) echo "::error::the raise changes a file outside the three lists: $file"; exit 1 ;;
+            esac
+          done <<< "$status"
+
+      - name: Open the pull request that raises the floor
+        if: steps.open.outcome == 'success' && steps.open.outputs.number == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          branch="bot/schema-floor-$(date -u +%Y-%m-%d)"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch --create "$branch"
+          git add --update -- server/src/daemon/config.ts server/src/engine/schemaManager.ts server/src/__tests__/daemonConfig.test.ts
+          git commit --message "Raise the static schema floor to the current hed-schemas releases"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$branch"
+          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
+            --title "Raise the static schema floor to the current hed-schemas releases" --body-file "$RUNNER_TEMP/out/releases.md"
+
+      - name: Say why no pull request opens
+        if: env.OUTCOME == 'raise' && env.SUPPRESSED != ''
+        run: |
+          echo "A person closed #$SUPPRESSED, which proposed the same lists; nothing to do until a newer release."
+
+      # A suppressed raise loaded nothing, so it says nothing about the issue.
+      - name: Open, update, or close the issue
+        if: env.SUPPRESSED == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: A hed-schemas release does not load
+        run: |
+          set -euo pipefail
+          number="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label operations --limit 100 \
+            --json number,title --jq '[.[] | select(.title == env.TITLE)][0].number // empty')"
+          if [ "$OUTCOME" = fail ]; then
+            { cat "$RUNNER_TEMP/out/releases.md"; echo; echo "Run: $RUN_URL"; } > "$RUNNER_TEMP/body.md"
+            if ! gh api "repos/$GITHUB_REPOSITORY/labels/operations" > /dev/null 2>&1; then
+              gh label create operations --repo "$GITHUB_REPOSITORY" --color 5319E7 \
+                --description "Operations, monitoring, and observability"
+            fi
+            if [ -z "$number" ]; then
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --label operations --body-file "$RUNNER_TEMP/body.md"
+            else
+              gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/body.md"
+            fi
+          elif [ -n "$number" ]; then
+            gh issue close "$number" --repo "$GITHUB_REPOSITORY" --reason completed \
+              --comment "Every newer release loads now (outcome: $OUTCOME). Run: $RUN_URL"
+          fi
+
+      - name: Fail the run when a release does not load
+        if: env.OUTCOME == 'fail'
+        run: exit 1

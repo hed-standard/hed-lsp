@@ -546,6 +546,46 @@ These shares were measured against a local daemon with `node out/daemon/loadTest
 `--reach-check` measures this before the run: it sends every corpus query as a suggest request with semantic search off and `top` set to `--semantic-top`, and adds a `reach` object to the report with the number of queries answered, the number below `top`, and their share.
 The check sends as one extra client address, so it does not spend the rate budget of the clients of the run.
 
+## Monitoring
+
+The `Watch` workflow (`.github/workflows/watch.yml`) runs two checks on a schedule, and either one by hand from the Actions tab (`workflow_dispatch`, input `check`).
+Both use only the workflow token, and each job stops after 10 minutes.
+Each check runs one at a time (job concurrency groups `watch-health`, `watch-releases`, and `watch-releases-publish`; a running job is never cancelled, and a newer queued run replaces a waiting one), so a scheduled and a dispatched run cannot open two issues or push the same branch.
+
+**Health of the public daemon**, every 6 hours: `scripts/watch-health.ts` asks `https://hedtools.org/hed-lsp/v1/health`.
+The check fails when the daemon does not answer 200 within 15 seconds (a redirect is not followed), the body is not a JSON object, `status` is not `ok`, or `schemas.degraded` is not empty.
+It also fails when `schemas.lastError` is not null or `schemas.checkedAt` is more than 48 hours old;
+a null `checkedAt` fails only when `schemas.source` is `auto`, and a daemon that reports neither field is not judged on them.
+On a failure the job opens one issue, "Public daemon health check failed", with the label `operations` (created if missing), and the run fails.
+While that issue is open, the job comments on it only when the set of reasons changes, or once a day while it stays the same;
+the report carries a hidden `health-reasons` key for this, and every failed run is still red.
+A later run that passes closes the issue with a comment.
+
+**New hed-schemas releases**, every Monday at 15:00 UTC: `scripts/watch-releases.ts` lists the released parts with one request to the GitHub tree of hed-schemas and compares them with `DEFAULT_SCHEMAS` and `LIBRARY_SCHEMAS`.
+A newer standard version of the same major version, or a newer release of a listed library with the same major version, is loaded with the built engine and must validate `Sensory-event`, and then so must each new entry of the raised list.
+A new major version, of the standard or of a library, and a library that is not listed are reported in the run summary and change nothing.
+When every newer part loads, the job opens one pull request into `main` from a `bot/schema-floor-<date>` branch that raises the lists, and the pinned copy in `daemonConfig.test.ts`, the way they were raised for SCORE 2.2.0 and LANG 1.2.0;
+if such a pull request is already open, it comments there instead.
+If a person closed a raise pull request for the same lists without merging it, no new one is opened until a newer release changes the lists, and the issue below is left as it is, since nothing was loaded.
+Only a pull request the workflow opened counts for both: from a branch of this repository and by `app/github-actions`, because a fork can name its branch `bot/schema-floor-*` too.
+`DEFAULT_SCHEMA`, the engine default, the documentation, and the changelog are left for the person who merges it.
+A pull request opened with the workflow token does not start CI, so close and reopen it to run the checks.
+When a part does not load, the job opens one issue, "A hed-schemas release does not load", with the label `operations`, naming the part and its load error, and the run fails;
+a later run in which every newer part loads closes it.
+When the tree request itself fails, for example on a rate limit, or the script stops for any other reason, the run fails with no issue and no pull request; the red run in the Actions tab is the only signal.
+
+The release check runs in two jobs, so that third-party package scripts never run in a job that holds a write token.
+`release-check` has read permissions only: it installs, builds, compares, loads, and uploads the report and the rewritten list files as an artifact.
+`release-publish` has the write permissions and runs no code of the repository: it checks that the artifact holds only those files and that the raise modifies at least one of the three list files and nothing else (a raise of the standard version alone leaves `schemaManager.ts` as it is), then opens the pull request or the issue with git and gh.
+It never pushes to `main`, and runs only on `main`, so a run started by hand on another branch only reports.
+
+Run the checks locally:
+
+```bash
+bun scripts/watch-health.ts --url https://hedtools.org/hed-lsp
+bun run compile && bun scripts/watch-releases.ts
+```
+
 ## Known limits
 
 - The bounded discard of an unread body protects clients that keep the connection alive.
