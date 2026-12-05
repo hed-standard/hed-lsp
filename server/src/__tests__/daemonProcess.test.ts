@@ -245,6 +245,15 @@ describe('the hed-lsp-daemon command', () => {
 });
 
 describe('the language server', () => {
+	/**
+	 * Whether a loaded module belongs to the language server library (vscode-languageserver and the
+	 * vscode-jsonrpc and protocol packages it loads). Matched by package directory, not by the word
+	 * alone, so a checkout whose path contains "vscode" does not count.
+	 */
+	function isLanguageServerModule(file: string): boolean {
+		return file.includes(`node_modules${path.sep}vscode-`);
+	}
+
 	/** The paths of the modules that a child process has loaded after running `script`. */
 	function loadedModules(script: string): { status: number | null; modules: string[]; stderr: string } {
 		const result = spawnSync(process.execPath, ['-e', script], {
@@ -277,7 +286,7 @@ describe('the language server', () => {
 		// The child exits by itself, so importing main.js did not start a daemon.
 		expect(status, stderr).toBe(0);
 		expect(modules.some((file) => file.endsWith(path.join('engine', 'index.js')))).toBe(true);
-		expect(modules.filter((file) => file.includes('vscode'))).toEqual([]);
+		expect(modules.filter(isLanguageServerModule)).toEqual([]);
 		expect(modules.some((file) => file.endsWith(path.join('out', 'server.js')))).toBe(false);
 	}, 90000);
 
@@ -291,7 +300,7 @@ describe('the language server', () => {
 		const { status, modules, stderr } = loadedModules(script);
 
 		expect(status, stderr).toBe(0);
-		expect(modules.some((file) => file.includes('vscode-languageserver'))).toBe(true);
+		expect(modules.some(isLanguageServerModule)).toBe(true);
 	}, 90000);
 });
 
