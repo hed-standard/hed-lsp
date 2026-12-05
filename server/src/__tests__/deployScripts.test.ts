@@ -366,8 +366,9 @@ describe('deploy.sh settings check', () => {
 	 * Run the program of the settings check that `deploy.sh --dry-run` prints: the same JavaScript, the same
 	 * env file, and the same overrides, in the server directory of this checkout in place of /app/server in
 	 * the image, against the compiled daemon. Docker is not involved; the env file is read as Docker reads it.
+	 * `cwd` replaces the server directory, to run the check against the configuration of another image.
 	 */
-	async function check(dir: string) {
+	async function check(dir: string, cwd = server) {
 		const dry = await bash(script, ['--dry-run', IMAGE_ID], envFor(dir));
 		const line = dry.stdout.split('\n').find((candidate) => candidate.startsWith('+ docker run --rm --network none '));
 		expect(line, dry.stdout + dry.stderr).toBeDefined();
@@ -377,15 +378,35 @@ describe('deploy.sh settings check', () => {
 			[...(line ?? '').matchAll(/ -e (HED_LSP_[A-Z_]+)=(\S+)/g)].map((match) => [match[1], match[2]]),
 		);
 		expect(overrides).toEqual({ HED_LSP_TRUSTED_PROXIES: '172.30.56.1' });
-		expect(fs.existsSync(path.join(server, 'out', 'daemon', 'config.js')), 'run bun run compile first').toBe(true);
+		expect(fs.existsSync(path.join(cwd, 'out', 'daemon', 'config.js')), 'run bun run compile first').toBe(true);
 		const env = {
 			PATH: process.env.PATH ?? '',
 			...imageEnv,
 			...dockerEnvFile(fs.readFileSync(path.join(dir, 'hed-lsp.env'), 'utf-8')),
 			...overrides,
 		};
-		return run(process.execPath, ['-e', snippet ?? ''], env, 30_000, server);
+		return run(process.execPath, ['-e', snippet ?? ''], env, 30_000, cwd);
 	}
+
+	it('refuses HED_LSP_SCHEMAS=auto for an image older than auto mode, and accepts a list there', async () => {
+		// The configuration module of an image built before auto mode, reduced to what its parser returns for
+		// these settings: "auto" is a schema like any other, and there is no schemaSource. The image is not
+		// here, so this file stands in for its out/daemon/config.js; the program under test is the check.
+		const older = tempDir('hed-lsp-older-image-');
+		fs.mkdirSync(path.join(older, 'out', 'daemon'), { recursive: true });
+		fs.writeFileSync(
+			path.join(older, 'out', 'daemon', 'config.js'),
+			'exports.loadConfig = () => ({ schemas: [process.env.HED_LSP_SCHEMAS], defaultSchema: process.env.HED_LSP_DEFAULT_SCHEMA });\n',
+		);
+
+		const refused = await check(stateDir(), older);
+		const listed = await check(stateDir('HED_LSP_SCHEMAS=8.4.0;8.3.0\nHED_LSP_DEFAULT_SCHEMA=8.4.0\n'), older);
+
+		expect(refused.code).toBe(1);
+		expect(refused.stderr.trim()).toContain('HED_LSP_SCHEMAS=auto needs an image with auto mode');
+		expect(refused.stderr.trim().split('\n')).toHaveLength(1);
+		expect(listed).toEqual({ code: 0, stdout: '', stderr: '' });
+	});
 
 	it('accepts the template as it ships, and a semantic-on file', async () => {
 		const shipped = await check(stateDir());
@@ -445,14 +466,15 @@ describe('hed-lsp.env.example', () => {
 		.filter((line) => /^HED_LSP_[A-Z0-9_]+=/.test(line))
 		.map((line) => line.split('=') as [string, string]);
 
-	it('lists documented daemon settings with their defaults, so a fresh copy changes nothing', () => {
+	it('lists documented daemon settings with their defaults, except the schemas in auto mode', () => {
 		const daemonSettings = settings.filter(([name]) => name !== 'HED_LSP_IMAGE_ID');
 		const fromFile = loadConfig(Object.fromEntries(daemonSettings));
 		const defaults = loadConfig({});
 		const documented = fs.readFileSync(path.join(ROOT, 'docs', 'daemon.md'), 'utf-8');
 
 		// The image turns the download off with HED_LSP_MODEL_DOWNLOAD=0; the program's own default is on.
-		expect(fromFile).toEqual({ ...defaults, modelDownload: false });
+		// The host serves released schemas (HED_LSP_SCHEMAS=auto) with a default that follows them.
+		expect(fromFile).toEqual({ ...defaults, modelDownload: false, schemaSource: 'auto', defaultSchemaAuto: true });
 		expect(daemonSettings.length).toBeGreaterThanOrEqual(10);
 		for (const [name] of daemonSettings) {
 			expect(documented, name).toContain(`\`${name.replace('HED_LSP_', '')}\``);

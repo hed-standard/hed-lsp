@@ -120,14 +120,14 @@ bun link --global  # Makes hed-suggest available in PATH
 ```bash
 # Basic usage
 hed-suggest "button press"
-# Button, Response-button, Mouse-button, Press, Push
+# Mouse-button, Press, Push, Press-foot, Push-button
 
 # Multiple queries
 hed-suggest "button" "stimulus" "response"
 
 # JSON output for programmatic use
 hed-suggest --json "button press" "visual flash"
-# {"button press": ["Button", ...], "visual flash": ["Flash", ...]}
+# {"button press": ["Mouse-button", ...], "visual flash": ["Flickering", ...]}
 
 # Limit results
 hed-suggest --top 5 "stimulus"

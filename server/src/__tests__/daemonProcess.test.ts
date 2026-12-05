@@ -50,6 +50,7 @@ describe('an invalid configuration', () => {
 		['HED_LSP_DEFAULT_SCHEMA', '9.9.9'],
 		['HED_LSP_SEMANTIC', 'maybe'],
 		['HED_LSP_HEADERS_TIMEOUT_MS', '999999'],
+		['HED_LSP_SCHEMA_REFRESH_HOURS', '0'],
 	])('exits 2 and names %s for the value "%s", without listening', async (variable, value) => {
 		const proc = launch({ [variable]: value });
 

@@ -140,12 +140,27 @@ export type HealthStatus = 'starting' | 'ok' | 'degraded';
 export type SemanticState = 'disabled' | 'loading' | 'ready' | 'unavailable';
 export type SchemaStatus = 'loading' | 'loaded' | 'failed';
 
+/**
+ * Where the served schemas come from, added in 1.0 without changing a field that was there. `source`
+ * is `static` when only the configured list is served, and `auto` when released parts are served as
+ * well. `checkedAt` is when the released parts were last discovered, an ISO 8601 time, or null.
+ * `lastError` joins every current problem with "; ": the last discovery when it failed, each part
+ * refused by its canary, and why the default did not advance; null when there is none. `released`
+ * is the discovered parts, empty in static mode.
+ */
+export interface ReleaseStatus {
+	source: 'static' | 'auto';
+	checkedAt: string | null;
+	lastError: string | null;
+	released: string[];
+}
+
 export interface HealthResponse {
 	apiVersion: typeof API_VERSION;
 	status: HealthStatus;
 	version: string;
 	commit: string;
-	schemas: { default: string; degraded: string[] };
+	schemas: { default: string; degraded: string[] } & ReleaseStatus;
 	semantic: { state: SemanticState; failures: number; index: string };
 	uptimeSeconds: number;
 }
@@ -159,11 +174,11 @@ export interface SchemaListing {
 	retryAfterSeconds?: number;
 }
 
-export interface SchemasResponse {
+export type SchemasResponse = {
 	apiVersion: typeof API_VERSION;
 	default: string;
 	schemas: SchemaListing[];
-}
+} & ReleaseStatus;
 
 export interface SchemaUsed {
 	requested: string;
