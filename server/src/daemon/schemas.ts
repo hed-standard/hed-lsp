@@ -7,14 +7,15 @@
  * In auto mode (`HED_LSP_SCHEMAS=auto`) the allowlist is the static list, preloaded and pinned, and
  * any other spec made of released parts is accepted by the rules of `acceptanceRefusal`. Such a spec
  * is loaded on demand into a least-recently-used set of at most MAX_SCHEMAS specs; a spec that a
- * request is using is never evicted. A part outside the static list is served only after it has
- * passed its canary (`runCanary`), and a part that fails stays refused. With `DEFAULT_SCHEMA=auto`
- * the default moves to the newest promoted standard version of its major.
+ * request is using is never evicted, and loads of all clients together are held to
+ * MAX_LOADS_PER_MINUTE. A part outside the static list is served only after it has passed its canary
+ * (`runCanary`); a part that fails stays refused until the next successful discovery. With
+ * `DEFAULT_SCHEMA=auto` the default moves to the newest promoted standard version of its major.
  */
 
 import { schemaManager, schemaVersionUsed } from '../engine/index.js';
 import { type DaemonConfig, MAX_SCHEMA_SPEC_CHARS, parseSchemaSpec, schemaSpecTooLong } from './config.js';
-import { monotonicNow } from './limits.js';
+import { monotonicNow, TokenBucket } from './limits.js';
 import { errorDetail, type Logger } from './log.js';
 import { ApiError, type ReleaseStatus, type SchemaListing, type SchemaStatus } from './protocol.js';
 import {
@@ -67,8 +68,18 @@ export interface SchemaRegistryOptions {
 	releases?: ReleaseSource;
 }
 
-type RegistryConfig = Pick<DaemonConfig, 'schemas' | 'defaultSchema' | 'schemaLoadTimeoutMs'> &
-	Partial<Pick<DaemonConfig, 'schemaSource' | 'defaultSchemaAuto' | 'maxSchemas' | 'maxLibraries' | 'schemaLoadCost'>>;
+type BaseRegistryConfig = Pick<DaemonConfig, 'schemas' | 'defaultSchema' | 'schemaLoadTimeoutMs'>;
+
+/** The settings auto mode needs, which a static registry does without. */
+type AutoSettings = Pick<
+	DaemonConfig,
+	'defaultSchemaAuto' | 'maxSchemas' | 'maxLibraries' | 'schemaLoadCost' | 'maxLoadsPerMinute'
+>;
+
+/** A static registry needs only the allowlist; an auto one needs every setting of auto mode. */
+export type RegistryConfig =
+	| (BaseRegistryConfig & { schemaSource?: 'static' })
+	| (BaseRegistryConfig & { schemaSource: 'auto' } & AutoSettings);
 
 /** Specs refused when they loaded, kept so they are not loaded again; the oldest goes past this many. */
 const MAX_REFUSED_SPECS = 256;
@@ -139,7 +150,11 @@ export class SchemaRegistry {
 	private readonly canaries = new Map<string, Promise<void>>();
 	/** Specs refused when they loaded, with the reason, oldest first. */
 	private readonly refusedSpecs = new Map<string, string>();
-	private lastCanaryError: string | null = null;
+	/** Why the default did not move to a newer version, until it moves. */
+	private defaultError: string | null = null;
+	/** On-demand loads of all clients together, so no client can keep the daemon parsing schemas. */
+	private readonly loadBudget: TokenBucket | null;
+	private readonly settings: AutoSettings | null;
 	private currentDefault: string;
 	private advancing: Promise<void> | null = null;
 	private defaultDone = false;
@@ -153,8 +168,12 @@ export class SchemaRegistry {
 	) {
 		this.now = options.now ?? monotonicNow;
 		this.logger = options.logger;
-		this.auto = config.schemaSource === 'auto';
+		this.settings = config.schemaSource === 'auto' ? config : null;
+		this.auto = this.settings !== null;
 		this.releases = this.auto ? options.releases : undefined;
+		this.loadBudget = this.settings
+			? new TokenBucket(this.settings.maxLoadsPerMinute / 60, this.settings.maxLoadsPerMinute, this.now())
+			: null;
 		this.initialDefault = config.defaultSchema;
 		this.currentDefault = config.defaultSchema;
 		this.defaultSettled = new Promise<void>((resolve) => {
@@ -231,25 +250,26 @@ export class SchemaRegistry {
 		if (spec !== undefined) {
 			return spec;
 		}
-		if (!this.auto) {
+		if (!this.settings) {
 			throw this.unknownSchema();
 		}
 		if (this.entries.has(parsed.key)) {
 			// Loaded or loading already, such as a default that moved: its parts were accepted then.
 			return parsed.key;
 		}
-		const reason = this.refusedSpecs.get(parsed.key) ?? acceptanceRefusal(parsed.key.split(','), this.rules);
+		const reason =
+			this.refusedSpecs.get(parsed.key) ?? acceptanceRefusal(parsed.key.split(','), this.rules(this.settings));
 		if (reason !== null) {
 			throw this.unknownSchema(reason);
 		}
 		return parsed.key;
 	}
 
-	private get rules(): AcceptanceRules {
+	private rules(settings: AutoSettings): AcceptanceRules {
 		return {
 			isKnown: (name) => this.staticParts.has(name) || (this.releases?.parts.includes(name) ?? false),
 			refusal: (name) => this.canaryFailed.get(name) ?? null,
-			maxLibraries: this.config.maxLibraries ?? 4,
+			maxLibraries: settings.maxLibraries,
 		};
 	}
 
@@ -265,16 +285,47 @@ export class SchemaRegistry {
 	}
 
 	/**
-	 * The units a request for `spec` is charged on top of its items: SCHEMA_LOAD_COST when the spec is
-	 * outside the static list and not loaded, so a request that makes the daemon load a schema pays
-	 * for it, and nothing otherwise. Always nothing in static mode.
+	 * Whether a request for `spec` would start a load: the spec is outside the static list, and it is
+	 * neither loaded, nor loading, nor failed and waiting out its backoff. Never in static mode.
 	 */
-	loadCost(spec: string): number {
+	private startsLoad(spec: string): boolean {
 		if (!this.auto) {
-			return 0;
+			return false;
 		}
 		const entry = this.entries.get(spec);
-		return entry && (entry.pinned || entry.status === 'loaded') ? 0 : (this.config.schemaLoadCost ?? 0);
+		if (!entry) {
+			return true;
+		}
+		if (entry.pinned || entry.status === 'loaded' || entry.inFlight) {
+			return false;
+		}
+		return !(entry.status === 'failed' && entry.nextRetryAt > this.now());
+	}
+
+	/**
+	 * The units a request for `spec` is charged on top of its items: SCHEMA_LOAD_COST when the request
+	 * would start a load (see `startsLoad`), so a request that makes the daemon load a schema pays for
+	 * it, and nothing otherwise. A request that waits for a load already running, or that is refused
+	 * by a backoff, pays nothing for it. Always nothing in static mode.
+	 */
+	loadCost(spec: string): number {
+		return this.settings && this.startsLoad(spec) ? this.settings.schemaLoadCost : 0;
+	}
+
+	/**
+	 * Refuse a request whose spec would start a load when the loads of all clients together have spent
+	 * MAX_LOADS_PER_MINUTE, with SCHEMA_UNAVAILABLE and the wait. Takes nothing: the load takes its
+	 * share when it starts. Call it before the request is charged, so a refused request pays only
+	 * what it paid at the door.
+	 */
+	assertLoadBudget(spec: string): void {
+		if (!this.loadBudget || !this.startsLoad(spec)) {
+			return;
+		}
+		const room = this.loadBudget.check(1, this.now());
+		if (!room.allowed) {
+			throw this.unavailable(room.retryAfterSeconds);
+		}
 	}
 
 	/**
@@ -330,6 +381,12 @@ export class SchemaRegistry {
 		if (entry.status === 'failed' && waitMs > 0) {
 			return Promise.reject(this.unavailable(Math.ceil(waitMs / 1000)));
 		}
+		if (!entry.pinned && this.loadBudget) {
+			const taken = this.loadBudget.take(1, this.now());
+			if (!taken.allowed) {
+				return Promise.reject(this.unavailable(taken.retryAfterSeconds));
+			}
+		}
 		return this.attempt(entry);
 	}
 
@@ -379,7 +436,9 @@ export class SchemaRegistry {
 		if (!this.auto) {
 			return { source: 'static', checkedAt: null, lastError: null, released: [] };
 		}
-		const errors = [this.releases?.lastError ?? null, this.lastCanaryError].filter((error) => error !== null);
+		const errors = [this.releases?.lastError ?? null, ...this.canaryFailed.values(), this.defaultError].filter(
+			(error) => error !== null,
+		);
 		return {
 			source: 'auto',
 			checkedAt: this.releases?.checkedAt ?? null,
@@ -396,7 +455,7 @@ export class SchemaRegistry {
 	 * never rejects; call it after each discovery.
 	 */
 	advanceDefault(): Promise<void> {
-		if (!this.auto || !this.config.defaultSchemaAuto) {
+		if (!this.settings?.defaultSchemaAuto) {
 			return Promise.resolve();
 		}
 		if (!this.advancing) {
@@ -422,8 +481,12 @@ export class SchemaRegistry {
 		}
 		try {
 			await this.promote(newest);
-		} catch {
-			// The failure is recorded and logged by promote; the default stays.
+		} catch (error) {
+			// A failed canary is recorded and logged by promote and named in lastError on its own; a load
+			// that failed is not, so it is recorded here. Either way the default stays.
+			if (!(error instanceof CanaryFailure)) {
+				this.defaultNotAdvanced(current, newest, error);
+			}
 			return;
 		}
 		const target = nextDefault(current, this.promoted);
@@ -439,11 +502,7 @@ export class SchemaRegistry {
 			await this.ensure(target);
 		} catch (error) {
 			entry.pinned = wasPinned;
-			this.logger?.error('the new default schema did not load; the default stays', {
-				from: current,
-				to: target,
-				...errorDetail(error),
-			});
+			this.defaultNotAdvanced(current, target, error);
 			this.trim();
 			return;
 		}
@@ -452,8 +511,25 @@ export class SchemaRegistry {
 			previous.pinned = false;
 		}
 		this.currentDefault = target;
+		this.defaultError = null;
 		this.logger?.info('default schema moved', { from: current, to: target });
 		this.trim();
+	}
+
+	/** Record and log that the default could not move to `to`, until a later move succeeds. */
+	private defaultNotAdvanced(from: string, to: string, error: unknown): void {
+		const detail = error instanceof ApiError ? error.code : error instanceof Error ? error.message : String(error);
+		this.defaultError = `default not advanced from ${from} to ${to}: ${detail}`;
+		this.logger?.error('default not advanced', { from, to, ...errorDetail(error) });
+	}
+
+	/**
+	 * Call after each discovery that succeeds. Parts that failed their canary are forgiven, so each is
+	 * tried once more on its next use, with its file fetched again, and the default may advance.
+	 */
+	releasesDiscovered(): Promise<void> {
+		this.canaryFailed.clear();
+		return this.advanceDefault();
 	}
 
 	/**
@@ -482,7 +558,8 @@ export class SchemaRegistry {
 					(error: unknown) => {
 						if (error instanceof CanaryFailure) {
 							this.canaryFailed.set(part, error.message);
-							this.lastCanaryError = error.message;
+							// The file may be what is wrong, so it is fetched again when the part is next tried.
+							schemaManager.forgetDownload(part);
 							this.logger?.error('schema part failed its canary and is not served', { part, detail: error.message });
 						}
 						throw error;
@@ -542,9 +619,15 @@ export class SchemaRegistry {
 	}
 
 	private markFailed(entry: Entry, error: unknown): ApiError {
-		const refusal = error instanceof CanaryFailure ? error.message : mergeRefusal(error);
+		if (error instanceof CanaryFailure && !entry.pinned) {
+			// The part is refused, by canaryFailed, until the next discovery; the entry goes.
+			this.entries.delete(entry.spec);
+			schemaManager.evict(entry.spec);
+			return this.unknownSchema(error.message);
+		}
+		const refusal = mergeRefusal(error);
 		if (refusal !== null && !entry.pinned) {
-			// Not a passing failure: the spec is refused for good, and its entry goes.
+			// Parts that cannot merge never will: the spec is refused for good, and its entry goes.
 			this.refuse(entry.spec, refusal);
 			return this.unknownSchema(refusal);
 		}
@@ -585,11 +668,11 @@ export class SchemaRegistry {
 	 * until those finish; each of them trims again when it does.
 	 */
 	private trim(): void {
-		if (!this.auto) {
+		if (!this.settings) {
 			return;
 		}
 		const unpinned = [...this.entries.values()].filter((entry) => !entry.pinned);
-		let excess = unpinned.length - (this.config.maxSchemas ?? Number.POSITIVE_INFINITY);
+		let excess = unpinned.length - this.settings.maxSchemas;
 		for (const entry of unpinned) {
 			if (excess <= 0) {
 				break;

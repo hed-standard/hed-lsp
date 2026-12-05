@@ -10,7 +10,7 @@ import * as path from 'node:path';
 import type { Schema, Schemas } from 'hed-validator';
 import { buildSchemasFromVersion } from 'hed-validator';
 import { log } from './log.js';
-import { installSchemaFileCache } from './schemaFileCache.js';
+import { installSchemaFileCache, removeCachedPart } from './schemaFileCache.js';
 import { DEFAULT_HED_SCHEMA, FALLBACK_HED_SCHEMA } from './schemaVersion.js';
 import type { HedTag, HedTagAttributes } from './types.js';
 
@@ -210,6 +210,15 @@ export class SchemaManager {
 	 */
 	persistDownloads(dir: string, options: { timeoutMs: number; onWriteError?: (message: string) => void }): () => void {
 		return installSchemaFileCache({ dir, ...options });
+	}
+
+	/**
+	 * Delete the file of a released part, such as `lang_1.2.0`, from the disk cache that
+	 * `persistDownloads` installed, so its next load fetches it again. Returns whether a file was
+	 * deleted; without the cache, nothing is.
+	 */
+	forgetDownload(part: string): boolean {
+		return removeCachedPart(part);
 	}
 
 	/**

@@ -123,6 +123,31 @@ async function cachedFetch(
 	return new Response(text, { status: response.status, statusText: response.statusText });
 }
 
+/** The file name a released part, such as `8.5.0` or `lang_1.2.0`, is cached under, or null. */
+export function cachedPartFileName(part: string): string | null {
+	if (/^\d+\.\d+\.\d+$/.test(part)) {
+		return `HED${part}.xml`;
+	}
+	return /^[a-z][a-z0-9]*_\d+\.\d+\.\d+$/.test(part) ? `HED_${part}.xml` : null;
+}
+
+/**
+ * Delete the cached file of a released part, so the next load fetches it again, and return whether
+ * there was one. Does nothing when the cache is not installed.
+ */
+export function removeCachedPart(part: string): boolean {
+	const name = cachedPartFileName(part);
+	if (!installed || name === null) {
+		return false;
+	}
+	const file = path.join(installed.options.dir, name);
+	if (!fs.existsSync(file)) {
+		return false;
+	}
+	fs.rmSync(file, { force: true });
+	return true;
+}
+
 /**
  * Route hed-validator's schema fetches through the disk cache in `options.dir`, and return the
  * function that undoes it. Installing again while installed keeps the first options and counts one

@@ -52,6 +52,7 @@ describe('loadConfig defaults', () => {
 			maxSchemas: 8,
 			maxLibraries: 4,
 			schemaLoadCost: 50,
+			maxLoadsPerMinute: 6,
 			cacheDir: path.join(os.homedir(), '.cache', 'hed-lsp'),
 			maxBodyBytes: 524288,
 			maxStrings: 100,

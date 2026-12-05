@@ -665,7 +665,6 @@ export function createDaemon(config: DaemonConfig, options: DaemonOptions = {}):
 	const version = options.version ?? readPackageVersion(__dirname);
 	// Auto mode: released schemas are discovered, and the schema files hed-validator fetches are kept
 	// on disk, so both survive a GitHub outage and a restart.
-	let registry: SchemaRegistry;
 	const auto = config.schemaSource === 'auto';
 	const releases = auto
 		? new ReleaseWatcher({
@@ -675,7 +674,7 @@ export function createDaemon(config: DaemonConfig, options: DaemonOptions = {}):
 				onDiscovered: (parts) => {
 					logger.info('released schemas discovered', { parts: parts.length });
 					if (!closing) {
-						void registry.advanceDefault();
+						void registry.releasesDiscovered();
 					}
 				},
 				onFailed: (message) => logger.warn('released schemas not discovered; the last list stays', { detail: message }),
@@ -687,7 +686,7 @@ export function createDaemon(config: DaemonConfig, options: DaemonOptions = {}):
 				onWriteError: (message) => logger.warn('schema file not kept on disk', { detail: message }),
 			})
 		: () => undefined;
-	registry = new SchemaRegistry(config, { now: options.now, logger, releases });
+	const registry = new SchemaRegistry(config, { now: options.now, logger, releases });
 	const semantic = new SemanticService(config, { logger, backoff: options.semanticBackoff });
 	const clock = options.now ?? monotonicNow;
 	// Per-client buckets, by unit of text: one for everything, one more for what runs semantic search.
@@ -854,6 +853,7 @@ export function createDaemon(config: DaemonConfig, options: DaemonOptions = {}):
 			});
 		}
 		const spec = registry.resolve(body.schema);
+		registry.assertLoadBudget(spec);
 		charge(ctx, batchCost(strings, config.chargeCharsPerUnit), false, registry.loadCost(spec));
 		const release = registry.lease(spec);
 		try {
@@ -933,6 +933,7 @@ export function createDaemon(config: DaemonConfig, options: DaemonOptions = {}):
 		if (wantsSemantic) {
 			ctx.semanticStatus = semanticStatus;
 		}
+		registry.assertLoadBudget(spec);
 		charge(ctx, batchCost(queries, config.chargeCharsPerUnit), runSemantic, registry.loadCost(spec));
 		const release = registry.lease(spec);
 		try {

@@ -57,6 +57,11 @@ export interface DaemonConfig {
 	maxLibraries: number;
 	/** Units a request is charged, on top of its items, when its spec is outside the static list and not loaded. */
 	schemaLoadCost: number;
+	/**
+	 * Loads of specs outside the static list that requests may start in a minute, all clients
+	 * together; past it, a request that would start one gets SCHEMA_UNAVAILABLE.
+	 */
+	maxLoadsPerMinute: number;
 	/** Where auto mode keeps the fetched schema files (`schemas/`) and the discovered list (`releases.json`). */
 	cacheDir: string;
 	maxBodyBytes: number;
@@ -454,6 +459,7 @@ export function loadConfig(env: Env = process.env): DaemonConfig {
 		maxSchemas: readInt(env, 'MAX_SCHEMAS', 8, 1, MAX_INT),
 		maxLibraries: readInt(env, 'MAX_LIBRARIES', 4, 0, MAX_INT),
 		schemaLoadCost: readInt(env, 'SCHEMA_LOAD_COST', 50, 0, MAX_INT),
+		maxLoadsPerMinute: readInt(env, 'MAX_LOADS_PER_MINUTE', 6, 1, MAX_INT),
 		cacheDir: readCacheDir(env),
 		maxBodyBytes: readInt(env, 'MAX_BODY_BYTES', 524_288, 1, MAX_INT),
 		maxStrings: readInt(env, 'MAX_STRINGS', 100, 1, MAX_INT),

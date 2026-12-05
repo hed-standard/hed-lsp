@@ -143,9 +143,10 @@ export type SchemaStatus = 'loading' | 'loaded' | 'failed';
 /**
  * Where the served schemas come from, added in 1.0 without changing a field that was there. `source`
  * is `static` when only the configured list is served, and `auto` when released parts are served as
- * well. `checkedAt` is when the released parts were last discovered, an ISO 8601 time, and
- * `lastError` the last failed discovery or canary; both are null when there is none. `released` is
- * the discovered parts, empty in static mode.
+ * well. `checkedAt` is when the released parts were last discovered, an ISO 8601 time, or null.
+ * `lastError` joins every current problem with "; ": the last discovery when it failed, each part
+ * refused by its canary, and why the default did not advance; null when there is none. `released`
+ * is the discovered parts, empty in static mode.
  */
 export interface ReleaseStatus {
 	source: 'static' | 'auto';

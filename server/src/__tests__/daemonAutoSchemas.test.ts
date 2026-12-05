@@ -20,11 +20,12 @@ import * as path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ConfigError, type DaemonConfig, loadConfig } from '../daemon/config.js';
 import { ApiError } from '../daemon/protocol.js';
-import { parseReleaseTree } from '../daemon/schemaReleases.js';
+import { compareVersions, parseReleaseTree } from '../daemon/schemaReleases.js';
 import { type ReleaseSource, SchemaRegistry } from '../daemon/schemas.js';
 import { createDaemon } from '../daemon/server.js';
-import { type LogSink, setLogger } from '../engine/index.js';
+import { type LogSink, schemaManager, setLogger } from '../engine/index.js';
 import { SchemaManager } from '../engine/schemaManager.js';
+import { validateHedString } from '../engine/validation.js';
 import { BUNDLED, call } from './daemonHarness.js';
 
 const RECORDED_PARTS = parseReleaseTree(
@@ -36,8 +37,15 @@ const refuseAll: typeof fetch = async (input) => {
 	throw new TypeError(`fetch failed: refused by the test fixture for ${String(input)}`);
 };
 
+/** One directory for the whole file, removed after its last test; each test takes a fresh one inside it. */
+const SCRATCH = fs.mkdtempSync(path.join(os.tmpdir(), 'hed-auto-'));
+
+afterAll(() => {
+	fs.rmSync(SCRATCH, { recursive: true, force: true });
+});
+
 function temporaryDir(): string {
-	return fs.mkdtempSync(path.join(os.tmpdir(), 'hed-auto-'));
+	return fs.mkdtempSync(path.join(SCRATCH, 'dir-'));
 }
 
 /** An auto-mode configuration whose static list is the bundled 8.4.0 alone, so nothing preloads from GitHub. */
@@ -244,6 +252,62 @@ describe('loads on demand', () => {
 		expect(registry.loadCost(spec)).toBe(0);
 	});
 
+	it('holds loads of all clients together to MAX_LOADS_PER_MINUTE, and needs no budget for a loaded spec', async () => {
+		let now = 0;
+		const registry = new SchemaRegistry(autoConfig(temporaryDir(), { HED_LSP_MAX_LOADS_PER_MINUTE: '2' }), {
+			releases: releasesOf(RECORDED_PARTS),
+			now: () => now,
+		});
+		const [a, b, c] = ['ba', 'bb', 'bc'].map((prefix) => registry.resolve(`8.3.0,${prefix}:lang_1.0.0`));
+		registry.assertLoadBudget(a);
+		await use(registry, a);
+		registry.assertLoadBudget(b);
+		await use(registry, b);
+
+		const refused = thrown(() => registry.assertLoadBudget(c));
+		expect(refused.code).toBe('SCHEMA_UNAVAILABLE');
+		expect(refused.status).toBe(503);
+		expect(refused.options.retryAfterSeconds).toBe(30);
+		// The budget is also taken where the load starts, so a request that skipped the check is refused there.
+		expect((await rejected(use(registry, c))).code).toBe('SCHEMA_UNAVAILABLE');
+		// A loaded spec needs no load, and so no budget.
+		registry.assertLoadBudget(a);
+		expect(await use(registry, a)).toBe(a);
+
+		now += 30_000;
+		registry.assertLoadBudget(c);
+		expect(await use(registry, c)).toBe(c);
+	});
+
+	it('charges neither a request that waits for a running load nor one refused by a backoff', async () => {
+		let now = 0;
+		const realFetch = globalThis.fetch;
+		// LANG 9.9.9 is listed as released, but no such file exists, and every request is refused.
+		globalThis.fetch = refuseAll;
+		try {
+			const registry = new SchemaRegistry(autoConfig(temporaryDir()), {
+				releases: releasesOf([...RECORDED_PARTS, 'lang_9.9.9']),
+				now: () => now,
+			});
+			const loading = registry.resolve('8.3.0,wa:lang_1.0.0');
+			const release = registry.lease(loading);
+			const pending = registry.ensure(loading);
+			expect(registry.loadCost(loading)).toBe(0);
+			await pending;
+			release();
+
+			const missing = registry.resolve('8.4.0,wb:lang_9.9.9');
+			expect(registry.loadCost(missing)).toBe(50);
+			expect((await rejected(use(registry, missing))).code).toBe('SCHEMA_UNAVAILABLE');
+			expect(registry.loadCost(missing)).toBe(0);
+			registry.assertLoadBudget(missing);
+			now += 30_000;
+			expect(registry.loadCost(missing)).toBe(50);
+		} finally {
+			globalThis.fetch = realFetch;
+		}
+	});
+
 	it('evicts the least recently used spec past MAX_SCHEMAS, never a static one, and loads it again when asked', async () => {
 		const registry = new SchemaRegistry(autoConfig(temporaryDir(), { HED_LSP_MAX_SCHEMAS: '2' }), {
 			releases: releasesOf(RECORDED_PARTS),
@@ -328,6 +392,35 @@ describe('promotion and the default', () => {
 
 		expect(registry.defaultSpec).toBe('8.4.0');
 		expect(watched.loads.filter((load) => /^(9|10)\./.test(load))).toEqual([]);
+	});
+
+	it('records a default that did not advance in lastError, and clears it when the default moves', async () => {
+		const realFetch = globalThis.fetch;
+		const logs: string[] = [];
+		// 8.9.9 is listed as released, but no such file exists, and every request is refused.
+		globalThis.fetch = refuseAll;
+		try {
+			const releases = { parts: ['8.2.0', '8.9.9'] as readonly string[], checkedAt: null, lastError: null };
+			const registry = new SchemaRegistry(
+				autoConfig(temporaryDir(), {}, { schemas: ['8.2.0'], defaultSchema: '8.2.0', defaultSchemaAuto: true }),
+				{ releases, logger: { info: () => undefined, warn: () => undefined, error: (msg) => logs.push(msg) } },
+			);
+			await registry.preload();
+
+			await registry.advanceDefault();
+
+			expect(registry.defaultSpec).toBe('8.2.0');
+			expect(logs).toContain('default not advanced');
+			expect(registry.releaseStatus().lastError).toMatch(/^default not advanced from 8\.2\.0 to 8\.9\.9: /);
+
+			releases.parts = ['8.2.0', '8.3.0'];
+			await registry.advanceDefault();
+
+			expect(registry.defaultSpec).toBe('8.3.0');
+			expect(registry.releaseStatus().lastError).toBeNull();
+		} finally {
+			globalThis.fetch = realFetch;
+		}
 	});
 
 	it('keeps a fixed default where it is in auto mode', async () => {
@@ -426,7 +519,45 @@ describe('the disk cache through a GitHub outage', () => {
 			expect(registry.list().map((entry) => entry.spec)).toEqual([BUNDLED]);
 		} finally {
 			undo();
-			fs.rmSync(mislabeled);
+			fs.rmSync(mislabeled, { force: true });
+		}
+	});
+
+	it('names every refused part in lastError, drops its file, and serves it once a later discovery finds it right', async () => {
+		const scoreFile = path.join(schemaDir, 'HED_score_2.2.0.xml');
+		const realScore = fs.readFileSync(scoreFile, 'utf-8');
+		// Two bad release files: SCORE 2.2.0 holding the standard 8.5.0, and LANG 9.9.9 holding SCORE.
+		fs.copyFileSync(path.join(schemaDir, 'HED8.5.0.xml'), scoreFile);
+		fs.writeFileSync(path.join(schemaDir, 'HED_lang_9.9.9.xml'), realScore);
+		globalThis.fetch = refuseAll;
+		const undo = new SchemaManager().persistDownloads(schemaDir, { timeoutMs: 60_000 });
+		try {
+			const registry = new SchemaRegistry(autoConfig(cacheDir), {
+				releases: releasesOf([...RECORDED_PARTS, 'lang_9.9.9']),
+			});
+			for (const value of ['8.4.0,sc:score_2.2.0', '8.4.0,lx:lang_9.9.9']) {
+				const spec = registry.resolve(value);
+				const release = registry.lease(spec);
+				expect((await rejected(registry.ensure(spec))).code).toBe('UNKNOWN_SCHEMA');
+				release();
+			}
+
+			const lastError = registry.releaseStatus().lastError;
+			expect(lastError).toContain('score_2.2.0 failed its canary: it loaded as 8.5.0');
+			expect(lastError).toContain('lang_9.9.9 failed its canary: it loaded as score_2.2.0');
+			// The bad files are gone, so the next try fetches them again.
+			expect(fs.existsSync(scoreFile)).toBe(false);
+			expect(fs.existsSync(path.join(schemaDir, 'HED_lang_9.9.9.xml'))).toBe(false);
+
+			// The release is fixed upstream; here the right file is put back, as the next fetch would bring it.
+			fs.writeFileSync(scoreFile, realScore);
+			await registry.releasesDiscovered();
+			expect(registry.releaseStatus().lastError).toBeNull();
+			expect(await use(registry, '8.4.0,sc:score_2.2.0')).toBe('8.4.0,sc:score_2.2.0');
+			expect(registry.releaseStatus().lastError).toBeNull();
+		} finally {
+			undo();
+			fs.writeFileSync(scoreFile, realScore);
 		}
 	});
 });
@@ -514,5 +645,118 @@ describe('an auto-mode daemon', () => {
 		expect(reply.status).toBe(400);
 		expect(reply.json.error.code).toBe('UNKNOWN_SCHEMA');
 		expect(reply.json.error.details.reason).toBe('"testlib_3.0.0" is not a released schema');
+	});
+});
+
+describe('sampleTags on the bundled schemas', () => {
+	it.each([
+		['8.4.0', [{ library: '', tag: 'Event' }]],
+		[
+			'lang_1.1.0',
+			[
+				{ library: '', tag: 'Event' },
+				{ library: 'lang', tag: 'Language' },
+			],
+		],
+		[
+			'8.4.0,la:lang_1.1.0',
+			[
+				{ library: '', tag: 'Event' },
+				{ library: '', tag: 'la:Event' },
+				{ library: 'lang', tag: 'la:Language' },
+			],
+		],
+		[
+			'8.4.0,lang_1.1.0',
+			[
+				{ library: '', tag: 'Event' },
+				{ library: 'lang', tag: 'Language' },
+			],
+		],
+	])('gives %s one tag of each schema, each valid alone', async (spec, expected) => {
+		const manager = new SchemaManager();
+
+		const samples = await manager.sampleTags(spec);
+
+		expect([...samples].sort((a, b) => a.tag.localeCompare(b.tag))).toEqual(
+			[...expected].sort((a, b) => a.tag.localeCompare(b.tag)),
+		);
+		const schemas = await manager.getSchema(spec);
+		for (const sample of samples) {
+			const issues = await validateHedString(sample.tag, schemas);
+			expect(
+				issues.filter((issue) => issue.level === 'error'),
+				sample.tag,
+			).toEqual([]);
+		}
+	});
+});
+
+describe('a running auto-mode daemon after a discovery', () => {
+	const realFetch = globalThis.fetch;
+	let close: (() => Promise<void>) | undefined;
+
+	afterEach(async () => {
+		await close?.();
+		close = undefined;
+		globalThis.fetch = realFetch;
+	});
+
+	async function startWith(cacheDir: string, discoveryFetch?: typeof fetch): Promise<string> {
+		const config = autoConfig(
+			cacheDir,
+			{ HED_LSP_HOST: '127.0.0.1', HED_LSP_PORT: '0' },
+			{ schemas: ['8.4.0'], defaultSchema: '8.4.0', defaultSchemaAuto: true },
+		);
+		const daemon = createDaemon(config, { write: () => undefined, discoveryFetch });
+		close = () => daemon.close(2000);
+		await new Promise<void>((resolve) => daemon.server.listen(0, '127.0.0.1', resolve));
+		await daemon.ready;
+		return `http://127.0.0.1:${(daemon.server.address() as AddressInfo).port}`;
+	}
+
+	async function healthWhen(url: string, done: (schemas: any) => boolean, timeoutMs: number): Promise<any> {
+		const deadline = performance.now() + timeoutMs;
+		for (;;) {
+			const health = (await call(url, '/v1/health')).json;
+			if (done(health.schemas) || performance.now() > deadline) {
+				return health;
+			}
+			await new Promise((resolve) => setTimeout(resolve, 50));
+		}
+	}
+
+	it('tries to advance the default after a discovery, and says why it did not when the release cannot load', async () => {
+		// A stand-in for GitHub's trees API serves the recorded listing; every other request, the schema
+		// files included, is refused, so 8.5.0 can only load as the bundled 8.4.0 and fails its canary.
+		const recorded = fs.readFileSync(path.join(__dirname, 'fixtures', 'hed-schemas-tree-2026-12-05.json'), 'utf-8');
+		const trees: typeof fetch = async () => new Response(recorded, { status: 200 });
+		globalThis.fetch = refuseAll;
+		schemaManager.evict('8.5.0');
+
+		const url = await startWith(temporaryDir(), trees);
+		const health = await healthWhen(url, (schemas) => schemas.lastError !== null, 20_000);
+
+		expect(health.schemas.checkedAt).not.toBeNull();
+		expect(health.schemas.released).toEqual(RECORDED_PARTS);
+		expect(health.schemas.default).toBe('8.4.0');
+		expect(health.schemas.lastError).toContain('8.5.0 failed its canary: it loaded as 8.4.0');
+	});
+
+	describe.skipIf(!process.env.HED_LSP_NETWORK_TESTS)('against the live GitHub API', () => {
+		it('discovers the releases and moves the default from 8.4.0 to the newest released 8.x', async () => {
+			const url = await startWith(temporaryDir());
+			const discovered = await healthWhen(url, (schemas) => schemas.checkedAt !== null, 20_000);
+			const newest = (discovered.schemas.released as string[])
+				.filter((part) => /^8\.\d+\.\d+$/.test(part))
+				.sort(compareVersions)
+				.at(-1);
+			expect(newest).toBeDefined();
+
+			const moved = await healthWhen(url, (schemas) => schemas.default === newest, 60_000);
+
+			expect(moved.schemas.default).toBe(newest);
+			expect(moved.schemas.lastError).toBeNull();
+		}, 90_000);
 	});
 });
