@@ -482,6 +482,36 @@ On the 206 evaluation queries with semantic search off, 27.2% return fewer than 
 `--reach-check` measures this before the run: it sends every corpus query as a suggest request with semantic search off and `top` set to `--semantic-top`, and adds a `reach` object to the report with the number of queries answered, the number below `top`, and their share.
 The check sends as one extra client address, so it does not spend the rate budget of the clients of the run.
 
+## Monitoring
+
+The `Watch` workflow (`.github/workflows/watch.yml`) runs two checks on a schedule, and either one by hand from the Actions tab (`workflow_dispatch`, input `check`).
+Both use only the workflow token, and each job stops after 10 minutes.
+
+**Health of the public daemon**, every 6 hours: `scripts/watch-health.ts` asks `https://hedtools.org/hed-lsp/v1/health`.
+The check fails when the daemon does not answer 200 within 15 seconds, the body is not JSON, `status` is not `ok`, or `schemas.degraded` is not empty.
+When the daemon reports them, it also fails when `schemas.lastError` is not null or `schemas.checkedAt` is more than 48 hours old;
+a null `checkedAt` fails only when `schemas.source` is `auto`.
+On a failure the job opens one issue, "Public daemon health check failed", with the label `operations` (created if missing), or comments on the issue that is already open, and the run fails.
+A later run that passes closes the issue with a comment.
+
+**New hed-schemas releases**, every Monday at 15:00 UTC: `scripts/watch-releases.ts` lists the released parts with one request to the GitHub tree of hed-schemas and compares them with `DEFAULT_SCHEMAS` and `LIBRARY_SCHEMAS`.
+A newer standard version of the same major version, or a newer release of a listed library, is loaded with the built engine and must validate `Sensory-event`, and then so must each new entry of the raised list.
+When all of them load, the job opens one pull request into `main` from a `bot/schema-floor-<date>` branch that raises the lists, and the pinned copy in `daemonConfig.test.ts`, the way they were raised for SCORE 2.2.0 and LANG 1.2.0;
+if such a pull request is already open, it comments there instead.
+`DEFAULT_SCHEMA`, the engine default, the documentation, and the changelog are left for the person who merges it.
+A pull request opened with the workflow token does not start CI, so close and reopen it to run the checks.
+When a part does not load, the job opens one issue, "A hed-schemas release does not load", with the label `operations`, naming the part and the error, and the run fails;
+a later run in which every newer part loads closes it.
+A new major version and a library that is not listed are reported in the run summary and change nothing.
+The job never pushes to `main`, and a run started by hand on another branch only reports.
+
+Run the checks locally:
+
+```bash
+bun scripts/watch-health.ts --url https://hedtools.org/hed-lsp
+bun run compile && bun scripts/watch-releases.ts
+```
+
 ## Known limits
 
 - The bounded discard of an unread body protects clients that keep the connection alive.
