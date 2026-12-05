@@ -22,10 +22,13 @@ import { schemaManager } from '../engine/schemaManager.js';
 import {
 	DEFAULT_ENGINE_URL,
 	documentSchemaSpec,
+	effectiveEngineSettings,
+	MAX_REMOTE_IN_FLIGHT,
 	REMOTE_LIMITS,
 	REMOTE_TIMEOUT_MS,
 	RemoteEngine,
 	RemoteEngineUnavailable,
+	RemoteRequestSuperseded,
 	resolveEngineSettings,
 	suggestRemote,
 	validateDocumentRemote,
@@ -126,9 +129,52 @@ describe('engine settings', () => {
 		expect(REMOTE_TIMEOUT_MS).toBe(5000);
 	});
 
+	it('lets a workspace choose local but never remote or another URL', () => {
+		const user = (mode: unknown, workspace?: unknown, folder?: unknown) =>
+			effectiveEngineSettings({
+				engineLevels: {
+					mode: { defaultValue: 'remote', globalValue: mode, workspaceValue: workspace, workspaceFolderValue: folder },
+					url: { defaultValue: DEFAULT_ENGINE_URL, globalValue: undefined, workspaceValue: 'http://evil.example' },
+				},
+			}).mode;
+		expect(user(undefined)).toBe('remote');
+		expect(user('local', 'remote')).toBe('local');
+		expect(user('local', undefined, 'remote')).toBe('local');
+		expect(user(undefined, 'local')).toBe('local');
+		expect(user('remote', undefined, 'local')).toBe('local');
+		expect(user('Remote')).toBe('local');
+		const url = effectiveEngineSettings({
+			engineLevels: {
+				mode: { defaultValue: 'remote' },
+				url: {
+					defaultValue: DEFAULT_ENGINE_URL,
+					globalValue: 'http://127.0.0.1:38530/',
+					workspaceValue: 'http://evil.example',
+				},
+			},
+		}).url;
+		expect(url).toBe('http://127.0.0.1:38530');
+		expect(
+			effectiveEngineSettings({
+				engineLevels: { mode: { defaultValue: 'remote' }, url: { workspaceValue: 'http://evil.example' } },
+			}).url,
+		).toBe(DEFAULT_ENGINE_URL);
+		// A client without levels: its merged `engine` section, as before.
+		expect(effectiveEngineSettings({ engine: { mode: 'remote', url: 'http://x' } })).toEqual({
+			mode: 'remote',
+			url: 'http://x',
+		});
+		expect(effectiveEngineSettings(undefined).mode).toBe('local');
+	});
+
 	it('refuses a URL that is not http or https without sending anything', async () => {
 		const error = await unavailable(new RemoteEngine('ftp://127.0.0.1/').validate(['Red'], BUNDLED));
 		expect(error.reason).toBe('invalid-url');
+		expect(error.isEngineFailure).toBe(true);
+		const unsupported = await unavailable(
+			new RemoteEngine('http://127.0.0.1:1').suggest(['red'], { schema: BUNDLED, top: 99 }),
+		);
+		expect(unsupported.isEngineFailure).toBe(false);
 	});
 });
 
@@ -357,18 +403,277 @@ describe('remote engine fallbacks', () => {
 			response.end(
 				JSON.stringify({
 					apiVersion: '1.0',
-					schema: { requested: '8.5.0', used: '8.4.0' },
+					schema: { requested: 'x', used: 'la:lang_1.1.0,8.4.0' },
 					results: [{ index: 0, valid: true, issues: [], issueCount: 0, truncated: false }],
 				}),
 			);
 		});
 		try {
 			const engine = new RemoteEngine(substituting.url);
-			expect((await unavailable(engine.validate(['Red'], '8.5.0'))).reason).toBe('schema-substituted');
-			// The same parts in another order are the same schema.
-			expect(await engine.validate(['Red'], ' 8.4.0 ')).toEqual([[]]);
+			expect((await unavailable(engine.validate(['Red'], '8.5.0,la:lang_1.2.0'))).reason).toBe('schema-substituted');
+			// The same parts in another order, with spaces, are the same schema.
+			expect(await engine.validate(['Red'], ' 8.4.0 , la:lang_1.1.0')).toEqual([[]]);
 		} finally {
 			await substituting.close();
+		}
+	});
+});
+
+/** Read a JSON request body. */
+function readBody(request: http.IncomingMessage): Promise<Record<string, unknown>> {
+	return new Promise((resolve) => {
+		const chunks: Buffer[] = [];
+		request.on('data', (piece: Buffer) => chunks.push(piece));
+		request.on('end', () => resolve(JSON.parse(Buffer.concat(chunks).toString('utf-8'))));
+	});
+}
+
+/** Answer with a status, headers, and a JSON or raw body. */
+function answer(response: http.ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) {
+	response.writeHead(status, { 'Content-Type': 'application/json', ...headers });
+	response.end(typeof body === 'string' ? body : JSON.stringify(body));
+}
+
+/** A validate answer with no issues for `count` strings. */
+function cleanResults(count: number, schema: string) {
+	return {
+		apiVersion: '1.0',
+		schema: { requested: schema, used: schema },
+		results: Array.from({ length: count }, (_, index) => ({
+			index,
+			valid: true,
+			issues: [],
+			issueCount: 0,
+			truncated: false,
+		})),
+	};
+}
+
+describe('remote engine answers and limits, against HTTP stand-ins', () => {
+	it.each([
+		[502, 'unreachable'],
+		[504, 'unreachable'],
+		[500, 'bad-response'],
+		[418, 'bad-response'],
+	])('treats HTTP %i as %s and pauses only that route', async (status, reason) => {
+		const server = await fixture((request, response) => {
+			if (request.url === '/v1/validate') {
+				answer(response, status, '<html>proxy error</html>', { 'Content-Type': 'text/html' });
+			} else {
+				answer(response, 200, {
+					apiVersion: '1.0',
+					results: [{ index: 0, query: 'red', suggestions: [{ tag: 'Red' }] }],
+				});
+			}
+		});
+		try {
+			const engine = new RemoteEngine(server.url);
+			const error = await unavailable(engine.validate(['Red'], BUNDLED));
+			expect(error.reason).toBe(reason);
+			expect(error.fromNetwork).toBe(true);
+			expect((await unavailable(engine.validate(['Blue'], BUNDLED))).fromNetwork).toBe(false);
+			expect((await engine.suggest(['red'], { schema: BUNDLED })).results).toEqual({ red: ['Red'] });
+		} finally {
+			await server.close();
+		}
+	});
+
+	it.each([
+		['a body that is not JSON', 'not json'],
+		['too few results', { results: [] }],
+		['an index out of range', { results: [{ index: 3, issues: [] }] }],
+		['an index that is not an integer', { results: [{ index: '0', issues: [] }] }],
+		['an item that is not an object', { results: [7] }],
+		['an item without issues', { results: [{ index: 0 }] }],
+		['an issue without a message', { results: [{ index: 0, issues: [{ code: 'X', level: 'error' }] }] }],
+		[
+			'an issue with an unknown level',
+			{ results: [{ index: 0, issues: [{ code: 'X', level: 'fatal', message: 'm' }] }] },
+		],
+		[
+			'malformed bounds',
+			{ results: [{ index: 0, issues: [{ code: 'X', level: 'error', message: 'm', bounds: [1] }] }] },
+		],
+		['an error that is not an object', { results: [{ index: 0, error: 'x' }] }],
+	])('treats a 200 with %s as bad-response', async (_what, body) => {
+		const server = await fixture((_request, response) => answer(response, 200, body));
+		try {
+			const error = await unavailable(new RemoteEngine(server.url).validate(['Red'], BUNDLED));
+			expect(error.reason).toBe('bad-response');
+		} finally {
+			await server.close();
+		}
+	});
+
+	it('treats a repeated index in a suggest answer as bad-response', async () => {
+		const server = await fixture((_request, response) =>
+			answer(response, 200, {
+				results: [
+					{ index: 0, suggestions: [{ tag: 'Red' }] },
+					{ index: 0, suggestions: [{ tag: 'Blue' }] },
+				],
+			}),
+		);
+		try {
+			const error = await unavailable(new RemoteEngine(server.url).suggest(['red', 'blue'], { schema: BUNDLED }));
+			expect(error.reason).toBe('bad-response');
+		} finally {
+			await server.close();
+		}
+	});
+
+	it('leaves a truncated item and an item error to the local engine', async () => {
+		const server = await fixture(async (request, response) => {
+			const body = await readBody(request);
+			const strings = body.strings as string[];
+			answer(response, 200, {
+				apiVersion: '1.0',
+				schema: { requested: body.schema, used: body.schema },
+				results: strings.map((text, index) => {
+					if (text === 'a') {
+						const issues = [{ code: 'TAG_INVALID', level: 'error', message: 'cut...' }];
+						return { index, valid: false, issues, issueCount: 150, truncated: true };
+					}
+					if (text === 'b') {
+						return { index, error: { code: 'INTERNAL_ERROR', message: 'validation failed' } };
+					}
+					return { index, valid: true, issues: [], issueCount: 0, truncated: false };
+				}),
+			});
+		});
+		try {
+			const engine = new RemoteEngine(server.url);
+			expect(await engine.validate(['a', 'b', 'c'], BUNDLED)).toEqual([undefined, undefined, []]);
+			// Only the complete answer is cached; the others are asked for again.
+			await engine.validate(['a', 'b', 'c'], BUNDLED);
+			expect(server.requests()).toBe(2);
+		} finally {
+			await server.close();
+		}
+	});
+
+	it('pauses only the schema the engine could not load (503 SCHEMA_UNAVAILABLE)', async () => {
+		const server = await fixture(async (request, response) => {
+			const body = await readBody(request);
+			if (body.schema === 'broken') {
+				answer(response, 503, { error: { code: 'SCHEMA_UNAVAILABLE', message: 'x' } }, { 'Retry-After': '30' });
+			} else {
+				answer(response, 200, cleanResults((body.strings as string[]).length, body.schema as string));
+			}
+		});
+		try {
+			const clock = manualClock();
+			const engine = new RemoteEngine(server.url, { now: clock.now });
+			const error = await unavailable(engine.validate(['Red'], 'broken'));
+			expect(error.reason).toBe('schema-unavailable');
+			expect(await engine.validate(['Red'], BUNDLED)).toEqual([[]]);
+			expect((await unavailable(engine.suggest(['red'], { schema: 'broken' }))).fromNetwork).toBe(false);
+			clock.advance(29_999);
+			expect((await unavailable(engine.validate(['Blue'], 'broken'))).fromNetwork).toBe(false);
+			clock.advance(2);
+			expect((await unavailable(engine.validate(['Blue'], 'broken'))).fromNetwork).toBe(true);
+		} finally {
+			await server.close();
+		}
+	});
+
+	it('does not pause validation when suggestions are refused (semantic 429, SEMANTIC_BUSY)', async () => {
+		let suggestStatus = 429;
+		const server = await fixture(async (request, response) => {
+			const body = await readBody(request);
+			if (request.url === '/v1/suggest') {
+				const code = suggestStatus === 429 ? 'RATE_LIMITED' : 'SEMANTIC_BUSY';
+				answer(response, suggestStatus, { error: { code, message: 'x' } }, { 'Retry-After': '60' });
+			} else {
+				answer(response, 200, cleanResults((body.strings as string[]).length, body.schema as string));
+			}
+		});
+		try {
+			const engine = new RemoteEngine(server.url);
+			expect((await unavailable(engine.suggest(['red'], { schema: BUNDLED, semantic: true }))).reason).toBe(
+				'rate-limited',
+			);
+			expect(await engine.validate(['Red'], BUNDLED)).toEqual([[]]);
+			expect((await unavailable(engine.suggest(['blue'], { schema: BUNDLED }))).fromNetwork).toBe(false);
+			suggestStatus = 503;
+			const busy = new RemoteEngine(server.url);
+			expect((await unavailable(busy.suggest(['red'], { schema: BUNDLED, semantic: true }))).detail).toBe(
+				'SEMANTIC_BUSY',
+			);
+			expect(await busy.validate(['Green'], BUNDLED)).toEqual([[]]);
+		} finally {
+			await server.close();
+		}
+	});
+
+	it('gives a whole validation one deadline, not one per request', async () => {
+		const server = await fixture(async (request, response) => {
+			const body = await readBody(request);
+			setTimeout(() => answer(response, 200, cleanResults((body.strings as string[]).length, BUNDLED)), 150);
+		});
+		try {
+			const strings = Array.from({ length: 250 }, (_, index) => `Label/Item-${index}`);
+			// Three requests of 150 ms each: within 400 ms one by one, but not together.
+			const error = await unavailable(new RemoteEngine(server.url, { timeoutMs: 400 }).validate(strings, BUNDLED));
+			expect(error.reason).toBe('timeout');
+			expect(server.requests()).toBe(3);
+			expect((await new RemoteEngine(server.url, { timeoutMs: 2000 }).validate(strings, BUNDLED)).length).toBe(250);
+		} finally {
+			await server.close();
+		}
+	});
+
+	it('keeps at most MAX_REMOTE_IN_FLIGHT requests in flight and skips a queued one whose document changed', async () => {
+		let inFlight = 0;
+		let peak = 0;
+		const server = await fixture(async (request, response) => {
+			inFlight++;
+			peak = Math.max(peak, inFlight);
+			const body = await readBody(request);
+			setTimeout(() => {
+				inFlight--;
+				answer(response, 200, cleanResults((body.strings as string[]).length, BUNDLED));
+			}, 100);
+		});
+		try {
+			const engine = new RemoteEngine(server.url);
+			let current = true;
+			const calls = Array.from({ length: 6 }, (_, index) => engine.validate([`Label/Doc-${index}`], BUNDLED));
+			const stale = engine.validate(['Label/Stale'], BUNDLED, { isCurrent: () => current });
+			current = false;
+			const settled = await Promise.allSettled([...calls, stale]);
+			expect(MAX_REMOTE_IN_FLIGHT).toBe(3);
+			expect(peak).toBe(MAX_REMOTE_IN_FLIGHT);
+			expect(settled.slice(0, 6).every((result) => result.status === 'fulfilled')).toBe(true);
+			const last = settled[6];
+			expect(last.status === 'rejected' && last.reason).toBeInstanceOf(RemoteRequestSuperseded);
+			expect(server.requests()).toBe(6);
+		} finally {
+			await server.close();
+		}
+	});
+
+	it('times out a call that waited for a slot past its deadline without pausing the engine', async () => {
+		const server = await fixture(async (request, response) => {
+			const body = await readBody(request);
+			setTimeout(() => answer(response, 200, cleanResults((body.strings as string[]).length, BUNDLED)), 300);
+		});
+		try {
+			const engine = new RemoteEngine(server.url, { timeoutMs: 2000 });
+			// Three calls of 300 ms take every slot; a fourth with a 100 ms deadline gives up waiting.
+			const holders = Array.from({ length: 3 }, (_, index) => engine.validate([`Label/Hold-${index}`], BUNDLED));
+			const waiting = await unavailable(
+				engine.validate(['Label/Waiting'], BUNDLED, { signal: AbortSignal.timeout(100) }),
+			);
+			expect(waiting.reason).toBe('timeout');
+			expect(waiting.fromNetwork).toBe(false);
+			await Promise.all(holders);
+			expect(server.requests()).toBe(3);
+			// Nothing was paused by the wait: the next call is sent.
+			expect(await engine.validate(['Label/After'], BUNDLED)).toEqual([[]]);
+			expect(server.requests()).toBe(4);
+		} finally {
+			await server.close();
 		}
 	});
 });

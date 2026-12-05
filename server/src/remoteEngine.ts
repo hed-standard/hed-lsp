@@ -34,20 +34,56 @@ export interface EngineSettings {
 /** The public engine, the default of the `hed.engine.url` setting. */
 export const DEFAULT_ENGINE_URL = 'https://hedtools.org/hed-lsp';
 
-/** How long one request may take before the local engine answers instead. */
+/** How long one validation or suggestion call may take in all, before the local engine answers instead. */
 export const REMOTE_TIMEOUT_MS = 5000;
+
+/**
+ * Requests in flight to one engine at once. The daemon allows 4 per client; 3 leaves room for a
+ * suggestion request while documents are validated.
+ */
+export const MAX_REMOTE_IN_FLIGHT = 3;
 
 /**
  * The engine settings from a client's `hed.engine` section. A client that sends no engine settings
  * gets the local engine, so nothing leaves the machine unless the client asked for it; the VS Code
- * extension asks for `remote` by default through its configuration defaults. An unknown mode means
- * local for the same reason. A blank URL means the public engine.
+ * extension asks for `remote` by default through its configuration defaults. Only the value `remote`
+ * means remote; any other value means local for the same reason. A blank URL means the public engine.
  */
 export function resolveEngineSettings(raw: unknown): EngineSettings {
 	const section = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
 	const mode: EngineMode = section.mode === 'remote' ? 'remote' : 'local';
 	const url = typeof section.url === 'string' && section.url.trim() ? section.url.trim() : DEFAULT_ENGINE_URL;
 	return { mode, url: url.replace(/\/+$/, '') };
+}
+
+/** The values of one setting at each level, as VS Code's `WorkspaceConfiguration.inspect` gives them. */
+export interface SettingLevels {
+	defaultValue?: unknown;
+	globalValue?: unknown;
+	workspaceValue?: unknown;
+	workspaceFolderValue?: unknown;
+}
+
+/**
+ * The engine settings of a `hed` section. The VS Code extension adds `engineLevels`, the values of
+ * `hed.engine.mode` and `hed.engine.url` at each level, because a workspace may only lower the
+ * privacy risk: the mode is `remote` only when the user's setting or the default says so and neither
+ * the workspace nor the folder says `local`, and the URL comes from the user's setting or the
+ * default, never from a workspace. A section without `engineLevels`, from another client, is read
+ * as `resolveEngineSettings` reads its `engine`.
+ */
+export function effectiveEngineSettings(section: unknown): EngineSettings {
+	const values = typeof section === 'object' && section !== null ? (section as Record<string, unknown>) : {};
+	const levels = values.engineLevels;
+	if (typeof levels !== 'object' || levels === null) {
+		return resolveEngineSettings(values.engine);
+	}
+	const { mode = {}, url = {} } = levels as { mode?: SettingLevels; url?: SettingLevels };
+	const workspaceLocal = mode.workspaceValue === 'local' || mode.workspaceFolderValue === 'local';
+	return resolveEngineSettings({
+		mode: workspaceLocal ? 'local' : (mode.globalValue ?? mode.defaultValue),
+		url: url.globalValue ?? url.defaultValue,
+	});
 }
 
 /** Why a request went to the local engine. */
@@ -81,13 +117,32 @@ export const FALLBACK_TEXT: Record<FallbackReason, string> = {
 export class RemoteEngineUnavailable extends Error {
 	constructor(
 		readonly reason: FallbackReason,
-		/** False when the engine was still waiting out an earlier failure and sent nothing. */
+		/** False when nothing was sent: the engine was waiting out an earlier failure, or never asked. */
 		readonly fromNetwork: boolean,
 		/** The daemon's error code or HTTP status, or the network error, when there was one. */
 		readonly detail?: string,
 	) {
 		super(`${FALLBACK_TEXT[reason]}${detail ? ` (${detail})` : ''}`);
 		this.name = 'RemoteEngineUnavailable';
+	}
+
+	/**
+	 * Whether the user should hear of this fallback. A request the engine was never going to accept,
+	 * such as a `top` outside its range, says nothing about the engine.
+	 */
+	get isEngineFailure(): boolean {
+		return this.reason !== 'unsupported-request';
+	}
+}
+
+/**
+ * A validation that was not sent because its document changed while it waited for a free slot. Its
+ * answer would be dropped, so neither engine runs it.
+ */
+export class RemoteRequestSuperseded extends Error {
+	constructor() {
+		super('the document changed before the request was sent');
+		this.name = 'RemoteRequestSuperseded';
 	}
 }
 
@@ -117,12 +172,23 @@ const UNKNOWN_SCHEMA_PAUSE_MS = 600_000;
 /** Validation results kept, by schema and string, so an edit sends again only the strings that changed. */
 const MAX_CACHED_RESULTS = 5000;
 
+const VALIDATE_ROUTE = '/v1/validate';
+const SUGGEST_ROUTE = '/v1/suggest';
+
 export interface RemoteEngineOptions {
+	/** The deadline of one whole validation or suggestion call; REMOTE_TIMEOUT_MS by default. */
 	timeoutMs?: number;
 	/** A monotonic clock in milliseconds; `performance.now` by default. */
 	now?: () => number;
 	/** Receives one line per request. */
 	log?: (line: string) => void;
+}
+
+export interface RemoteValidateOptions {
+	/** Whether the answer is still wanted; checked before each request is sent. */
+	isCurrent?: () => boolean;
+	/** An earlier deadline for this call than the engine's own; aborting it counts as a timeout. */
+	signal?: AbortSignal;
 }
 
 export interface RemoteSuggestOptions {
@@ -137,14 +203,6 @@ export interface RemoteSuggestions {
 	results: Record<string, string[]>;
 	/** Queries the daemon refused or failed on one by one; the caller answers them locally. */
 	unanswered: string[];
-}
-
-/** One item of a validate response, as the client reads it. */
-interface WireValidateItem {
-	index: number;
-	issues?: { code: string; level: 'error' | 'warning'; message: string; bounds?: [number, number] }[];
-	truncated?: boolean;
-	error?: { code: string };
 }
 
 /** Whether two schema specs name the same set of parts, as the daemon compares them. */
@@ -184,6 +242,132 @@ function jsonBytes(value: string): number {
 	return Buffer.byteLength(JSON.stringify(value));
 }
 
+/** An answer whose shape is not the documented one. */
+class ShapeError extends Error {}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * The items of a 200 answer, each at its index, checked against the documented shape: one item per
+ * item sent, each index an integer that appears once.
+ */
+function answerItems(body: unknown, count: number): Record<string, unknown>[] {
+	if (!isRecord(body) || !Array.isArray(body.results) || body.results.length !== count) {
+		throw new ShapeError('results do not match the items sent');
+	}
+	const items: Record<string, unknown>[] = new Array(count);
+	for (const item of body.results) {
+		if (!isRecord(item) || !Number.isInteger(item.index)) {
+			throw new ShapeError('a result has no index');
+		}
+		const index = item.index as number;
+		if (index < 0 || index >= count || items[index] !== undefined) {
+			throw new ShapeError('a result index is out of range or repeated');
+		}
+		items[index] = item;
+	}
+	return items;
+}
+
+/** The issues of a validate item, or undefined when the item must be validated locally. */
+function itemIssues(item: Record<string, unknown>): ValidationIssue[] | undefined {
+	if (item.error !== undefined) {
+		if (!isRecord(item.error)) {
+			throw new ShapeError('an item error is not an object');
+		}
+		return undefined;
+	}
+	if (!Array.isArray(item.issues) || (item.truncated !== undefined && typeof item.truncated !== 'boolean')) {
+		throw new ShapeError('an item has no issues');
+	}
+	const issues = item.issues.map((issue): ValidationIssue => {
+		if (
+			!isRecord(issue) ||
+			typeof issue.code !== 'string' ||
+			(issue.level !== 'error' && issue.level !== 'warning') ||
+			typeof issue.message !== 'string'
+		) {
+			throw new ShapeError('an issue is malformed');
+		}
+		const { bounds } = issue;
+		if (bounds !== undefined && !(Array.isArray(bounds) && bounds.length === 2 && bounds.every(Number.isInteger))) {
+			throw new ShapeError('issue bounds are malformed');
+		}
+		return {
+			hedCode: issue.code,
+			// The daemon does not return the validator's internal code; no adapter reads it.
+			internalCode: '',
+			level: issue.level,
+			message: issue.message,
+			...(bounds ? { bounds: [bounds[0], bounds[1]] as [number, number] } : {}),
+		};
+	});
+	// A truncated item lacks issues or has cut messages; the local engine gives all of them.
+	return item.truncated === true ? undefined : issues;
+}
+
+/** The tags of a suggest item, or undefined when the query must be answered locally. */
+function itemTags(item: Record<string, unknown>): string[] | undefined {
+	if (item.error !== undefined) {
+		if (!isRecord(item.error)) {
+			throw new ShapeError('an item error is not an object');
+		}
+		return undefined;
+	}
+	if (!Array.isArray(item.suggestions)) {
+		throw new ShapeError('an item has no suggestions');
+	}
+	return item.suggestions.map((suggestion) => {
+		if (!isRecord(suggestion) || typeof suggestion.tag !== 'string') {
+			throw new ShapeError('a suggestion is malformed');
+		}
+		return suggestion.tag;
+	});
+}
+
+/** A counting semaphore whose waiters give up when their signal aborts. */
+class Slots {
+	private readonly waiters: (() => void)[] = [];
+
+	constructor(private free: number) {}
+
+	acquire(signal: AbortSignal): Promise<void> {
+		if (signal.aborted) {
+			return Promise.reject(signal.reason);
+		}
+		if (this.free > 0) {
+			this.free--;
+			return Promise.resolve();
+		}
+		return new Promise((resolve, reject) => {
+			const onAbort = () => {
+				const at = this.waiters.indexOf(grant);
+				if (at >= 0) {
+					this.waiters.splice(at, 1);
+				}
+				reject(signal.reason);
+			};
+			const grant = () => {
+				signal.removeEventListener('abort', onAbort);
+				resolve();
+			};
+			this.waiters.push(grant);
+			signal.addEventListener('abort', onAbort, { once: true });
+		});
+	}
+
+	release(): void {
+		const next = this.waiters.shift();
+		if (next) {
+			next();
+		} else {
+			this.free++;
+		}
+	}
+}
+
 /** A client of one daemon. Create a new one when the URL changes. */
 export class RemoteEngine {
 	readonly url: string;
@@ -191,12 +375,12 @@ export class RemoteEngine {
 	private readonly now: () => number;
 	private readonly log: (line: string) => void;
 	private readonly invalidUrl: boolean;
-	/** No request is sent before this time, after a failure; the failure it repeats. */
-	private pausedUntil = 0;
-	private pauseReason: FallbackReason = 'unreachable';
+	/** Per route: no request is sent before this time, after a failure; the failure it repeats. */
+	private readonly routePauses = new Map<string, { until: number; reason: FallbackReason }>();
 	/** Schemas the engine refused or could not load, until when they go to the local engine. */
 	private readonly schemaPauses = new Map<string, { until: number; reason: FallbackReason }>();
 	private readonly cache = new Map<string, ValidationIssue[]>();
+	private readonly slots = new Slots(MAX_REMOTE_IN_FLIGHT);
 
 	constructor(url: string, options: RemoteEngineOptions = {}) {
 		this.url = url.replace(/\/+$/, '');
@@ -216,9 +400,15 @@ export class RemoteEngine {
 	 * Validate strings against `schema`. The result has one entry per string, in order: its issues,
 	 * or undefined when the daemon did not validate it in full (too long to send, an item error, or
 	 * issues left out by the daemon's output limits), so the caller validates that string locally.
-	 * Throws `RemoteEngineUnavailable` when the request as a whole could not be answered.
+	 * The whole call, its requests and any wait for a free slot included, has one deadline. Throws
+	 * `RemoteEngineUnavailable` when the call as a whole could not be answered, and
+	 * `RemoteRequestSuperseded` when `isCurrent` turned false before a request was sent.
 	 */
-	async validate(strings: string[], schema: string): Promise<(ValidationIssue[] | undefined)[]> {
+	async validate(
+		strings: string[],
+		schema: string,
+		options: RemoteValidateOptions = {},
+	): Promise<(ValidationIssue[] | undefined)[]> {
 		const results = new Map<string, ValidationIssue[] | undefined>();
 		const toSend: string[] = [];
 		for (const text of new Set(strings)) {
@@ -232,34 +422,21 @@ export class RemoteEngine {
 			}
 		}
 		if (toSend.length > 0) {
-			this.checkReady(schema);
+			this.checkReady(VALIDATE_ROUTE, schema);
 		}
+		const ownDeadline = AbortSignal.timeout(this.timeoutMs);
+		const deadline = options.signal ? AbortSignal.any([options.signal, ownDeadline]) : ownDeadline;
 		for (const group of chunk(toSend, REMOTE_LIMITS.maxStrings, REMOTE_LIMITS.maxBodyBytes, jsonBytes)) {
-			const body = (await this.post('/v1/validate', { strings: group, schema }, schema, group.length)) as {
-				results?: WireValidateItem[];
-			};
-			if (!Array.isArray(body.results) || body.results.length !== group.length) {
-				throw this.fail('bad-response', 'results do not match the strings sent', NO_ANSWER_PAUSE_MS);
-			}
-			for (const item of body.results) {
-				const text = group[item.index];
-				if (text === undefined) {
-					throw this.fail('bad-response', 'a result index is out of range', NO_ANSWER_PAUSE_MS);
+			const body = await this.post(VALIDATE_ROUTE, { strings: group, schema }, schema, group.length, {
+				deadline,
+				isCurrent: options.isCurrent,
+			});
+			const issuesByItem = this.parse(VALIDATE_ROUTE, () => answerItems(body, group.length).map(itemIssues));
+			for (const [index, issues] of issuesByItem.entries()) {
+				results.set(group[index], issues);
+				if (issues) {
+					this.cacheSet(schema, group[index], issues);
 				}
-				if (item.error || item.truncated || !Array.isArray(item.issues)) {
-					results.set(text, undefined);
-					continue;
-				}
-				const issues: ValidationIssue[] = item.issues.map((issue) => ({
-					hedCode: issue.code,
-					// The daemon does not return the validator's internal code; no adapter reads it.
-					internalCode: '',
-					level: issue.level,
-					message: issue.message,
-					...(issue.bounds ? { bounds: [issue.bounds[0], issue.bounds[1]] as [number, number] } : {}),
-				}));
-				results.set(text, issues);
-				this.cacheSet(schema, text, issues);
 			}
 		}
 		return strings.map((text) => results.get(text));
@@ -287,8 +464,9 @@ export class RemoteEngine {
 			}
 		}
 		if (toSend.length > 0) {
-			this.checkReady(options.schema);
+			this.checkReady(SUGGEST_ROUTE, options.schema);
 		}
+		const deadline = AbortSignal.timeout(this.timeoutMs);
 		const entries: [string, string[]][] = [];
 		const maxCount = semantic ? REMOTE_LIMITS.maxSemanticQueries : REMOTE_LIMITS.maxQueries;
 		for (const group of chunk(toSend, maxCount, REMOTE_LIMITS.maxBodyBytes, jsonBytes)) {
@@ -296,21 +474,13 @@ export class RemoteEngine {
 			if (top !== undefined) {
 				request.top = top;
 			}
-			const body = (await this.post('/v1/suggest', request, options.schema, group.length)) as {
-				results?: { index: number; suggestions?: { tag: string }[]; error?: unknown }[];
-			};
-			if (!Array.isArray(body.results) || body.results.length !== group.length) {
-				throw this.fail('bad-response', 'results do not match the queries sent', NO_ANSWER_PAUSE_MS);
-			}
-			for (const item of body.results) {
-				const query = group[item.index];
-				if (query === undefined) {
-					throw this.fail('bad-response', 'a result index is out of range', NO_ANSWER_PAUSE_MS);
-				}
-				if (item.error || !Array.isArray(item.suggestions)) {
-					unanswered.push(query);
+			const body = await this.post(SUGGEST_ROUTE, request, options.schema, group.length, { deadline });
+			const tagsByItem = this.parse(SUGGEST_ROUTE, () => answerItems(body, group.length).map(itemTags));
+			for (const [index, tags] of tagsByItem.entries()) {
+				if (tags) {
+					entries.push([group[index], tags]);
 				} else {
-					entries.push([query, item.suggestions.map((suggestion) => suggestion.tag)]);
+					unanswered.push(group[index]);
 				}
 			}
 		}
@@ -318,14 +488,27 @@ export class RemoteEngine {
 		return { results: Object.fromEntries(entries), unanswered };
 	}
 
-	/** Throw without a request when the URL is invalid or the engine or the schema is paused. */
-	private checkReady(schema: string): void {
+	/** Read an answer, turning a shape that is not the documented one into a `bad-response` failure. */
+	private parse<T>(route: string, read: () => T): T {
+		try {
+			return read();
+		} catch (error) {
+			if (error instanceof ShapeError) {
+				throw this.fail('bad-response', route, error.message, NO_ANSWER_PAUSE_MS);
+			}
+			throw error;
+		}
+	}
+
+	/** Throw without a request when the URL is invalid or the route or the schema is paused. */
+	private checkReady(route: string, schema: string): void {
 		if (this.invalidUrl) {
 			throw new RemoteEngineUnavailable('invalid-url', false, this.url);
 		}
 		const now = this.now();
-		if (now < this.pausedUntil) {
-			throw new RemoteEngineUnavailable(this.pauseReason, false);
+		const routePause = this.routePauses.get(route);
+		if (routePause && now < routePause.until) {
+			throw new RemoteEngineUnavailable(routePause.reason, false);
 		}
 		const schemaPause = this.schemaPauses.get(schema);
 		if (schemaPause && now < schemaPause.until) {
@@ -333,40 +516,88 @@ export class RemoteEngine {
 		}
 	}
 
-	/** A failure from the network, recorded so that the next requests wait. */
-	private fail(reason: FallbackReason, detail?: string, pauseMs = 0, schema?: string): RemoteEngineUnavailable {
+	/**
+	 * A failure from the network, recorded so that the next requests wait: on this route, or for this
+	 * schema on every route when `schema` is given. Backpressure on suggestions, such as a busy
+	 * semantic queue, therefore never pauses validation.
+	 */
+	private fail(
+		reason: FallbackReason,
+		route: string,
+		detail?: string,
+		pauseMs = 0,
+		schema?: string,
+	): RemoteEngineUnavailable {
 		const until = this.now() + pauseMs;
 		if (schema !== undefined) {
 			this.schemaPauses.set(schema, { until, reason });
 		} else if (pauseMs > 0) {
-			this.pausedUntil = until;
-			this.pauseReason = reason;
+			this.routePauses.set(route, { until, reason });
 		}
 		return new RemoteEngineUnavailable(reason, true, detail);
 	}
 
-	/** POST a JSON body and return the parsed 200 body, or throw `RemoteEngineUnavailable`. */
-	private async post(route: string, body: unknown, schema: string, items: number): Promise<unknown> {
-		const started = this.now();
+	/**
+	 * POST a JSON body and return the parsed 200 body, or throw `RemoteEngineUnavailable`. At most
+	 * MAX_REMOTE_IN_FLIGHT requests run at once; a request waits for a slot until the deadline of its
+	 * call, and one whose `isCurrent` has turned false by then is not sent.
+	 */
+	private async post(
+		route: string,
+		body: unknown,
+		schema: string,
+		items: number,
+		options: { deadline: AbortSignal; isCurrent?: () => boolean },
+	): Promise<unknown> {
 		const target = `${this.url}${route}`;
+		try {
+			await this.slots.acquire(options.deadline);
+		} catch {
+			// The deadline passed while waiting for a slot: nothing was sent, so nothing is paused.
+			throw new RemoteEngineUnavailable('timeout', false, 'waiting for a free request slot');
+		}
+		try {
+			if (options.isCurrent && !options.isCurrent()) {
+				throw new RemoteRequestSuperseded();
+			}
+			// A failure while this request waited may have paused the route or the schema.
+			this.checkReady(route, schema);
+			return await this.send(route, target, body, schema, items, options.deadline);
+		} finally {
+			this.slots.release();
+		}
+	}
+
+	private async send(
+		route: string,
+		target: string,
+		body: unknown,
+		schema: string,
+		items: number,
+		deadline: AbortSignal,
+	): Promise<unknown> {
+		const started = this.now();
+		const timedOut = () => {
+			this.log(`[HED] engine POST ${target}: no answer within ${Math.round(this.now() - started)} ms`);
+			return this.fail('timeout', route, undefined, NO_ANSWER_PAUSE_MS);
+		};
 		let response: Response;
 		try {
 			response = await fetch(target, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
 				body: JSON.stringify(body),
-				signal: AbortSignal.timeout(this.timeoutMs),
+				signal: deadline,
 			});
 		} catch (error) {
 			const name = error instanceof Error ? error.name : '';
-			const elapsed = Math.round(this.now() - started);
 			if (name === 'TimeoutError' || name === 'AbortError') {
-				this.log(`[HED] engine POST ${target}: no answer within ${elapsed} ms`);
-				throw this.fail('timeout', undefined, NO_ANSWER_PAUSE_MS);
+				throw timedOut();
 			}
+			const elapsed = Math.round(this.now() - started);
 			const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : '';
 			this.log(`[HED] engine POST ${target}: unreachable after ${elapsed} ms${cause ? ` (${cause})` : ''}`);
-			throw this.fail('unreachable', cause || undefined, NO_ANSWER_PAUSE_MS);
+			throw this.fail('unreachable', route, cause || undefined, NO_ANSWER_PAUSE_MS);
 		}
 
 		let parsed: unknown;
@@ -376,46 +607,46 @@ export class RemoteEngine {
 		} catch (error) {
 			readError = error instanceof Error ? error.name : 'unreadable body';
 		}
+		if (readError === 'TimeoutError' || readError === 'AbortError') {
+			throw timedOut();
+		}
 		const elapsed = Math.round(this.now() - started);
 		const requestId = response.headers.get('x-request-id') ?? 'none';
-		const envelope = (typeof parsed === 'object' && parsed !== null ? parsed : {}) as {
-			error?: { code?: string };
-			schema?: { used?: string };
-		};
-		const code = envelope.error?.code;
+		const envelope = isRecord(parsed) ? parsed : {};
+		const code = isRecord(envelope.error) && typeof envelope.error.code === 'string' ? envelope.error.code : undefined;
 		this.log(
 			`[HED] engine POST ${target}: ${response.status}${code ? ` ${code}` : ''} in ${elapsed} ms, ${items} items, schema ${schema}, request ${requestId}`,
 		);
 
 		if (response.status === 200) {
 			if (readError) {
-				throw this.fail('bad-response', readError, NO_ANSWER_PAUSE_MS);
+				throw this.fail('bad-response', route, readError, NO_ANSWER_PAUSE_MS);
 			}
-			const used = envelope.schema?.used;
+			const used = isRecord(envelope.schema) ? envelope.schema.used : undefined;
 			if (typeof used === 'string' && !sameSchema(used, schema)) {
 				// The daemon ran a bundled stand-in; the local engine may load the schema that was asked for.
-				throw this.fail('schema-substituted', used, UNKNOWN_SCHEMA_PAUSE_MS, schema);
+				throw this.fail('schema-substituted', route, used, UNKNOWN_SCHEMA_PAUSE_MS, schema);
 			}
 			return parsed;
 		}
 		const retryAfterMs = this.retryAfterMs(response.headers.get('retry-after'));
 		if (response.status === 429) {
-			throw this.fail('rate-limited', code, retryAfterMs);
+			throw this.fail('rate-limited', route, code, retryAfterMs);
 		}
 		if (response.status === 503) {
 			if (code === 'SCHEMA_UNAVAILABLE') {
-				throw this.fail('schema-unavailable', code, retryAfterMs, schema);
+				throw this.fail('schema-unavailable', route, code, retryAfterMs, schema);
 			}
-			throw this.fail('overloaded', code, retryAfterMs);
+			throw this.fail('overloaded', route, code, retryAfterMs);
 		}
 		if (response.status === 400 && code === 'UNKNOWN_SCHEMA') {
-			throw this.fail('unknown-schema', code, UNKNOWN_SCHEMA_PAUSE_MS, schema);
+			throw this.fail('unknown-schema', route, code, UNKNOWN_SCHEMA_PAUSE_MS, schema);
 		}
 		if (response.status === 502 || response.status === 504) {
 			// A proxy in front of the engine answered because the engine behind it did not.
-			throw this.fail('unreachable', `HTTP ${response.status}`, NO_ANSWER_PAUSE_MS);
+			throw this.fail('unreachable', route, `HTTP ${response.status}`, NO_ANSWER_PAUSE_MS);
 		}
-		throw this.fail('bad-response', code ?? `HTTP ${response.status}`, NO_ANSWER_PAUSE_MS);
+		throw this.fail('bad-response', route, code ?? `HTTP ${response.status}`, NO_ANSWER_PAUSE_MS);
 	}
 
 	/** A `Retry-After` header in whole seconds as milliseconds, at least one second and at most ten minutes. */
@@ -466,18 +697,20 @@ export async function documentSchemaSpec(documentUri: string, schemaVersion: str
  * Diagnostics for a document from the remote engine, in the order the local engine gives them. A
  * string the remote engine did not validate in full is validated locally. Throws
  * `RemoteEngineUnavailable` when the remote engine could not answer, so the caller validates the
- * whole document locally.
+ * whole document locally, and `RemoteRequestSuperseded` when `isCurrent` turned false first.
  */
 export async function validateDocumentRemote(
 	engine: RemoteEngine,
 	document: TextDocument,
 	regions: HedRegion[],
 	schemaVersion: string | undefined,
+	isCurrent?: () => boolean,
 ): Promise<Diagnostic[]> {
 	const spec = await documentSchemaSpec(document.uri, schemaVersion);
 	const results = await engine.validate(
 		regions.map((region) => region.content),
 		spec,
+		{ isCurrent },
 	);
 	const diagnostics: Diagnostic[] = [];
 	for (const [index, region] of regions.entries()) {
