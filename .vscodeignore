@@ -63,6 +63,10 @@ server/node_modules/**
 !server/node_modules/onnxruntime-node/**
 !server/node_modules/onnxruntime-common/**
 !server/node_modules/sharp/**
+# sharp's runtime dependencies; @huggingface/transformers imports sharp when it loads
+!server/node_modules/detect-libc/**
+!server/node_modules/semver/**
+!server/node_modules/@img/**
 # Exclude transformers cache if present
 server/node_modules/@huggingface/transformers/.cache/**
 
