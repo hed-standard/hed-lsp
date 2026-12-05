@@ -383,16 +383,17 @@ finish_step() {
 	oom="$(docker container inspect --format '{{.State.OOMKilled}}' "$CONTAINER" 2>/dev/null || echo true)"
 	restarts="$(docker container inspect --format '{{.RestartCount}}' "$CONTAINER" 2>/dev/null || echo -1)"
 	health="$(docker container inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$CONTAINER" 2>/dev/null || echo gone)"
+	# atEnd, not end: jq 1.6 (Ubuntu 22.04, the hedtools host) refuses a jq keyword as a variable name.
 	jq -n --arg step "$step" --argjson rehearsal "$([ -n "$REHEARSAL" ] && echo true || echo false)" --arg image "$IMAGE" \
 		--arg envSha "$(sha256_of "$ENV_FILE")" --arg commit "$(health_field .commit)" --arg healthStatus "$HEALTH_STATUS" \
 		--argjson cpus "$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo null)" \
-		--argjson peak "$(number_or_null "$peak")" --argjson at5 "$(number_or_null "$at5")" --argjson end "$(number_or_null "$end")" \
+		--argjson peak "$(number_or_null "$peak")" --argjson at5 "$(number_or_null "$at5")" --argjson atEnd "$(number_or_null "$end")" \
 		--argjson oom "$oom" --argjson restarts "$restarts" --arg health "$health" \
 		--argjson available "$(number_or_null "$available")" --argjson recovery "$(number_or_null "$recovery")" \
 		--argjson harnessStatus "$harness_status" --argjson probeStatus "$probe_status" --slurpfile neighbors "$base.neighbors.json" \
 		'{tool: "hed-lsp-measure-host", step: $step, rehearsal: $rehearsal, image: $image, commit: $commit, envSha256: $envSha,
 		  healthStatus: $healthStatus, hostProcessors: $cpus, harnessExitStatus: $harnessStatus, probeExitStatus: $probeStatus,
-		  container: {memoryPeakMiB: $peak, memoryAtMinute5MiB: $at5, memoryAtEndMiB: $end, oomKilled: $oom,
+		  container: {memoryPeakMiB: $peak, memoryAtMinute5MiB: $at5, memoryAtEndMiB: $atEnd, oomKilled: $oom,
 		              restartCount: $restarts, health: $health},
 		  hostAvailableMinMiB: $available, recoverySeconds: $recovery, neighbors: $neighbors[0]}' >"$base.host.json"
 	rm -f "$base.neighbors.json"
