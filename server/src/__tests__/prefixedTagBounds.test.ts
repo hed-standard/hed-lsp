@@ -67,6 +67,12 @@ describe('issues that name a tag that occurs more than once, or not as a tag', (
 			['TAG_NAMESPACE_PREFIX_INVALID', [0, 10]],
 			['TAG_INVALID', [12, 19]],
 		]);
+		// Each unknown prefix marks the tag with that prefix.
+		const prefixes = await validate('xx:Bogus-x, yy:Bogus-x', { schema: LANG });
+		expect(prefixes.map((issue) => [issue.hedCode, issue.bounds])).toEqual([
+			['TAG_NAMESPACE_PREFIX_INVALID', [0, 10]],
+			['TAG_NAMESPACE_PREFIX_INVALID', [12, 22]],
+		]);
 	});
 
 	it('never takes text inside a value for a tag', async () => {
