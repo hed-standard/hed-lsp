@@ -57,7 +57,7 @@ Type natural language terms to find relevant HED tags. Warnings help catch devia
 Download the `.vsix` file from [GitHub Releases](https://github.com/hed-standard/hed-lsp/releases) and install:
 
 ```bash
-code --install-extension hed-lsp-0.3.0.vsix
+code --install-extension hed-lsp-0.5.0.vsix
 ```
 
 ## Configuration
@@ -66,16 +66,69 @@ Configure the HED schema version in your VS Code settings:
 
 ```json
 {
-  "hed.schemaVersion": "8.3.0"
+  "hed.schemaVersion": "8.5.0"
 }
 ```
 
 The extension automatically detects schema versions from `dataset_description.json` when present.
 
+| Setting | Default | Meaning |
+|---|---|---|
+| `hed.engine.mode` | `remote` | Where validation and suggestions run; see [Engine modes and privacy](#engine-modes-and-privacy) |
+| `hed.engine.url` | `https://hedtools.org/hed-lsp` | The engine used in `remote` mode; a user setting only |
+| `hed.schemaVersion` | `8.5.0` | The schema when there is no `HEDVersion` in `dataset_description.json` |
+| `hed.enableSemanticSearch` | `false` | Semantic search: the local model in `local` mode, the engine's in `remote` mode |
+
 ### Supported Schemas
 
-- **Standard Schema**: HED 8.x (default: 8.3.0)
-- **Library Schemas**: SCORE, LANG, and other HED libraries
+- **Standard Schema**: HED 8.x (default: 8.5.0)
+- **Library Schemas**: SCORE 2.2.0, LANG 1.2.0, and MOUSE 1.0.0, added to a standard version given alone
+
+## Engine modes and privacy
+
+The extension validates HED strings and suggests tags with a HED engine, and `hed.engine.mode` chooses which one.
+
+- **`remote`, the default.**
+  Diagnostics and tag suggestions come from the engine at `hed.engine.url`, by default the public engine at `https://hedtools.org/hed-lsp`.
+  **In this mode the HED strings in the files you edit are sent to that server**, with the schema version they are validated against.
+  When the engine cannot answer, because it cannot be reached, does not answer within 5 seconds, is busy, asks to slow down, or does not serve the schema, the local engine answers that request instead, and the status bar says so once per session.
+- **`local`.**
+  Everything runs on your computer, and no HED strings leave it.
+  Schemas that are not bundled, such as 8.5.0 and the current library releases, are still downloaded from GitHub the first time they are needed; those downloads carry no HED strings.
+
+Completion, hover, and Go to Definition always use the local schema, in both modes.
+
+To keep your annotations on your computer, set:
+
+```json
+{
+  "hed.engine.mode": "local"
+}
+```
+
+To use your own engine, run the daemon (see [HTTP Daemon](#http-daemon)) and point the extension at it:
+
+```json
+{
+  "hed.engine.url": "http://127.0.0.1:38530"
+}
+```
+
+`hed.engine.url` can be set only in your user settings, not in a workspace, so a project you open cannot send your HED strings to another server.
+The language server makes its requests directly; it does not use the VS Code proxy settings, so behind a proxy that blocks direct connections the local engine answers.
+
+Semantic search depends on the mode.
+In `local` mode, `hed.enableSemanticSearch` downloads a model of about 600 MB on first use, and the extension offers it once.
+In `remote` mode nothing is downloaded and the engine is asked for semantic results; the public engine gives keyword suggestions until its semantic search is turned on.
+
+### Privacy statement of the public engine
+
+> The daemon logs no request text and no Internet Protocol (IP) address.
+> It keeps IP addresses only in memory, for the rate limiter, for up to 10 minutes after the last request.
+> Apache keeps its standard `combined` access log for about 14 days: client IP address, time, method, path, status, bytes, referer, and user agent.
+> Request bodies are never logged.
+
+See [docs/engine-modes.md](docs/engine-modes.md) for what is sent, when the local engine answers, and what the extension logs.
 
 ## Usage
 
@@ -196,6 +249,7 @@ hed-lsp/
 │       ├── server.ts        # LSP connection and handlers
 │       ├── cli.ts           # hed-suggest CLI tool
 │       ├── daemon/          # HTTP daemon: v1 API, limits, load harness
+│       ├── remoteEngine.ts  # Remote engine client for remote mode, with local fallback
 │       ├── diagnostics.ts   # Validation to editor diagnostics
 │       ├── completion.ts    # Autocomplete provider
 │       ├── hover.ts         # Hover documentation
