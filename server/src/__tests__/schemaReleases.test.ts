@@ -16,13 +16,17 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
 	acceptanceRefusal,
+	canaryRefusal,
 	compareVersions,
+	DISCOVERY_RETRY_BASE_MS,
 	discoverReleases,
+	discoveryRetryMs,
 	nextDefault,
 	parseReleaseTree,
 	parseSpecPart,
 	ReleaseWatcher,
 	readStoredReleases,
+	retryAfterOf,
 } from '../daemon/schemaReleases.js';
 
 const RECORDED_TREE = path.join(__dirname, 'fixtures', 'hed-schemas-tree-2026-12-05.json');
@@ -247,6 +251,177 @@ describe('ReleaseWatcher', () => {
 		expect(readStoredReleases(file)).toBeNull();
 		fs.writeFileSync(file, '{"checkedAt": "2026-12-05T00:00:00Z", "parts": ["8.5.0"');
 		expect(readStoredReleases(file)).toBeNull();
+	});
+});
+
+describe('retrying a failed discovery', () => {
+	const HOUR = 3_600_000;
+	const DAY = 24 * HOUR;
+
+	it('waits 5 minutes after the first failure, doubling, and never past the period', () => {
+		expect(DISCOVERY_RETRY_BASE_MS).toBe(300_000);
+		expect([1, 2, 3, 4, 5, 6, 9, 50].map((failures) => discoveryRetryMs(failures, DAY, null))).toEqual([
+			300_000,
+			600_000,
+			1_200_000,
+			2_400_000,
+			4_800_000,
+			9_600_000,
+			76_800_000,
+			DAY,
+		]);
+		expect(discoveryRetryMs(3, HOUR, null)).toBe(1_200_000);
+		expect(discoveryRetryMs(5, HOUR, null)).toBe(HOUR);
+	});
+
+	it('waits at least as long as GitHub asked, still within the period', () => {
+		expect(discoveryRetryMs(1, DAY, 1_800_000)).toBe(1_800_000);
+		expect(discoveryRetryMs(4, DAY, 60_000)).toBe(2_400_000);
+		expect(discoveryRetryMs(1, HOUR, 5 * HOUR)).toBe(HOUR);
+	});
+
+	it('reads Retry-After, and X-RateLimit-Reset when the quota is spent', () => {
+		const now = 1_764_960_000_000;
+		const retry = new Response('', { status: 429, headers: { 'Retry-After': '120' } });
+		const spent = new Response('', {
+			status: 403,
+			headers: { 'X-RateLimit-Remaining': '0', 'X-RateLimit-Reset': String(now / 1000 + 900) },
+		});
+		const notSpent = new Response('', {
+			status: 403,
+			headers: { 'X-RateLimit-Remaining': '12', 'X-RateLimit-Reset': String(now / 1000 + 900) },
+		});
+
+		expect(retryAfterOf(retry, now)).toBe(120_000);
+		expect(retryAfterOf(spent, now)).toBe(900_000);
+		expect(retryAfterOf(notSpent, now)).toBeNull();
+		expect(retryAfterOf(new Response('', { status: 403 }), now)).toBeNull();
+	});
+
+	describe('a running watcher', () => {
+		let dir: string;
+		let watcher: ReleaseWatcher | undefined;
+
+		beforeEach(() => {
+			dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hed-releases-retry-'));
+		});
+
+		afterEach(() => {
+			watcher?.stop();
+			watcher = undefined;
+			fs.rmSync(dir, { recursive: true, force: true });
+		});
+
+		it('retries a failed first discovery long before the period, and succeeds', async () => {
+			const recorded = fs.readFileSync(RECORDED_TREE, 'utf-8');
+			let calls = 0;
+			// The first request fails as a network blip does, the next is answered with the recorded listing.
+			const blipThenAnswer: typeof fetch = async (input) => {
+				calls++;
+				if (calls === 1) {
+					throw new TypeError(`fetch failed: refused by the test fixture for ${String(input)}`);
+				}
+				return new Response(recorded, { status: 200 });
+			};
+			let discovered: readonly string[] = [];
+			const done = new Promise<void>((resolve) => {
+				watcher = new ReleaseWatcher({
+					file: path.join(dir, 'releases.json'),
+					periodMs: 24 * HOUR,
+					retryBaseMs: 20,
+					fetchImpl: blipThenAnswer,
+					onDiscovered: (parts) => {
+						discovered = parts;
+						resolve();
+					},
+				});
+			});
+			const started = performance.now();
+			watcher?.start();
+			await done;
+
+			expect(calls).toBe(2);
+			expect(performance.now() - started).toBeLessThan(10_000);
+			expect(discovered).toEqual(RELEASED_2026_12_05);
+			expect(watcher?.lastError).toBeNull();
+			expect(watcher?.failuresInRow).toBe(0);
+			expect(watcher?.nextDelayMs()).toBe(24 * HOUR);
+			expect(readStoredReleases(path.join(dir, 'releases.json'))?.parts).toEqual(RELEASED_2026_12_05);
+		});
+
+		it('schedules the retry after a 403 for as long as GitHub asked', async () => {
+			const rateLimited: typeof fetch = async () =>
+				new Response('{"message":"API rate limit exceeded"}', { status: 403, headers: { 'Retry-After': '1200' } });
+			watcher = new ReleaseWatcher({
+				file: path.join(dir, 'releases.json'),
+				periodMs: 24 * HOUR,
+				fetchImpl: rateLimited,
+			});
+
+			await watcher.refresh();
+
+			expect(watcher.lastError).toBe('discovery failed: the trees request answered HTTP 403');
+			expect(watcher.failuresInRow).toBe(1);
+			expect(watcher.nextDelayMs()).toBe(1_200_000);
+			await watcher.refresh();
+			expect(watcher.nextDelayMs()).toBe(1_200_000);
+			await watcher.refresh();
+			expect(watcher.nextDelayMs()).toBe(1_200_000);
+			await watcher.refresh();
+			expect(watcher.nextDelayMs()).toBe(2_400_000);
+		});
+	});
+});
+
+describe('canaryRefusal', () => {
+	const sound = {
+		used: 'lang_1.2.0',
+		samples: [
+			{ library: '', tag: 'Event' },
+			{ library: 'lang', tag: 'Language' },
+		],
+		sampleErrors: [false, false],
+		unknownTagError: true,
+	};
+
+	it('passes a part that loads as itself, whose own tags validate and an unknown tag does not', () => {
+		expect(canaryRefusal('lang_1.2.0', sound)).toBeNull();
+		expect(
+			canaryRefusal('8.5.0', { ...sound, used: '8.5.0', samples: [sound.samples[0]], sampleErrors: [false] }),
+		).toBeNull();
+	});
+
+	it.each([
+		['a prefixed part', 'la:lang_1.2.0', {}, 'not a part without a prefix'],
+		['a part that is not a version', 'lang', {}, 'not a part without a prefix'],
+		['a fallback', 'lang_1.2.0', { used: 'lang_1.1.0' }, 'it loaded as lang_1.1.0'],
+		[
+			'a library without its own tag',
+			'lang_1.2.0',
+			{ samples: [sound.samples[0]], sampleErrors: [false] },
+			'it has no tag of the lang library',
+		],
+		[
+			'a standard version without a standard tag',
+			'8.5.0',
+			{ used: '8.5.0', samples: [sound.samples[1]], sampleErrors: [false] },
+			'it has no standard tag',
+		],
+		[
+			'an own tag that gives an error',
+			'lang_1.2.0',
+			{ sampleErrors: [false, true] },
+			'its own tag Language did not validate',
+		],
+		[
+			'an own tag that was not validated',
+			'lang_1.2.0',
+			{ sampleErrors: [false] },
+			'its own tag Language did not validate',
+		],
+		['an unknown tag that validates', 'lang_1.2.0', { unknownTagError: false }, 'an unknown tag validated'],
+	])('refuses %s', (_label, part, change, reason) => {
+		expect(canaryRefusal(part, { ...sound, ...change })).toBe(reason);
 	});
 });
 

@@ -127,6 +127,35 @@ export function parseReleaseTree(body: unknown): string[] {
 	return sortParts(parts);
 }
 
+/** A discovery that GitHub refused, with the wait it asked for when it named one. */
+export class DiscoveryError extends Error {
+	constructor(
+		message: string,
+		/** Milliseconds GitHub asked to wait (its `Retry-After` or `X-RateLimit-Reset`), or null. */
+		readonly retryAfterMs: number | null,
+	) {
+		super(message);
+		this.name = 'DiscoveryError';
+	}
+}
+
+/**
+ * The wait a refused GitHub answer asks for, in milliseconds, or null when it names none:
+ * `Retry-After` in seconds, else `X-RateLimit-Reset` (the epoch second the quota refills) when the
+ * quota is spent. `nowMs` is the wall clock, which the reset time is written in.
+ */
+export function retryAfterOf(response: Response, nowMs: number): number | null {
+	const retryAfter = response.headers.get('retry-after');
+	if (retryAfter !== null && /^\d+$/.test(retryAfter.trim())) {
+		return Number(retryAfter.trim()) * 1000;
+	}
+	const reset = response.headers.get('x-ratelimit-reset');
+	if (reset !== null && /^\d+$/.test(reset.trim()) && response.headers.get('x-ratelimit-remaining')?.trim() === '0') {
+		return Math.max(0, Number(reset.trim()) * 1000 - nowMs);
+	}
+	return null;
+}
+
 /** Fetch the trees listing of hed-schemas and return its released parts. Throws on any failure. */
 export async function discoverReleases(fetchImpl: typeof fetch, timeoutMs = DISCOVERY_TIMEOUT_MS): Promise<string[]> {
 	const response = await fetchImpl(RELEASES_TREE_URL, {
@@ -134,9 +163,27 @@ export async function discoverReleases(fetchImpl: typeof fetch, timeoutMs = DISC
 		signal: AbortSignal.timeout(timeoutMs),
 	});
 	if (!response.ok) {
-		throw new Error(`the trees request answered HTTP ${response.status}`);
+		const wait = response.status === 403 || response.status === 429 ? retryAfterOf(response, Date.now()) : null;
+		throw new DiscoveryError(`the trees request answered HTTP ${response.status}`, wait);
 	}
 	return parseReleaseTree(await response.json());
+}
+
+/** The first wait after a failed discovery; it doubles with each failure in a row, up to the period. */
+export const DISCOVERY_RETRY_BASE_MS = 5 * 60_000;
+
+/**
+ * Milliseconds before the next discovery after `failures` failures in a row: 5 minutes doubling, at
+ * least what GitHub asked for, and never more than the period.
+ */
+export function discoveryRetryMs(
+	failures: number,
+	periodMs: number,
+	askedMs: number | null,
+	baseMs = DISCOVERY_RETRY_BASE_MS,
+): number {
+	const backoff = baseMs * 2 ** Math.max(0, Math.min(failures - 1, 30));
+	return Math.min(periodMs, Math.max(backoff, askedMs ?? 0));
 }
 
 /** What is kept in `releases.json`. */
@@ -194,19 +241,26 @@ export interface ReleaseWatcherOptions {
 	onDiscovered?: (parts: readonly string[]) => void;
 	/** Called after each discovery that fails, with the message kept in `lastError`. */
 	onFailed?: (message: string) => void;
+	/** The first wait after a failed discovery (DISCOVERY_RETRY_BASE_MS); a test makes it short. */
+	retryBaseMs?: number;
 }
 
 /**
  * The released parts and when they were last discovered. `start` reads the list kept on disk, so it
- * is known at once, discovers again in the background, and then every `periodMs`. A discovery that
- * fails keeps the last good list and records its message in `lastError`; one that succeeds clears
- * it, replaces the list, and writes it to disk.
+ * is known at once, and discovers again in the background. After a discovery that succeeds, the next
+ * one is `periodMs` later; after one that fails, it is retried sooner, 5 minutes doubling with each
+ * failure in a row, or the wait GitHub asked for, never later than `periodMs`. A discovery that fails
+ * keeps the last good list and records its message in `lastError`; one that succeeds clears it,
+ * replaces the list, and writes it to disk.
  */
 export class ReleaseWatcher {
 	private current: readonly string[] = [];
 	private checked: string | null = null;
 	private error: string | null = null;
+	private failures = 0;
+	private retryAskedMs: number | null = null;
 	private timer: NodeJS.Timeout | null = null;
+	private started = false;
 	private running: Promise<void> | null = null;
 
 	constructor(private readonly options: ReleaseWatcherOptions) {}
@@ -226,26 +280,49 @@ export class ReleaseWatcher {
 		return this.error;
 	}
 
-	/** Read the list kept on disk, discover once in the background, and then every period. */
+	/** Discoveries that failed in a row since the last one that succeeded. */
+	get failuresInRow(): number {
+		return this.failures;
+	}
+
+	/** Read the list kept on disk, then discover in the background, again and again. A second call does nothing. */
 	start(): void {
+		if (this.started) {
+			return;
+		}
+		this.started = true;
 		const stored = readStoredReleases(this.options.file);
 		if (stored) {
 			this.current = stored.parts;
 			this.checked = stored.checkedAt;
 		}
-		void this.refresh();
-		if (!this.timer) {
-			this.timer = setInterval(() => void this.refresh(), this.options.periodMs);
-			this.timer.unref();
+		void this.tick();
+	}
+
+	/** Stop discovering. A discovery already running finishes, and schedules nothing. */
+	stop(): void {
+		this.started = false;
+		if (this.timer) {
+			clearTimeout(this.timer);
+			this.timer = null;
 		}
 	}
 
-	/** Stop the periodic discovery. */
-	stop(): void {
-		if (this.timer) {
-			clearInterval(this.timer);
-			this.timer = null;
+	/** The wait before the next scheduled discovery, after the last one. */
+	nextDelayMs(): number {
+		if (this.failures === 0) {
+			return this.options.periodMs;
 		}
+		return discoveryRetryMs(this.failures, this.options.periodMs, this.retryAskedMs, this.options.retryBaseMs);
+	}
+
+	private async tick(): Promise<void> {
+		await this.refresh();
+		if (!this.started) {
+			return;
+		}
+		this.timer = setTimeout(() => void this.tick(), this.nextDelayMs());
+		this.timer.unref();
 	}
 
 	/** Discover once. Concurrent calls share one request. Never rejects. */
@@ -263,10 +340,14 @@ export class ReleaseWatcher {
 		try {
 			parts = await discoverReleases(this.options.fetchImpl ?? ((input, init) => globalThis.fetch(input, init)));
 		} catch (error) {
+			this.failures++;
+			this.retryAskedMs = error instanceof DiscoveryError ? error.retryAfterMs : null;
 			this.error = `discovery failed: ${messageOf(error)}`;
 			this.options.onFailed?.(this.error);
 			return;
 		}
+		this.failures = 0;
+		this.retryAskedMs = null;
 		this.current = parts;
 		this.checked = new Date().toISOString();
 		this.error = null;
@@ -359,11 +440,55 @@ export class CanaryFailure extends Error {
 /** A tag that no schema defines, so validating it must report an error. */
 export const CANARY_INVALID = 'Hedlspcanarynotatag';
 
+/** One tag of a loaded schema that is valid on its own, and its library ('' for the standard schema). */
+export interface CanarySample {
+	library: string;
+	tag: string;
+}
+
+/** What a canary saw of a part loaded on its own. */
+export interface CanaryObservations {
+	/** The version that loaded, written like a spec. */
+	used: string;
+	/** One tag of each schema in it, as `schemaManager.sampleTags` gives them. */
+	samples: readonly CanarySample[];
+	/** For each sample tag, in the same order, whether validating it alone gave an error. */
+	sampleErrors: readonly boolean[];
+	/** Whether validating CANARY_INVALID gave an error. */
+	unknownTagError: boolean;
+}
+
 /**
- * Load a part on its own and check that it serves: it loads as itself, not as a fallback; a tag of
- * the standard schema and one tag of its library, when it is one, each validate without an error;
- * and an unknown tag gives one. Throws CanaryFailure when a check fails, and the load error itself
- * when the part cannot load, which is not the part's fault.
+ * The verdict of a canary on what it saw: the reason the part fails, or null when it passes. The part
+ * must have no prefix; it must load as itself, not as a fallback; it must have a tag of the standard
+ * schema when it is a standard version, and a tag of its library when it is a library; each of its
+ * sample tags must validate without an error; and an unknown tag must give one.
+ */
+export function canaryRefusal(part: string, seen: CanaryObservations): string | null {
+	const parsed = parseSpecPart(part);
+	if (parsed === null || parsed.prefix !== '') {
+		return 'not a part without a prefix';
+	}
+	if (seen.used !== part) {
+		return `it loaded as ${seen.used}`;
+	}
+	if (!seen.samples.some((sample) => sample.library === parsed.library)) {
+		return parsed.library ? `it has no tag of the ${parsed.library} library` : 'it has no standard tag';
+	}
+	const failed = seen.samples.findIndex((_sample, index) => seen.sampleErrors[index] !== false);
+	if (failed !== -1) {
+		return `its own tag ${seen.samples[failed].tag} did not validate`;
+	}
+	if (!seen.unknownTagError) {
+		return 'an unknown tag validated';
+	}
+	return null;
+}
+
+/**
+ * Load a part on its own and check that it serves, as `canaryRefusal` judges what the real engine
+ * does with it. Throws CanaryFailure when a check fails, and the load error itself when the part
+ * cannot load, which is not the part's fault.
  */
 export async function runCanary(part: string): Promise<void> {
 	const parsed = parseSpecPart(part);
@@ -371,25 +496,20 @@ export async function runCanary(part: string): Promise<void> {
 		throw new CanaryFailure(part, 'not a part without a prefix');
 	}
 	const used = await schemaVersionUsed(part);
-	if (used !== part) {
-		throw new CanaryFailure(part, `it loaded as ${used}`);
-	}
 	const samples = await schemaManager.sampleTags(part);
-	const wanted = parsed.library ? [parsed.library] : [''];
-	for (const library of wanted) {
-		const sample = samples.find((candidate) => candidate.library === library);
-		if (!sample) {
-			throw new CanaryFailure(part, library ? `it has no tag of the ${library} library` : 'it has no standard tag');
-		}
-	}
+	const sampleErrors: boolean[] = [];
 	for (const sample of samples) {
 		const issues = await validate(sample.tag, { schema: part });
-		if (issues.some((issue) => issue.level === 'error')) {
-			throw new CanaryFailure(part, `its own tag ${sample.tag} did not validate`);
-		}
+		sampleErrors.push(issues.some((issue) => issue.level === 'error'));
 	}
 	const invalid = await validate(CANARY_INVALID, { schema: part });
-	if (!invalid.some((issue) => issue.level === 'error')) {
-		throw new CanaryFailure(part, 'an unknown tag validated');
+	const refusal = canaryRefusal(part, {
+		used,
+		samples,
+		sampleErrors,
+		unknownTagError: invalid.some((issue) => issue.level === 'error'),
+	});
+	if (refusal !== null) {
+		throw new CanaryFailure(part, refusal);
 	}
 }
