@@ -13,7 +13,7 @@
 		"vscode-languageclient": "^12.0.0"
 	},
 	"devDependencies": {
-		"@types/node": "^26.6.5",
-		"@types/vscode": "^1.140.0"
+		"@types/node": "^26.6.11",
+		"@types/vscode": "^1.146.0"
 	}
 }
