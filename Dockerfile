@@ -9,7 +9,7 @@
 # digests; to look one up by hand: docker buildx imagetools inspect <image>:<tag>
 
 # Build stage: compile the TypeScript, then keep only the production dependencies.
-FROM --platform=linux/amd64 oven/bun:1.4.3-debian@sha256:923bedb355f7746666659f71e724998159a5c8c54bd1cb1030e1975a0698415b AS build
+FROM --platform=linux/amd64 oven/bun:1.4.5-debian@sha256:3dddea58e1f8f2240eca906b023fedb944f9a8352515a35309fd0c879fe00aaa AS build
 WORKDIR /app
 
 # The manifests first, so the dependency layer is reused until a lockfile or a package.json changes.
