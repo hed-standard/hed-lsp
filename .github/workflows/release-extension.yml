@@ -38,7 +38,11 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.3
+      # On a linux-x64 runner the onnxruntime-node install script downloads the CUDA libraries
+      # (about 290 MB), which would go into the linux-x64 package; the CPU binaries ship in the package.
       - run: bun install --frozen-lockfile
+        env:
+          ONNXRUNTIME_NODE_INSTALL: skip
       - name: Check the tag matches package.json
         run: |
           version=$(node -p "require('./package.json').version")
@@ -47,6 +51,15 @@ jobs:
             exit 1
           fi
       - run: bun run package:platforms
+      # Open VSX refuses packages over 256 MB; stop before either registry gets a partial release.
+      - name: Check the package sizes
+        run: |
+          ls -l dist/*.vsix
+          too_big=$(find dist -name '*.vsix' -size +250M)
+          if [ -n "$too_big" ]; then
+            echo "packages over 250 MB: $too_big" >&2
+            exit 1
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vsix
@@ -73,8 +86,14 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.3
+      # One package per call, retried once: the Marketplace can drop the connection after it has
+      # accepted an upload, and --skip-duplicate makes the retry (and a rerun) pass over it.
       - name: Publish
-        run: bunx @vscode/vsce@4.1.1 publish --oidc --packagePath dist/*.vsix
+        run: |
+          for f in dist/*.vsix; do
+            bunx @vscode/vsce@4.1.1 publish --oidc --skip-duplicate --packagePath "$f" \
+              || { sleep 30; bunx @vscode/vsce@4.1.1 publish --oidc --skip-duplicate --packagePath "$f"; }
+          done
 
   open-vsx:
     name: Publish to Open VSX
