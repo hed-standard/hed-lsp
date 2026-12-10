@@ -16,7 +16,7 @@ export const FALLBACK_HED_SCHEMA = '8.4.0';
  * schema plus the libraries whose tags the index includes. Anchor targets must
  * resolve in this set, so extension names cannot become suggestions.
  */
-export const EMBEDDING_SCHEMA_VERSION = `${DEFAULT_HED_SCHEMA},sc:score_2.1.0,la:lang_1.1.0`;
+export const EMBEDDING_SCHEMA_VERSION = `${DEFAULT_HED_SCHEMA},sc:score_2.2.0,la:lang_1.2.0,mo:mouse_1.0.0`;
 
 /**
  * Resolve a schema option from a caller to a version string. A string is used after trimming, and

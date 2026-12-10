@@ -18,7 +18,7 @@ import {
 	semanticBackoffMs,
 	semanticStatusOf,
 } from '../daemon/semantic.js';
-import { embeddingsManager, suggestBatch } from '../engine/index.js';
+import { EMBEDDING_SCHEMA_VERSION, embeddingsManager, suggestBatch } from '../engine/index.js';
 import { BUNDLED, call, postJson, type RunningDaemon, startDaemon, testConfig, waitFor } from './daemonHarness.js';
 
 const realHome = process.env.HOME;
@@ -117,7 +117,7 @@ describe('semantic warm-up that fails', () => {
 			asked.json.results.map((item: { suggestions: { tag: string }[] }) => item.suggestions.map((s) => s.tag)),
 		).toEqual(queries.map((query) => expected[query]));
 		const state = await health(daemon.url);
-		expect(state).toEqual({ state: 'unavailable', failures: 1, index: '8.5.0,sc:score_2.1.0,la:lang_1.1.0' });
+		expect(state).toEqual({ state: 'unavailable', failures: 1, index: EMBEDDING_SCHEMA_VERSION });
 	});
 
 	it('does not change the health status, and does not stop the other endpoints', async () => {

@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createLogger } from '../daemon/log.js';
 import { ApiError } from '../daemon/protocol.js';
 import { failureReply } from '../daemon/server.js';
-import { schemaManager } from '../engine/index.js';
+import { EMBEDDING_SCHEMA_VERSION, schemaManager } from '../engine/index.js';
 import {
 	BUNDLED,
 	BUNDLED_WITH_LIBRARIES,
@@ -55,7 +55,7 @@ describe('GET /v1/health', () => {
 			version: expect.stringMatching(/^\d+\.\d+\.\d+/),
 			commit: 'abc1234',
 			schemas: { default: BUNDLED, degraded: [], source: 'static', checkedAt: null, lastError: null, released: [] },
-			semantic: { state: 'disabled', failures: 0, index: '8.5.0,sc:score_2.1.0,la:lang_1.1.0' },
+			semantic: { state: 'disabled', failures: 0, index: EMBEDDING_SCHEMA_VERSION },
 			uptimeSeconds: expect.any(Number),
 		});
 	});

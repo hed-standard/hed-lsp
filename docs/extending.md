@@ -174,7 +174,7 @@ To support additional HED schemas or library schemas:
 
 In `server/src/engine/schemaVersion.ts`, extend the embedding schema set. The generator and the anchor contract test both read it:
 ```typescript
-export const EMBEDDING_SCHEMA_VERSION = `${DEFAULT_HED_SCHEMA},sc:score_2.1.0,la:lang_1.1.0,my:mylib_1.0.0`;
+export const EMBEDDING_SCHEMA_VERSION = `${DEFAULT_HED_SCHEMA},sc:score_2.2.0,la:lang_1.2.0,mo:mouse_1.0.0,my:mylib_1.0.0`;
 ```
 
 ### Step 2: Regenerate Embeddings

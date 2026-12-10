@@ -66,7 +66,7 @@ graph TB
    - Examples: "marmoset" → [Animal, Animal-agent]
    - Acts as "anchors" that vote for tags
 
-2. **Tag Embeddings** (2,008 HED tags)
+2. **Tag Embeddings** (2,023 HED tags)
    - Direct embeddings of tag names
    - Used for similarity matching
 
@@ -151,10 +151,10 @@ Sound:
 
 ## Checking Matches Against the Requested Schema
 
-The index is built for one schema set (`EMBEDDING_SCHEMA_VERSION`, currently `8.5.0,sc:score_2.1.0,la:lang_1.1.0`), but a request can name another.
+The index is built for one schema set (`EMBEDDING_SCHEMA_VERSION`, currently `8.5.0,sc:score_2.2.0,la:lang_1.2.0,mo:mouse_1.0.0`), but a request can name another.
 `findSuggestions` in `server/src/engine/suggestionEngine.ts` therefore checks every candidate against the requested schema before suggesting it:
 
-- A semantic match is mapped through its library: the index prefix `sc:` stands for SCORE and `la:` for LANG.
+- A semantic match is mapped through its library: the index prefix `sc:` stands for SCORE, `la:` for LANG, and `mo:` for MOUSE.
   The match is suggested with the prefix the request gives that library, or bare when the request loads it without a prefix.
   A request for `8.5.0,sc:score_2.2.0` gets `sc:Sharp-wave`, a request for `8.5.0,xs:score_2.2.0` gets `xs:Sharp-wave`, and a request for `8.4.0` gets no SCORE tag.
 - A match whose tag the requested schema lacks is dropped, so a tag added in 8.5.0 is not suggested under 8.4.0.
@@ -209,10 +209,10 @@ const combinedScore = directSimilarity;
 Embeddings are pre-generated to avoid runtime model loading:
 
 ```
-server/data/tag-embeddings.compact.json (~22MB, 2,008 tags and 386 keywords)
+server/data/tag-embeddings.compact.json (~22MB, 2,023 tags and 386 keywords)
 ├── version: "3.0"
 ├── modelId: "neuromechanist/Qwen3-Embedding-0.6B-ONNX-Q8"
-├── schemaVersion: "8.5.0,sc:score_2.1.0,la:lang_1.1.0"
+├── schemaVersion: "8.5.0,sc:score_2.2.0,la:lang_1.2.0,mo:mouse_1.0.0"
 ├── dimensions: 1024
 ├── tags: [
 │   { tag: "Animal", longForm: "Item/...", vector: [...] },

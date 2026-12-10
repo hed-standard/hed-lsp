@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Rebuilt the semantic embedding index (`server/data/tag-embeddings.compact.json`) against `8.5.0,sc:score_2.2.0,la:lang_1.2.0,mo:mouse_1.0.0` (2,023 tags: 1,247 standard, 510 `sc:`, 251 `la:`, 15 `mo:`, plus 386 keywords) and added `(prefix, tag)` deduplication in `server/scripts/generateEmbeddings.ts`.
+
 ## [0.5.0]
 
 Versions 0.3.4 and 0.4.0 were never published to the VS Code Marketplace, so 0.5.0 is the first release there after 0.3.3, and it includes their changes below.

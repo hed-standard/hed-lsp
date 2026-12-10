@@ -10,8 +10,51 @@ import { existsSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { embeddingsManager } from '../engine/embeddings.js';
+import { EMBEDDING_SCHEMA_VERSION } from '../engine/schemaVersion.js';
 
 const dataPath = path.join(__dirname, '..', '..', 'data', 'tag-embeddings.compact.json');
+
+interface ShippedIndex {
+	schemaVersion: string;
+	tags: { tag: string; prefix: string; vector: number[] }[];
+}
+
+function loadShippedIndex(): ShippedIndex {
+	return JSON.parse(readFileSync(dataPath, 'utf-8'));
+}
+
+function findDuplicateTags(tags: readonly { prefix: string; tag: string }[]): string[] {
+	const seen = new Set<string>();
+	const duplicates: string[] = [];
+	for (const { prefix, tag } of tags) {
+		const key = `${prefix}${tag}`;
+		if (seen.has(key)) {
+			duplicates.push(key);
+		} else {
+			seen.add(key);
+		}
+	}
+	return duplicates;
+}
+
+describe('shipped embeddings index', () => {
+	const db = loadShippedIndex();
+
+	it('records EMBEDDING_SCHEMA_VERSION as its schemaVersion', () => {
+		expect(db.schemaVersion).toBe(EMBEDDING_SCHEMA_VERSION);
+	});
+
+	it('contains no duplicate (prefix, tag) entries', () => {
+		expect(findDuplicateTags(db.tags)).toEqual([]);
+	});
+
+	it('includes standard, SCORE (sc:), LANG (la:), and MOUSE (mo:) tags', () => {
+		for (const prefix of ['', 'sc:', 'la:', 'mo:']) {
+			const count = db.tags.filter((t) => t.prefix === prefix).length;
+			expect(count, `expected non-zero tags for prefix "${prefix}"`).toBeGreaterThan(0);
+		}
+	});
+});
 
 function cosine(a: readonly number[], b: readonly number[]): number {
 	let dot = 0;
