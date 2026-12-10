@@ -95,7 +95,7 @@ Health is exempt from every limit when the request has no body, so a probe never
  "semantic": {
   "state": "disabled",
   "failures": 0,
-  "index": "8.5.0,sc:score_2.1.0,la:lang_1.1.0"
+  "index": "8.5.0,sc:score_2.2.0,la:lang_1.2.0,mo:mouse_1.0.0"
  },
  "uptimeSeconds": 5
 }
@@ -599,7 +599,7 @@ bun run compile && bun scripts/watch-releases.ts
   The three specs of 8.5.0 with libraries are refused until GitHub is reachable again and their backoff, 30 seconds doubling to 10 minutes, has passed.
 - In auto mode the same holds for a schema file that was never fetched, or a cache volume that is empty, and the release list is empty until the first discovery succeeds, so only the allowlist is served.
   Which parts passed their canary is kept in memory only, so after a restart each part outside the allowlist runs its canary again on first use, from the files on disk.
-- Semantic suggestions come from the index built for 8.5.0 with SCORE 2.1.0 and LANG 1.1.0, whichever schema the request names.
+- Semantic suggestions come from the index built for 8.5.0 with SCORE 2.2.0, LANG 1.2.0, and MOUSE 1.0.0, whichever schema the request names.
   Each match is checked against the requested schema and written with the prefix the request gives its library, but a tag that only a newer library release has can never be a semantic match until the index is rebuilt.
 - Semantic inference runs on the main thread.
   One embedding holds the event loop for about 20 milliseconds on a fast desktop computer, and an embedding already running always finishes, even when its request has timed out.

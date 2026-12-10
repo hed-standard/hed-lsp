@@ -142,6 +142,23 @@ describe('semanticSuggestion with entries of the shipped index', () => {
 		expect(lang.map((item) => semanticSuggestion(score, item)).filter((tag) => tag !== undefined)).toEqual([]);
 	});
 
+	it('resolves, remaps, and drops MOUSE (mo:) matches according to the requested schema', async () => {
+		const whiskers = entry('mo:', 'Whiskers');
+		expect(await written(FULL, whiskers)).toBe('mo:Whiskers');
+		expect(await written('8.5.0,ms:mouse_1.0.0', whiskers)).toBe('ms:Whiskers');
+		expect(await written('8.5.0,mouse_1.0.0', whiskers)).toBe('Whiskers');
+		expect(await written('8.5.0', whiskers)).toBeUndefined();
+
+		const schemas = await schemaManager.getSchema(FULL);
+		const mouse = index.filter((item) => item.prefix === 'mo:');
+		const underFull = mouse.map((item) => semanticSuggestion(schemas, item)).filter((tag) => tag !== undefined);
+		const score = await schemaManager.getSchema(SCORE);
+
+		expect(underFull.length).toBe(mouse.length);
+		expect(underFull.every((tag) => tag.startsWith('mo:'))).toBe(true);
+		expect(mouse.map((item) => semanticSuggestion(score, item)).filter((tag) => tag !== undefined)).toEqual([]);
+	});
+
 	it('never suggests Def, Def-expand, or Definition', async () => {
 		for (const tag of ['Def', 'Def-expand', 'Definition']) {
 			expect(await written('8.5.0', entry('', tag))).toBeUndefined();
