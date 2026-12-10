@@ -60,6 +60,8 @@ async function getAllTags(): Promise<TagInfo[]> {
 	console.log(`Loading schema: ${SCHEMA_VERSION}`);
 	const schemas = await buildSchemasFromVersion(SCHEMA_VERSION);
 	const tags: TagInfo[] = [];
+	const seen = new Set<string>();
+	const skipped: string[] = [];
 
 	const schemaList: Array<{ schema: any; prefix: string }> = [];
 
@@ -84,6 +86,12 @@ async function getAllTags(): Promise<TagInfo[]> {
 
 				const tagName = entry.name || '';
 				const longForm = entry.longTagName || entry.longName || tagName;
+				const key = `${prefix}${tagName}`;
+				if (seen.has(key)) {
+					skipped.push(key);
+					continue;
+				}
+				seen.add(key);
 
 				tags.push({
 					tag: tagName,
@@ -94,6 +102,9 @@ async function getAllTags(): Promise<TagInfo[]> {
 		}
 	}
 
+	if (skipped.length > 0) {
+		console.log(`Skipped ${skipped.length} duplicate tag(s): ${skipped.join(', ')}`);
+	}
 	console.log(`Found ${tags.length} tags`);
 	return tags;
 }

@@ -12,7 +12,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { embeddingsManager, suggestBatch } from '../engine/index.js';
+import { EMBEDDING_SCHEMA_VERSION, embeddingsManager, suggestBatch } from '../engine/index.js';
 import { BUNDLED, call, hasKey, postJson, type RunningDaemon, sleep, startDaemon, waitFor } from './daemonHarness.js';
 
 const suite = embeddingsManager.isModelCached() ? describe : describe.skip;
@@ -40,7 +40,7 @@ suite('semantic suggest (model cached)', () => {
 		expect(reply.json.semantic).toEqual({
 			state: 'ready',
 			failures: 0,
-			index: '8.5.0,sc:score_2.1.0,la:lang_1.1.0',
+			index: EMBEDDING_SCHEMA_VERSION,
 		});
 	});
 

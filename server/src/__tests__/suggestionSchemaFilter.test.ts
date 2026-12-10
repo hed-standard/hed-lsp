@@ -155,6 +155,7 @@ describe('parseIndexLibraries', () => {
 			'': [''],
 			'sc:': ['score'],
 			'la:': ['lang'],
+			'mo:': ['mouse'],
 		});
 	});
 
