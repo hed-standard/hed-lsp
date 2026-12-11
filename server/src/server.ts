@@ -4,6 +4,9 @@
  */
 
 import {
+	type CancellationToken,
+	type CodeAction,
+	type CodeActionParams,
 	type CompletionItem,
 	createConnection,
 	type Diagnostic,
@@ -19,7 +22,13 @@ import {
 } from 'vscode-languageserver/node';
 
 import { TextDocument } from 'vscode-languageserver-textdocument';
-import { completionTriggerCharacters, provideCompletions, resolveCompletionItem } from './completion.js';
+import { provideCodeActions } from './codeActions.js';
+import {
+	completionTriggerCharacters,
+	documentSchema,
+	provideCompletions,
+	resolveCompletionItem,
+} from './completion.js';
 import { provideDefinition } from './definitionProvider.js';
 import { validateDocument } from './diagnostics.js';
 import { parseJsonForHedStrings } from './documentParser.js';
@@ -30,11 +39,13 @@ import { resolveSchemaOption } from './engine/schemaVersion.js';
 import { suggestBatch } from './engine/suggestionEngine.js';
 import { provideHover } from './hover.js';
 import {
+	documentSchemaSpec,
 	effectiveEngineSettings,
 	type RemoteAnswers,
 	RemoteEngine,
 	RemoteEngineUnavailable,
 	RemoteRequestSuperseded,
+	RemoteSuggestCache,
 	suggestRemote,
 	validateDocumentRemote,
 } from './remoteEngine.js';
@@ -91,6 +102,10 @@ const documentSettings = new Map<string, Thenable<ServerSettings>>();
 
 /** The client of the configured remote engine, replaced when the URL changes. */
 let remoteEngine: RemoteEngine | undefined;
+/** Short-lived cache of single-query remote suggestions shared by completion and Quick Fixes. */
+const remoteSuggestCache = new RemoteSuggestCache();
+/** Per-request timeout (ms) for interactive remote semantic completion so typing stays responsive. */
+const REMOTE_COMPLETION_TIMEOUT_MS = 500;
 /**
  * Whether the client has been told of the current outage, that a request fell back to the local
  * engine. One notice per outage: reset by the recovery, and by a change of the engine in effect,
@@ -191,6 +206,62 @@ function noteEngineInEffect(settings: Partial<ServerSettings>): void {
 		fallbackNoticeSent = false;
 		recoveryOwed = false;
 		remoteFailing = false;
+		remoteSuggestCache.clear();
+	}
+}
+
+/**
+ * Query the remote engine for one tag/term with an in-memory TTL cache. Returns the suggested tags
+ * on success (or cache hit), or `undefined` when the remote engine could not answer (after logging
+ * and notifying fallback, except on caller cancellation or short interactive completion timeouts).
+ */
+async function suggestSingleRemote(
+	engine: RemoteEngine,
+	query: string,
+	spec: string,
+	top: number,
+	semantic: boolean,
+	what: string,
+	options?: { signal?: AbortSignal; timeoutMs?: number },
+): Promise<string[] | undefined> {
+	const cached = remoteSuggestCache.get(engine.url, spec, semantic, top, query);
+	if (cached !== undefined) {
+		return cached;
+	}
+	if (options?.signal?.aborted) {
+		return undefined;
+	}
+	try {
+		const answers: RemoteAnswers = { count: 0 };
+		const result = await suggestRemote(engine, [query], {
+			schema: spec,
+			top,
+			semantic,
+			answers,
+			signal: options?.signal,
+			timeoutMs: options?.timeoutMs,
+		});
+		noteRemoteSuccess(engine, answers);
+		const tags = result[query] ?? [];
+		remoteSuggestCache.set(engine.url, spec, semantic, top, query, tags);
+		return tags;
+	} catch (error) {
+		if (error instanceof RemoteRequestSuperseded) {
+			return undefined;
+		}
+		if (error instanceof RemoteEngineUnavailable) {
+			if (options?.timeoutMs !== undefined && error.reason === 'timeout') {
+				connection.console.log(`[HED] engine ${engine.url}: ${error.message}; ${what} ran locally`);
+				return undefined;
+			}
+			noteFallback(engine, error, what);
+			return undefined;
+		}
+		// Any other error (such as an offline schema load failure during unanswered-item fallback)
+		// falls back cleanly to the caller's resolved local schema without throwing out of LSP handlers.
+		const reason = error instanceof Error ? error.message : String(error);
+		connection.console.log(`[HED] engine ${engine.url}: ${what} failed (${reason}); falling back locally`);
+		return undefined;
 	}
 }
 
@@ -203,16 +274,19 @@ async function getGlobalSettings(): Promise<ServerSettings> {
 }
 
 /**
- * Apply `hed.enableSemanticSearch` to the local embedding model, which completion uses.
- * - Off: the model is not used.
- * - On, local engine, download allowed (`localSemanticDownloadAllowed !== false`): the model is
+ * Apply `hed.enableSemanticSearch` to the local embedding model, which completion uses when loaded.
+ * - Off: the local model is not used, and completion does not query the remote engine for semantic matches.
+ * - On, local engine, download allowed (`localSemanticDownloadAllowed !== false`): the local model is
  *   used, and downloaded (about 600 MB) if it is not cached.
  * - On, remote engine (or local engine with `localSemanticDownloadAllowed === false`), model loaded
  *   or every file of it cached: completion uses it; nothing is downloaded, and a download that
  *   local mode started is stopped.
- * - On, remote engine (or local engine with `localSemanticDownloadAllowed === false`), model not
- *   fully cached: completion uses keywords; nothing is downloaded.
- * In remote mode `hed/suggest` asks the remote engine for semantic results in every case.
+ * - On, remote engine, model not fully cached: nothing is downloaded, and completion queries the
+ *   remote engine's `/v1/suggest` endpoint (falling back to keywords if the engine cannot answer).
+ * - On, local engine with `localSemanticDownloadAllowed === false`, model not fully cached:
+ *   completion uses keywords; nothing is downloaded.
+ * In remote mode `TAG_INVALID` Quick Fixes and `hed/suggest` ask the remote engine for semantic
+ * results when `hed.enableSemanticSearch` is on.
  */
 function applySemanticSettings(settings: Partial<ServerSettings>): void {
 	const mode = effectiveEngineSettings(settings).mode;
@@ -308,6 +382,7 @@ connection.onInitialize((params: InitializeParams): InitializeResult => {
 			},
 			hoverProvider: true,
 			definitionProvider: true,
+			codeActionProvider: true,
 			semanticTokensProvider: {
 				legend: semanticTokensLegend,
 				full: true,
@@ -557,23 +632,108 @@ connection.onRequest('hed/engineMode', async (): Promise<{ mode: string; url: st
 /**
  * Provide completions.
  */
-connection.onCompletion(async (params: TextDocumentPositionParams): Promise<CompletionItem[]> => {
-	connection.console.log(
-		`[HED] onCompletion called at line ${params.position.line}, char ${params.position.character}`,
-	);
+connection.onCompletion(
+	async (params: TextDocumentPositionParams, token: CancellationToken): Promise<CompletionItem[]> => {
+		connection.console.log(
+			`[HED] onCompletion called at line ${params.position.line}, char ${params.position.character}`,
+		);
 
+		const document = documents.get(params.textDocument.uri);
+		if (!document) {
+			connection.console.log('[HED] No document found for completion');
+			return [];
+		}
+
+		const controller = new AbortController();
+		if (token.isCancellationRequested) {
+			controller.abort();
+		}
+		const cancelListener = token.onCancellationRequested(() => controller.abort());
+
+		try {
+			const settings = await getDocumentSettings(document.uri);
+			const engine = engineFor(settings);
+			const useRemoteSemantic =
+				engine !== undefined && settings.enableSemanticSearch === true && !embeddingsManager.isModelLoaded();
+			const remoteSuggest = useRemoteSemantic
+				? async (query: string): Promise<string[]> => {
+						if (controller.signal.aborted) {
+							return [];
+						}
+						const spec = await documentSchemaSpec(document.uri, settings.schemaVersion);
+						return (
+							(await suggestSingleRemote(engine, query, spec, 5, true, 'completion', {
+								signal: controller.signal,
+								timeoutMs: REMOTE_COMPLETION_TIMEOUT_MS,
+							})) ?? []
+						);
+					}
+				: undefined;
+			const items = await provideCompletions(document, params.position, { remoteSuggest });
+			connection.console.log(`[HED] Returning ${items.length} completion items`);
+			return items;
+		} catch (error) {
+			connection.console.error(`Completion error: ${error}`);
+			return [];
+		} finally {
+			cancelListener.dispose();
+		}
+	},
+);
+
+/**
+ * Provide Quick Fixes for TAG_INVALID diagnostics.
+ */
+connection.onCodeAction(async (params: CodeActionParams): Promise<CodeAction[]> => {
+	if (!params.context.diagnostics.some((d) => d.code === 'TAG_INVALID' && d.source === 'hed')) {
+		return [];
+	}
 	const document = documents.get(params.textDocument.uri);
 	if (!document) {
-		connection.console.log('[HED] No document found for completion');
 		return [];
 	}
 
 	try {
-		const items = await provideCompletions(document, params.position);
-		connection.console.log(`[HED] Returning ${items.length} completion items`);
-		return items;
+		const settings = await getDocumentSettings(document.uri);
+		const engine = engineFor(settings);
+		const spec = await documentSchemaSpec(document.uri, settings.schemaVersion);
+		const semantic = settings.enableSemanticSearch === true;
+		// Resolve the document's local schema once with cached-failure backoff, respecting dataset_description.json.
+		// Never fail the whole Quick Fix request if an unbundled local schema cannot be fetched offline.
+		let resolvedSchemas: Awaited<ReturnType<typeof documentSchema>>['schemas'] | undefined;
+		let localSchema = spec;
+		try {
+			const resolved = await documentSchema(document.uri);
+			resolvedSchemas = resolved.schemas;
+			localSchema = resolved.version ?? (await schemaManager.schemaVersionUsed());
+		} catch {
+			resolvedSchemas = undefined;
+		}
+
+		const suggest = async (tag: string): Promise<string[]> => {
+			if (engine) {
+				const remote = await suggestSingleRemote(engine, tag, spec, 5, semantic, 'quick fixes');
+				if (remote !== undefined) {
+					return remote;
+				}
+				const local = await suggestBatch([tag], { schema: localSchema, top: 5, semantic: false });
+				return local[tag] ?? [];
+			}
+			const local = await suggestBatch([tag], {
+				schema: localSchema,
+				top: 5,
+				// Never start an unexpected local model download from a Quick Fix.
+				semantic: semantic && embeddingsManager.isModelLoaded(),
+			});
+			return local[tag] ?? [];
+		};
+
+		return await provideCodeActions(document, params.context.diagnostics, {
+			suggest,
+			schemas: resolvedSchemas,
+		});
 	} catch (error) {
-		connection.console.error(`Completion error: ${error}`);
+		connection.console.error(`Code action error: ${error}`);
 		return [];
 	}
 });

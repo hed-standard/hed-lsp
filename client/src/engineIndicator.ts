@@ -30,7 +30,7 @@ export function engineHost(url: string): string {
 	}
 }
 
-const SETTINGS_HINT = 'Click to open the engine settings.';
+const SETTINGS_HINT = 'Click to open HED settings.';
 
 /**
  * What the indicator shows. Only the mode `remote` is remote, as in the server. A fallback is shown

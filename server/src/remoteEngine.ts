@@ -208,6 +208,10 @@ export interface RemoteSuggestOptions {
 	semantic?: boolean;
 	/** Counts this call's answers from the network. */
 	answers?: RemoteAnswers;
+	/** Optional caller cancellation signal; aborting frees any waiting or in-flight slot immediately. */
+	signal?: AbortSignal;
+	/** Optional per-call deadline in milliseconds; defaults to the engine's `timeoutMs`. */
+	timeoutMs?: number;
 }
 
 /** The result of a remote suggestion request. */
@@ -479,10 +483,15 @@ export class RemoteEngine {
 				toSend.push(query);
 			}
 		}
+		if (options.signal?.aborted) {
+			throw new RemoteRequestSuperseded();
+		}
 		if (toSend.length > 0) {
 			this.checkReady(SUGGEST_ROUTE, options.schema);
 		}
-		const deadline = AbortSignal.timeout(this.timeoutMs);
+		const ownDeadline = AbortSignal.timeout(options.timeoutMs ?? this.timeoutMs);
+		const deadline = options.signal ? AbortSignal.any([options.signal, ownDeadline]) : ownDeadline;
+		const pauseOnTimeout = options.timeoutMs === undefined || options.timeoutMs >= this.timeoutMs;
 		const entries: [string, string[]][] = [];
 		const maxCount = semantic ? REMOTE_LIMITS.maxSemanticQueries : REMOTE_LIMITS.maxQueries;
 		for (const group of chunk(toSend, maxCount, REMOTE_LIMITS.maxBodyBytes, jsonBytes)) {
@@ -490,7 +499,11 @@ export class RemoteEngine {
 			if (top !== undefined) {
 				request.top = top;
 			}
-			const body = await this.post(SUGGEST_ROUTE, request, options.schema, group.length, { deadline });
+			const body = await this.post(SUGGEST_ROUTE, request, options.schema, group.length, {
+				deadline,
+				cancelSignal: options.signal,
+				pauseOnTimeout,
+			});
 			const tagsByItem = this.parse(SUGGEST_ROUTE, () => answerItems(body, group.length).map(itemTags));
 			if (options.answers) {
 				options.answers.count++;
@@ -566,22 +579,34 @@ export class RemoteEngine {
 		body: unknown,
 		schema: string,
 		items: number,
-		options: { deadline: AbortSignal; isCurrent?: () => boolean },
+		options: { deadline: AbortSignal; isCurrent?: () => boolean; cancelSignal?: AbortSignal; pauseOnTimeout?: boolean },
 	): Promise<unknown> {
 		const target = `${this.url}${route}`;
 		try {
 			await this.slots.acquire(options.deadline);
 		} catch {
+			if (options.cancelSignal?.aborted) {
+				throw new RemoteRequestSuperseded();
+			}
 			// The deadline passed while waiting for a slot: nothing was sent, so nothing is paused.
 			throw new RemoteEngineUnavailable('timeout', false, 'waiting for a free request slot');
 		}
 		try {
-			if (options.isCurrent && !options.isCurrent()) {
+			if (options.cancelSignal?.aborted || (options.isCurrent && !options.isCurrent())) {
 				throw new RemoteRequestSuperseded();
 			}
 			// A failure while this request waited may have paused the route or the schema.
 			this.checkReady(route, schema);
-			return await this.send(route, target, body, schema, items, options.deadline);
+			return await this.send(
+				route,
+				target,
+				body,
+				schema,
+				items,
+				options.deadline,
+				options.cancelSignal,
+				options.pauseOnTimeout ?? true,
+			);
 		} finally {
 			this.slots.release();
 		}
@@ -594,11 +619,16 @@ export class RemoteEngine {
 		schema: string,
 		items: number,
 		deadline: AbortSignal,
+		cancelSignal?: AbortSignal,
+		pauseOnTimeout = true,
 	): Promise<unknown> {
 		const started = this.now();
 		const timedOut = () => {
+			if (cancelSignal?.aborted) {
+				return new RemoteRequestSuperseded();
+			}
 			this.log(`[HED] engine POST ${target}: no answer within ${Math.round(this.now() - started)} ms`);
-			return this.fail('timeout', route, undefined, NO_ANSWER_PAUSE_MS);
+			return this.fail('timeout', route, undefined, pauseOnTimeout ? NO_ANSWER_PAUSE_MS : 0);
 		};
 		let response: Response;
 		try {
@@ -772,4 +802,68 @@ export async function suggestRemote(
 		}
 	}
 	return Object.fromEntries(ordered);
+}
+
+/** Default maximum number of single-query remote suggestion results kept in memory. */
+export const REMOTE_SUGGEST_CACHE_MAX_ENTRIES = 64;
+/** Default time-to-live (ms) for a cached single-query remote suggestion result. */
+export const REMOTE_SUGGEST_CACHE_TTL_MS = 60_000;
+
+interface SuggestCacheEntry {
+	tags: string[];
+	expiresAt: number;
+}
+
+/**
+ * Small bounded TTL+LRU cache for single-query remote suggestions used by interactive editor
+ * features (completion and Quick Fixes), so repeated keystrokes or re-triggers do not spam the
+ * daemon. Keyed by engine URL, schema spec, semantic flag, top, and query.
+ */
+export class RemoteSuggestCache {
+	private readonly entries = new Map<string, SuggestCacheEntry>();
+	private readonly maxEntries: number;
+	private readonly ttlMs: number;
+	private readonly now: () => number;
+
+	constructor(options: { maxEntries?: number; ttlMs?: number; now?: () => number } = {}) {
+		this.maxEntries = options.maxEntries ?? REMOTE_SUGGEST_CACHE_MAX_ENTRIES;
+		this.ttlMs = options.ttlMs ?? REMOTE_SUGGEST_CACHE_TTL_MS;
+		this.now = options.now ?? (() => performance.now());
+	}
+
+	private key(url: string, schema: string, semantic: boolean, top: number, query: string): string {
+		return `${url}|${schema}|${semantic ? '1' : '0'}|${top}|${query}`;
+	}
+
+	get(url: string, schema: string, semantic: boolean, top: number, query: string): string[] | undefined {
+		const k = this.key(url, schema, semantic, top, query);
+		const hit = this.entries.get(k);
+		if (!hit) {
+			return undefined;
+		}
+		if (this.now() >= hit.expiresAt) {
+			this.entries.delete(k);
+			return undefined;
+		}
+		// Refresh LRU position.
+		this.entries.delete(k);
+		this.entries.set(k, hit);
+		return hit.tags;
+	}
+
+	set(url: string, schema: string, semantic: boolean, top: number, query: string, tags: string[]): void {
+		const k = this.key(url, schema, semantic, top, query);
+		this.entries.delete(k);
+		this.entries.set(k, { tags, expiresAt: this.now() + this.ttlMs });
+		if (this.entries.size > this.maxEntries) {
+			const oldest = this.entries.keys().next().value;
+			if (oldest !== undefined) {
+				this.entries.delete(oldest);
+			}
+		}
+	}
+
+	clear(): void {
+		this.entries.clear();
+	}
 }

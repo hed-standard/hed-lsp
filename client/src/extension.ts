@@ -160,9 +160,9 @@ export function activate(context: ExtensionContext) {
 	engineStatusItem = window.createStatusBarItem(StatusBarAlignment.Left, 99);
 	engineStatusItem.name = 'HED Engine';
 	engineStatusItem.command = {
-		title: 'Open HED engine settings',
+		title: 'Open HED settings',
 		command: 'workbench.action.openSettings',
-		arguments: ['hed.engine'],
+		arguments: ['@ext:neuromechanist.hed-lsp'],
 	};
 	context.subscriptions.push(engineStatusItem);
 

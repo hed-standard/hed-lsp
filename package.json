@@ -4,7 +4,7 @@
 	"description": "Language Server Protocol implementation for HED (Hierarchical Event Descriptors)",
 	"author": "HED Working Group",
 	"license": "MIT",
-	"version": "0.5.1",
+	"version": "0.5.2",
 	"repository": {
 		"type": "git",
 		"url": "https://github.com/hed-standard/hed-lsp"
@@ -81,7 +81,7 @@
 				"hed.enableSemanticSearch": {
 					"type": "boolean",
 					"default": true,
-					"markdownDescription": "Enable AI-powered semantic search for HED tags. In `remote` engine mode (the default), nothing is ever downloaded, and a download started in local mode stops when you switch: `hed/suggest` asks the remote engine for semantic results (enabled on the public engine at hedtools.org), while completion uses the local model only if it is already loaded or every file of it is cached, and keywords otherwise. In `local` engine mode, the extension offers the ~600MB local model download once unless you explicitly enable this setting; once cached or explicitly enabled, completion uses the local model, and `hed/suggest` uses it when `semantic: true` is requested."
+					"markdownDescription": "Enable or disable AI embedding (semantic) search for HED tags. In `remote` engine mode (the default), nothing is ever downloaded, and a download started in local mode stops when you switch: `TAG_INVALID` Quick Fixes and `hed/suggest` ask the remote engine for semantic embedding results (enabled on the public engine at hedtools.org), and completion uses the local embedding model if it is already loaded or cached and otherwise asks the remote engine. In `local` engine mode, the extension offers the ~600MB local embedding model download once unless you explicitly enable this setting; once loaded, completion and `TAG_INVALID` Quick Fixes use the local model (Quick Fixes never trigger a download), and `hed/suggest` uses it when `semantic: true` is requested."
 				},
 				"hed.engine.mode": {
 					"type": "string",
@@ -94,7 +94,7 @@
 						"Validate and suggest on this computer only. No HED strings leave it; schemas are still downloaded from GitHub."
 					],
 					"default": "remote",
-					"markdownDescription": "Where HED strings are validated and tag suggestions are computed. In `remote` mode, the default, **the HED strings in the files you edit are sent to the engine at `#hed.engine.url#`**, by default the public engine at hedtools.org, which logs no request text ([privacy statement](https://github.com/hed-standard/hed-lsp#engine-modes-and-privacy)). When that engine cannot answer, the local engine answers instead and the status bar says so once. Set this to `local` to keep everything on this computer. A workspace setting may choose `local` but not `remote`: only your user setting (or the default) sends strings away, in trusted and untrusted workspaces alike. Completion and hover always use the local schema."
+					"markdownDescription": "Where HED strings are validated and tag suggestions are computed. In `remote` mode, the default, **the HED strings in the files you edit are sent to the engine at `#hed.engine.url#`**, by default the public engine at hedtools.org, which logs no request text ([privacy statement](https://github.com/hed-standard/hed-lsp#engine-modes-and-privacy)). When that engine cannot answer, the local engine answers instead and the status bar says so once. Set this to `local` to keep everything on this computer. A workspace setting may choose `local` but not `remote`: only your user setting (or the default) sends strings away, in trusted and untrusted workspaces alike. Hover and Go to Definition always use the local schema; completion and `TAG_INVALID` Quick Fixes query the remote engine for semantic suggestions when `#hed.enableSemanticSearch#` is enabled."
 				},
 				"hed.engine.url": {
 					"type": "string",

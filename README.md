@@ -57,7 +57,7 @@ Type natural language terms to find relevant HED tags. Warnings help catch devia
 Download the `.vsix` file from [GitHub Releases](https://github.com/hed-standard/hed-lsp/releases) and install:
 
 ```bash
-code --install-extension hed-lsp-<platform>-0.5.1.vsix
+code --install-extension hed-lsp-<platform>-0.5.2.vsix
 ```
 
 ## Configuration
@@ -96,7 +96,8 @@ The extension validates HED strings and suggests tags with a HED engine, and `he
   Everything runs on your computer, and no HED strings leave it.
   Schemas that are not bundled, such as 8.5.0 and the current library releases, are still downloaded from GitHub the first time they are needed; those downloads carry no HED strings.
 
-Completion, hover, and Go to Definition always use the local schema, in both modes.
+Hover and Go to Definition always use the local schema, in both modes.
+In `remote` mode with `hed.enableSemanticSearch` enabled, autocomplete and `TAG_INVALID` Quick Fixes also query the remote engine's `/v1/suggest` endpoint when the local embedding model is not loaded.
 
 The status bar always shows which engine is in use, while the extension is active:
 
@@ -108,7 +109,7 @@ The status bar always shows which engine is in use, while the extension is activ
 | A question mark icon and `HED: engine unknown` | The language server did not say which engine is in use, for example while it restarts. |
 
 The indicator shows the mode the language server actually uses, so a workspace setting of `remote` that is ignored (see below) never shows as remote, and it is read again whenever the language server starts or restarts.
-Click it to open the engine settings.
+Click it to open HED settings.
 
 To keep your annotations on your computer, set:
 
@@ -134,8 +135,8 @@ The language server makes its requests directly; it does not use the VS Code pro
 
 Semantic search (`hed.enableSemanticSearch`) depends on the mode.
 In `local` mode, the extension offers the local model download (about 600 MB) once unless `hed.enableSemanticSearch` is explicitly enabled in your settings; completion uses the local model once cached or explicitly enabled (and keywords otherwise), and `hed/suggest` uses it when `semantic: true` is requested.
-In `remote` mode (the default) nothing is ever downloaded, and switching to it stops a download that local mode started: completion uses the local model only if it is already loaded or every file of it is cached, from local mode or an earlier version, and keywords otherwise.
-In `remote` mode, tag suggestions through `hed/suggest` ask the remote engine for semantic results; the public engine serves semantic search using the pre-computed index for 8.5.0, SCORE 2.2.0, LANG 1.2.0, and MOUSE 1.0.0.
+In `remote` mode (the default) nothing is ever downloaded, and switching to it stops a download that local mode started: completion uses the local model if it is already loaded or every file of it is cached, from local mode or an earlier version, and otherwise queries the remote engine's `/v1/suggest` endpoint for semantic suggestions (falling back to keywords if the engine cannot answer).
+In `remote` mode, `TAG_INVALID` Quick Fixes and tag suggestions through `hed/suggest` also ask the remote engine for semantic results; the public engine serves semantic search using the pre-computed index for 8.5.0, SCORE 2.2.0, LANG 1.2.0, and MOUSE 1.0.0.
 
 ### Privacy statement of the public engine
 
@@ -155,10 +156,11 @@ See [docs/engine-modes.md](docs/engine-modes.md) for what is sent, when the loca
 - Type natural language terms (e.g., "button press") for semantic suggestions
 - After `Def/`, see definitions from the current document
 
-### Validation
+### Validation & Quick Fixes
 
 - Errors appear as red squiggles with diagnostic messages
 - Warnings appear as yellow squiggles
+- Quick Fixes on `TAG_INVALID` diagnostics offer to replace an unknown term with a matching HED tag or extend an extensible parent tag (for example, `Building` or `Building/Home` for `Home`)
 - `{column}` placeholders are automatically skipped during validation
 
 ### Navigation
