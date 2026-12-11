@@ -4,6 +4,8 @@
  */
 
 import {
+	type CodeAction,
+	type CodeActionParams,
 	type CompletionItem,
 	createConnection,
 	type Diagnostic,
@@ -19,6 +21,7 @@ import {
 } from 'vscode-languageserver/node';
 
 import { TextDocument } from 'vscode-languageserver-textdocument';
+import { provideCodeActions } from './codeActions.js';
 import { completionTriggerCharacters, provideCompletions, resolveCompletionItem } from './completion.js';
 import { provideDefinition } from './definitionProvider.js';
 import { validateDocument } from './diagnostics.js';
@@ -30,11 +33,13 @@ import { resolveSchemaOption } from './engine/schemaVersion.js';
 import { suggestBatch } from './engine/suggestionEngine.js';
 import { provideHover } from './hover.js';
 import {
+	documentSchemaSpec,
 	effectiveEngineSettings,
 	type RemoteAnswers,
 	RemoteEngine,
 	RemoteEngineUnavailable,
 	RemoteRequestSuperseded,
+	RemoteSuggestCache,
 	suggestRemote,
 	validateDocumentRemote,
 } from './remoteEngine.js';
@@ -91,6 +96,8 @@ const documentSettings = new Map<string, Thenable<ServerSettings>>();
 
 /** The client of the configured remote engine, replaced when the URL changes. */
 let remoteEngine: RemoteEngine | undefined;
+/** Short-lived cache of single-query remote suggestions shared by completion and Quick Fixes. */
+const remoteSuggestCache = new RemoteSuggestCache();
 /**
  * Whether the client has been told of the current outage, that a request fell back to the local
  * engine. One notice per outage: reset by the recovery, and by a change of the engine in effect,
@@ -191,6 +198,42 @@ function noteEngineInEffect(settings: Partial<ServerSettings>): void {
 		fallbackNoticeSent = false;
 		recoveryOwed = false;
 		remoteFailing = false;
+		remoteSuggestCache.clear();
+	}
+}
+
+/**
+ * Query the remote engine for one tag/term with an in-memory TTL cache. Returns the suggested tags
+ * on success (or cache hit), or `undefined` when the remote engine could not answer (after logging
+ * and notifying fallback).
+ */
+async function suggestSingleRemote(
+	engine: RemoteEngine,
+	query: string,
+	spec: string,
+	top: number,
+	semantic: boolean,
+	what: string,
+): Promise<string[] | undefined> {
+	const cached = remoteSuggestCache.get(engine.url, spec, semantic, top, query);
+	if (cached !== undefined) {
+		return cached;
+	}
+	try {
+		const answers: RemoteAnswers = { count: 0 };
+		const result = await suggestRemote(engine, [query], {
+			schema: spec,
+			top,
+			semantic,
+			answers,
+		});
+		noteRemoteSuccess(engine, answers);
+		const tags = result[query] ?? [];
+		remoteSuggestCache.set(engine.url, spec, semantic, top, query, tags);
+		return tags;
+	} catch (error) {
+		noteFallback(engine, error, what);
+		return undefined;
 	}
 }
 
@@ -308,6 +351,7 @@ connection.onInitialize((params: InitializeParams): InitializeResult => {
 			},
 			hoverProvider: true,
 			definitionProvider: true,
+			codeActionProvider: true,
 			semanticTokensProvider: {
 				legend: semanticTokensLegend,
 				full: true,
@@ -569,11 +613,63 @@ connection.onCompletion(async (params: TextDocumentPositionParams): Promise<Comp
 	}
 
 	try {
-		const items = await provideCompletions(document, params.position);
+		const settings = await getDocumentSettings(document.uri);
+		const engine = engineFor(settings);
+		const useRemoteSemantic =
+			engine !== undefined && settings.enableSemanticSearch === true && !embeddingsManager.isModelLoaded();
+		const remoteSuggest = useRemoteSemantic
+			? async (query: string): Promise<string[]> => {
+					const spec = await documentSchemaSpec(document.uri, settings.schemaVersion);
+					return (await suggestSingleRemote(engine, query, spec, 5, true, 'completion')) ?? [];
+				}
+			: undefined;
+		const items = await provideCompletions(document, params.position, { remoteSuggest });
 		connection.console.log(`[HED] Returning ${items.length} completion items`);
 		return items;
 	} catch (error) {
 		connection.console.error(`Completion error: ${error}`);
+		return [];
+	}
+});
+
+/**
+ * Provide Quick Fixes for TAG_INVALID diagnostics.
+ */
+connection.onCodeAction(async (params: CodeActionParams): Promise<CodeAction[]> => {
+	const document = documents.get(params.textDocument.uri);
+	if (!document) {
+		return [];
+	}
+
+	try {
+		const settings = await getDocumentSettings(document.uri);
+		const engine = engineFor(settings);
+		const spec = await documentSchemaSpec(document.uri, settings.schemaVersion);
+		const semantic = settings.enableSemanticSearch === true;
+
+		const suggest = async (tag: string): Promise<string[]> => {
+			if (engine) {
+				const remote = await suggestSingleRemote(engine, tag, spec, 5, semantic, 'quick fixes');
+				if (remote !== undefined) {
+					return remote;
+				}
+				const localSchema = await schemaManager.schemaVersionUsed();
+				const local = await suggestBatch([tag], { schema: localSchema, top: 5, semantic: false });
+				return local[tag] ?? [];
+			}
+			const localSchema = await schemaManager.schemaVersionUsed();
+			const local = await suggestBatch([tag], {
+				schema: localSchema,
+				top: 5,
+				// Never start an unexpected local model download from a Quick Fix.
+				semantic: semantic && embeddingsManager.isModelLoaded(),
+			});
+			return local[tag] ?? [];
+		};
+
+		return await provideCodeActions(document, params.context.diagnostics, { suggest, schemaVersion: spec });
+	} catch (error) {
+		connection.console.error(`Code action error: ${error}`);
 		return [];
 	}
 });

@@ -773,3 +773,67 @@ export async function suggestRemote(
 	}
 	return Object.fromEntries(ordered);
 }
+
+/** Default maximum number of single-query remote suggestion results kept in memory. */
+export const REMOTE_SUGGEST_CACHE_MAX_ENTRIES = 64;
+/** Default time-to-live (ms) for a cached single-query remote suggestion result. */
+export const REMOTE_SUGGEST_CACHE_TTL_MS = 60_000;
+
+interface SuggestCacheEntry {
+	tags: string[];
+	expiresAt: number;
+}
+
+/**
+ * Small bounded TTL+LRU cache for single-query remote suggestions used by interactive editor
+ * features (completion and Quick Fixes), so repeated keystrokes or re-triggers do not spam the
+ * daemon. Keyed by engine URL, schema spec, semantic flag, top, and query.
+ */
+export class RemoteSuggestCache {
+	private readonly entries = new Map<string, SuggestCacheEntry>();
+	private readonly maxEntries: number;
+	private readonly ttlMs: number;
+	private readonly now: () => number;
+
+	constructor(options: { maxEntries?: number; ttlMs?: number; now?: () => number } = {}) {
+		this.maxEntries = options.maxEntries ?? REMOTE_SUGGEST_CACHE_MAX_ENTRIES;
+		this.ttlMs = options.ttlMs ?? REMOTE_SUGGEST_CACHE_TTL_MS;
+		this.now = options.now ?? (() => performance.now());
+	}
+
+	private key(url: string, schema: string, semantic: boolean, top: number, query: string): string {
+		return `${url}|${schema}|${semantic ? '1' : '0'}|${top}|${query}`;
+	}
+
+	get(url: string, schema: string, semantic: boolean, top: number, query: string): string[] | undefined {
+		const k = this.key(url, schema, semantic, top, query);
+		const hit = this.entries.get(k);
+		if (!hit) {
+			return undefined;
+		}
+		if (this.now() >= hit.expiresAt) {
+			this.entries.delete(k);
+			return undefined;
+		}
+		// Refresh LRU position.
+		this.entries.delete(k);
+		this.entries.set(k, hit);
+		return hit.tags;
+	}
+
+	set(url: string, schema: string, semantic: boolean, top: number, query: string, tags: string[]): void {
+		const k = this.key(url, schema, semantic, top, query);
+		this.entries.delete(k);
+		this.entries.set(k, { tags, expiresAt: this.now() + this.ttlMs });
+		if (this.entries.size > this.maxEntries) {
+			const oldest = this.entries.keys().next().value;
+			if (oldest !== undefined) {
+				this.entries.delete(oldest);
+			}
+		}
+	}
+
+	clear(): void {
+		this.entries.clear();
+	}
+}

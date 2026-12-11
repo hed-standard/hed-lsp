@@ -187,9 +187,24 @@ function formatDefinitionDocumentation(def: DefinitionInfo, prefix: string): str
 }
 
 /**
+ * Options for `provideCompletions`.
+ */
+export interface CompletionOptions {
+	/**
+	 * Fetch semantic tag suggestions from the remote engine for a partial query when the local
+	 * embedding model is not loaded. Returns suggested schema tags (empty on failure or outage).
+	 */
+	remoteSuggest?: (query: string) => Promise<string[]>;
+}
+
+/**
  * Provide completion items for a position in a document.
  */
-export async function provideCompletions(document: TextDocument, position: Position): Promise<CompletionItem[]> {
+export async function provideCompletions(
+	document: TextDocument,
+	position: Position,
+	options?: CompletionOptions,
+): Promise<CompletionItem[]> {
 	// Debug: log that completion was triggered
 	console.log(`[HED] Completion triggered at line ${position.line}, char ${position.character}`);
 
@@ -217,7 +232,7 @@ export async function provideCompletions(document: TextDocument, position: Posit
 	console.log(`[HED] Completion context: type=${context.type}, parent=${context.parentTag}, prefix=${context.prefix}`);
 
 	// Get appropriate completions based on context
-	const items = await getCompletionsForContext(context, document);
+	const items = await getCompletionsForContext(context, document, options);
 	console.log(`[HED] Returning ${items.length} completions`);
 	return items;
 }
@@ -312,7 +327,11 @@ function analyzeCompletionContext(content: string, offset: number): CompletionCo
 /**
  * Get completions for a given context.
  */
-async function getCompletionsForContext(context: CompletionContext, document: TextDocument): Promise<CompletionItem[]> {
+async function getCompletionsForContext(
+	context: CompletionContext,
+	document: TextDocument,
+	options?: CompletionOptions,
+): Promise<CompletionItem[]> {
 	const items: CompletionItem[] = [];
 
 	switch (context.type) {
@@ -382,6 +401,41 @@ async function getCompletionsForContext(context: CompletionContext, document: Te
 					// Skip if already in items (direct match takes precedence)
 					if (fullTag && !items.some((item) => item.label === fullTag)) {
 						items.push(createSemanticSuggestionFromMatch(match, fullTag, context.prefix));
+					}
+				}
+
+				// In remote mode with semantic search enabled and no local model loaded, query the remote
+				// engine for semantic matches without downloading the local model.
+				if (options?.remoteSuggest && !embeddingsManager.isModelLoaded() && context.prefix.length >= 2) {
+					let remoteTags: string[] = [];
+					try {
+						remoteTags = await options.remoteSuggest(context.prefix);
+					} catch {
+						// Gracefully fall back to local static mappings without blocking completion.
+					}
+					const isSimpleWord = !/[/:\s]/.test(context.prefix);
+					const isExactSchemaTag = matchingTags.some(
+						(t) => t.shortForm.toLowerCase() === context.prefix?.toLowerCase(),
+					);
+					for (const [rank, tag] of remoteTags.entries()) {
+						if (!tag) {
+							continue;
+						}
+						if (!items.some((item) => item.label === tag)) {
+							items.push(createRemoteSemanticSuggestion(tag, context.prefix, rank));
+						}
+						if (isSimpleWord && !isExactSchemaTag) {
+							const tagInfo = await findTagSafe(tag, version);
+							if (tagInfo?.attributes.extensionAllowed) {
+								const extensionName = context.prefix.charAt(0).toUpperCase() + context.prefix.slice(1);
+								const extensionLabel = `${tag}/${extensionName}`;
+								if (!items.some((item) => item.label === extensionLabel)) {
+									items.push(
+										createRemoteSemanticExtension(tagInfo, extensionLabel, extensionName, context.prefix, rank),
+									);
+								}
+							}
+						}
 					}
 				}
 
@@ -593,6 +647,63 @@ function createSemanticSuggestionFromMatch(match: SemanticMatch, fullTag: string
 		filterText: searchTerm,
 		labelDetails: {
 			description: `(semantic match)`,
+		},
+	};
+}
+
+/**
+ * Look up a tag in the document's schema without throwing on load errors.
+ */
+async function findTagSafe(tagShortForm: string, version: string | undefined): Promise<HedTag | null> {
+	try {
+		return await schemaManager.findTag(tagShortForm, version);
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Create a completion item from a remote semantic suggestion.
+ */
+function createRemoteSemanticSuggestion(tag: string, searchTerm: string, rank: number): CompletionItem {
+	return {
+		label: tag,
+		kind: CompletionItemKind.Reference,
+		detail: `semantic match for "${searchTerm}"`,
+		documentation: [`**Semantic Match: \`${tag}\`**`, '', `The term "${searchTerm}" is similar to this HED tag.`].join(
+			'\n',
+		),
+		insertText: tag,
+		insertTextFormat: InsertTextFormat.PlainText,
+		sortText: `4-${String(rank).padStart(3, '0')}-${tag.toLowerCase()}`,
+		filterText: searchTerm,
+		labelDetails: {
+			description: '(semantic match)',
+		},
+	};
+}
+
+/**
+ * Create a completion item proposing to extend a remotely suggested extensible tag.
+ */
+function createRemoteSemanticExtension(
+	parent: HedTag,
+	extensionLabel: string,
+	extensionName: string,
+	searchTerm: string,
+	rank: number,
+): CompletionItem {
+	return {
+		label: extensionLabel,
+		kind: CompletionItemKind.Snippet,
+		detail: `Extend ${parent.shortForm} with "${extensionName}"`,
+		documentation: formatExtensionDocumentation(parent, searchTerm),
+		insertText: extensionLabel,
+		insertTextFormat: InsertTextFormat.PlainText,
+		sortText: `4-${String(rank).padStart(3, '0')}-z-${extensionLabel.toLowerCase()}`,
+		filterText: searchTerm,
+		labelDetails: {
+			description: '(semantic extension)',
 		},
 	};
 }
