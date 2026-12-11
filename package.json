@@ -81,7 +81,7 @@
 				"hed.enableSemanticSearch": {
 					"type": "boolean",
 					"default": true,
-					"markdownDescription": "Enable or disable AI embedding (semantic) search for HED tags. In `remote` engine mode (the default), nothing is ever downloaded, and a download started in local mode stops when you switch: completion, `TAG_INVALID` Quick Fixes, and `hed/suggest` ask the remote engine for semantic embedding results (enabled on the public engine at hedtools.org), while completion uses the local embedding model if it is already loaded or every file of it is cached. In `local` engine mode, the extension offers the ~600MB local embedding model download once unless you explicitly enable this setting; once cached or explicitly enabled, completion, Quick Fixes, and `hed/suggest` use the local model."
+					"markdownDescription": "Enable or disable AI embedding (semantic) search for HED tags. In `remote` engine mode (the default), nothing is ever downloaded, and a download started in local mode stops when you switch: `TAG_INVALID` Quick Fixes and `hed/suggest` ask the remote engine for semantic embedding results (enabled on the public engine at hedtools.org), and completion uses the local embedding model if it is already loaded or cached and otherwise asks the remote engine. In `local` engine mode, the extension offers the ~600MB local embedding model download once unless you explicitly enable this setting; once loaded, completion and `TAG_INVALID` Quick Fixes use the local model (Quick Fixes never trigger a download), and `hed/suggest` uses it when `semantic: true` is requested."
 				},
 				"hed.engine.mode": {
 					"type": "string",

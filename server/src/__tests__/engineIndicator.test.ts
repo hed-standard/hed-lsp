@@ -38,6 +38,7 @@ describe('engine indicator', () => {
 		expect(view.markdown).toBe(true);
 		expect(view.tooltip).toContain(`sent to ${PUBLIC}`);
 		expect(view.tooltip).toContain(`(${PRIVACY_URL})`);
+		expect(view.tooltip).toContain('Click to open HED settings.');
 		expect(engineIndicator({ engine: { mode: 'remote', url: 'http://127.0.0.1:38530' } }).text).toBe(
 			'$(cloud) HED: 127.0.0.1:38530',
 		);

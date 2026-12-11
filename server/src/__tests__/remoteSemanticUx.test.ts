@@ -22,13 +22,14 @@ import {
 } from 'vscode-languageserver';
 import { createMessageConnection, StreamMessageReader, StreamMessageWriter } from 'vscode-languageserver/node';
 import { TextDocument } from 'vscode-languageserver-textdocument';
-import { extractInvalidTag, provideCodeActions } from '../codeActions.js';
+import { canExtendWith, extractInvalidTag, provideCodeActions } from '../codeActions.js';
 import { provideCompletions } from '../completion.js';
 import { validateDocument } from '../diagnostics.js';
 import { parseJsonForHedStrings } from '../documentParser.js';
+import { schemaManager } from '../engine/schemaManager.js';
 import { RemoteSuggestCache } from '../remoteEngine.js';
 import { defaultSettings } from '../types.js';
-import { BUNDLED_WITH_LIBRARIES } from './daemonHarness.js';
+import { BUNDLED_WITH_LIBRARIES, spawnDaemon } from './daemonHarness.js';
 
 const repoRoot = path.join(__dirname, '..', '..', '..');
 const serverEntry = path.join(__dirname, '..', '..', 'out', 'server.js');
@@ -266,6 +267,127 @@ describe('provideCodeActions for TAG_INVALID diagnostics', () => {
 		expect(labels).toContain('Building');
 		expect(labels).toContain('Building/Home');
 	});
+
+	it('strips library prefixes when querying la:Home and does not emit invalid prefixed extensions', async () => {
+		const text = '{\n\t"event": {\n\t\t"HED": "Sensory-event, la:Home"\n\t}\n}';
+		const document = TextDocument.create('file:///no-such-dataset/prefixed_home_events.json', 'json', 1, text);
+		const regions = parseJsonForHedStrings(document);
+		const diagnostics = await validateDocument(document, regions, BUNDLED_WITH_LIBRARIES);
+		const tagInvalid = diagnostics.find((d) => d.code === 'TAG_INVALID');
+
+		expect(tagInvalid).toBeDefined();
+		expect(document.getText(tagInvalid!.range)).toBe('la:Home');
+
+		const queries: string[] = [];
+		const actions = await provideCodeActions(document, diagnostics, {
+			suggest: async (tag) => {
+				queries.push(tag);
+				return tag === 'Home' ? ['Building'] : [];
+			},
+			schemaVersion: BUNDLED_WITH_LIBRARIES,
+		});
+
+		expect(queries).toEqual(['Home']);
+		expect(actions.map((a) => a.title)).toEqual(['Replace with Building']);
+		expect(actions[0].isPreferred).toBe(true);
+		expect(actions[0].edit?.changes?.[document.uri]).toEqual([{ range: tagInvalid!.range, newText: 'Building' }]);
+	});
+
+	it('rejects extraSlash diagnostics (Home/ and /Home) so bare slash ranges never produce corrupt edits', async () => {
+		for (const expr of ['Home/', '/Home']) {
+			const text = `{\n\t"event": {\n\t\t"HED": "Sensory-event, ${expr}"\n\t}\n}`;
+			const document = TextDocument.create('file:///no-such-dataset/slash_events.json', 'json', 1, text);
+			const regions = parseJsonForHedStrings(document);
+			const diagnostics = await validateDocument(document, regions, BUNDLED_WITH_LIBRARIES);
+			const extraSlashDiags = diagnostics.filter(
+				(d) => d.code === 'TAG_INVALID' && document.getText(d.range).trim() === '/',
+			);
+			expect(extraSlashDiags.length).toBeGreaterThan(0);
+
+			const actions = await provideCodeActions(document, extraSlashDiags, {
+				suggest: async () => ['Building'],
+				schemaVersion: BUNDLED_WITH_LIBRARIES,
+			});
+			expect(actions).toEqual([]);
+		}
+	});
+
+	it('does not emit Extend as Building/foo.bar for invalid extension tokens, only Replace with Building', async () => {
+		const text = '{\n\t"event": {\n\t\t"HED": "Sensory-event, foo.bar"\n\t}\n}';
+		const document = TextDocument.create('file:///no-such-dataset/foobar_events.json', 'json', 1, text);
+		const lineText = text.split('\n')[2];
+		const start = lineText.indexOf('foo.bar');
+		const diagnostic: Diagnostic = {
+			severity: DiagnosticSeverity.Error,
+			range: { start: { line: 2, character: start }, end: { line: 2, character: start + 'foo.bar'.length } },
+			message: 'TAG_INVALID: "foo.bar"',
+			code: 'TAG_INVALID',
+			source: 'hed',
+		};
+
+		const actions = await provideCodeActions(document, [diagnostic], {
+			suggest: async () => ['Building'],
+			schemaVersion: BUNDLED_WITH_LIBRARIES,
+		});
+
+		expect(actions.map((a) => a.title)).toEqual(['Replace with Building']);
+		expect(actions[0].isPreferred).toBe(true);
+	});
+
+	it('does not emit Extend for value-taking or reserved/group tags (Duration, Delay, Age, RGB-red, Onset, Def)', async () => {
+		const schemas = await schemaManager.getSchema(BUNDLED_WITH_LIBRARIES);
+		expect(canExtendWith('Building', 'Home', schemas)).toBe(true);
+		expect(canExtendWith('Building', 'foo.bar', schemas)).toBe(false);
+		expect(canExtendWith('Building', 'a*b', schemas)).toBe(false);
+		for (const blocked of ['Duration', 'Delay', 'Age', 'RGB-red', 'Onset', 'Offset', 'Inset', 'Event-context', 'Def']) {
+			expect(canExtendWith(blocked, 'Home', schemas)).toBe(false);
+		}
+
+		const text = '{\n\t"event": {\n\t\t"HED": "Sensory-event, Home"\n\t}\n}';
+		const document = TextDocument.create('file:///no-such-dataset/blocked_extend_events.json', 'json', 1, text);
+		const regions = parseJsonForHedStrings(document);
+		const diagnostics = await validateDocument(document, regions, BUNDLED_WITH_LIBRARIES);
+
+		const actions = await provideCodeActions(document, diagnostics, {
+			suggest: async () => ['Duration', 'Onset'],
+			schemas,
+		});
+
+		expect(actions.map((a) => a.title)).toEqual(['Replace with Duration', 'Replace with Onset']);
+		expect(actions[0].isPreferred).toBe(true);
+
+		// Same guard in completion: never offer Duration/Home or Onset/Home.
+		const homeEnd = text.split('\n')[2].indexOf('Home') + 'Home'.length;
+		const items = await provideCompletions(
+			document,
+			{ line: 2, character: homeEnd },
+			{ remoteSuggest: async () => ['Duration', 'Onset'] },
+		);
+		const labels = items.map((item) => item.label);
+		expect(labels).toContain('Duration');
+		expect(labels).toContain('Onset');
+		expect(labels).not.toContain('Duration/Home');
+		expect(labels).not.toContain('Onset/Home');
+	});
+
+	it('emits no edit when the diagnostic range is empty', async () => {
+		const text = '{\n\t"event": {\n\t\t"HED": "Sensory-event, Home"\n\t}\n}';
+		const document = TextDocument.create('file:///no-such-dataset/empty_range_events.json', 'json', 1, text);
+		const emptyRangeDiag: Diagnostic = {
+			severity: DiagnosticSeverity.Error,
+			range: { start: { line: 2, character: 25 }, end: { line: 2, character: 25 } },
+			message: 'TAG_INVALID: "Home"',
+			code: 'TAG_INVALID',
+			source: 'hed',
+		};
+
+		expect(extractInvalidTag(document, emptyRangeDiag)).toBeNull();
+		const actions = await provideCodeActions(document, [emptyRangeDiag], {
+			suggest: async () => ['Building'],
+			schemaVersion: BUNDLED_WITH_LIBRARIES,
+		});
+		expect(actions).toEqual([]);
+	});
 });
 
 describe('LSP transport: remote semantic completion and TAG_INVALID Quick Fixes', () => {
@@ -352,6 +474,258 @@ describe('LSP transport: remote semantic completion and TAG_INVALID Quick Fixes'
 			expect(session.progress).toEqual([]);
 		} finally {
 			await stopLspSession(session);
+		}
+	}, 60000);
+
+	it('does not call remote /v1/suggest when engine.mode is local or enableSemanticSearch is false', async () => {
+		const session = startLspSession();
+		const beforeCount = suggestServer.requests.length;
+		try {
+			await session.connection.sendRequest('initialize', {
+				processId: null,
+				rootUri: null,
+				capabilities: {},
+			});
+			session.connection.sendNotification('initialized', {});
+
+			const uri = 'file:///no-such-dataset/gated_home_events.json';
+			const text = '{\n\t"event": {\n\t\t"HED": "Sensory-event, Home"\n\t}\n}';
+			session.connection.sendNotification('textDocument/didOpen', {
+				textDocument: { uri, languageId: 'json', version: 1, text },
+			});
+			const homeStart = text.split('\n')[2].indexOf('Home');
+			const homeEnd = homeStart + 'Home'.length;
+
+			// Case 1: remote mode with enableSemanticSearch: false -> completion does not call /v1/suggest.
+			session.connection.sendNotification('workspace/didChangeConfiguration', {
+				settings: {
+					hed: {
+						...defaultSettings,
+						schemaVersion: BUNDLED_WITH_LIBRARIES,
+						enableSemanticSearch: false,
+						debounceMs: 10,
+						engine: { mode: 'remote', url: suggestServer.url },
+					},
+				},
+			});
+			await session.connection.sendRequest('textDocument/completion', {
+				textDocument: { uri },
+				position: { line: 2, character: homeEnd },
+			});
+			expect(suggestServer.requests.length).toBe(beforeCount);
+
+			// Case 2: local mode with enableSemanticSearch: false -> neither completion nor codeAction calls /v1/suggest.
+			session.connection.sendNotification('workspace/didChangeConfiguration', {
+				settings: {
+					hed: {
+						...defaultSettings,
+						schemaVersion: BUNDLED_WITH_LIBRARIES,
+						enableSemanticSearch: false,
+						debounceMs: 10,
+						engine: { mode: 'local', url: suggestServer.url },
+					},
+				},
+			});
+			await session.connection.sendRequest('textDocument/completion', {
+				textDocument: { uri },
+				position: { line: 2, character: homeEnd },
+			});
+			const diagnostic: Diagnostic = {
+				severity: DiagnosticSeverity.Error,
+				range: { start: { line: 2, character: homeStart }, end: { line: 2, character: homeEnd } },
+				message: 'TAG_INVALID: "Home"',
+				code: 'TAG_INVALID',
+				source: 'hed',
+			};
+			await session.connection.sendRequest('textDocument/codeAction', {
+				textDocument: { uri },
+				range: diagnostic.range,
+				context: { diagnostics: [diagnostic] },
+			});
+			expect(suggestServer.requests.length).toBe(beforeCount);
+		} finally {
+			await stopLspSession(session);
+		}
+	}, 60000);
+
+	it('aborts slow remote completion at the short timeout and falls back cleanly on unreachable remote', async () => {
+		// 1. Slow server that stalls /v1/suggest for 3 seconds (well past the 500 ms completion timeout).
+		const pendingTimers = new Set<NodeJS.Timeout>();
+		const slowServer = http.createServer((req, res) => {
+			if (req.method === 'POST' && req.url === '/v1/suggest') {
+				const timer = setTimeout(() => {
+					pendingTimers.delete(timer);
+					if (!res.writableEnded) {
+						res.writeHead(200, { 'Content-Type': 'application/json' });
+						res.end(
+							JSON.stringify({
+								apiVersion: '1.0',
+								schema: { requested: BUNDLED_WITH_LIBRARIES, used: BUNDLED_WITH_LIBRARIES },
+								results: [],
+							}),
+						);
+					}
+				}, 3000);
+				pendingTimers.add(timer);
+				req.on('close', () => {
+					clearTimeout(timer);
+					pendingTimers.delete(timer);
+				});
+				return;
+			}
+			res.writeHead(500, { 'Content-Type': 'application/json' });
+			res.end(JSON.stringify({ apiVersion: '1.0', error: { code: 'INTERNAL_ERROR', message: 'boom' } }));
+		});
+		await new Promise<void>((resolve) => slowServer.listen(0, '127.0.0.1', () => resolve()));
+		const slowUrl = `http://127.0.0.1:${(slowServer.address() as AddressInfo).port}`;
+
+		// 2. Unreachable server (port bound then closed immediately).
+		const deadServer = http.createServer();
+		await new Promise<void>((resolve) => deadServer.listen(0, '127.0.0.1', () => resolve()));
+		const deadUrl = `http://127.0.0.1:${(deadServer.address() as AddressInfo).port}`;
+		await new Promise<void>((resolve) => deadServer.close(() => resolve()));
+
+		const session = startLspSession();
+		try {
+			await session.connection.sendRequest('initialize', {
+				processId: null,
+				rootUri: null,
+				capabilities: {},
+			});
+			session.connection.sendNotification('initialized', {});
+
+			const uri = 'file:///no-such-dataset/fallback_events.json';
+			const text = '{\n\t"event": {\n\t\t"HED": "Sensory-event, ButtonPress"\n\t}\n}';
+			session.connection.sendNotification('textDocument/didOpen', {
+				textDocument: { uri, languageId: 'json', version: 1, text },
+			});
+			const start = text.split('\n')[2].indexOf('ButtonPress');
+			const end = start + 'ButtonPress'.length;
+
+			// Slow remote: completion aborts after ~500 ms (well before the 3000 ms server stall).
+			session.connection.sendNotification('workspace/didChangeConfiguration', {
+				settings: {
+					hed: {
+						...defaultSettings,
+						schemaVersion: BUNDLED_WITH_LIBRARIES,
+						enableSemanticSearch: true,
+						debounceMs: 10,
+						engine: { mode: 'remote', url: slowUrl },
+					},
+				},
+			});
+			const started = performance.now();
+			const slowItems = (await session.connection.sendRequest('textDocument/completion', {
+				textDocument: { uri },
+				position: { line: 2, character: end },
+			})) as CompletionItem[];
+			const elapsed = performance.now() - started;
+			expect(elapsed).toBeLessThan(2000);
+			expect(Array.isArray(slowItems)).toBe(true);
+
+			// Unreachable remote: codeAction falls back cleanly to local keyword/schema suggestions.
+			session.connection.sendNotification('workspace/didChangeConfiguration', {
+				settings: {
+					hed: {
+						...defaultSettings,
+						schemaVersion: BUNDLED_WITH_LIBRARIES,
+						enableSemanticSearch: true,
+						debounceMs: 10,
+						engine: { mode: 'remote', url: deadUrl },
+					},
+				},
+			});
+			const diagnostic: Diagnostic = {
+				severity: DiagnosticSeverity.Error,
+				range: { start: { line: 2, character: start }, end: { line: 2, character: end } },
+				message: 'TAG_INVALID: "ButtonPress"',
+				code: 'TAG_INVALID',
+				source: 'hed',
+			};
+			const fallbackActions = (await session.connection.sendRequest('textDocument/codeAction', {
+				textDocument: { uri },
+				range: diagnostic.range,
+				context: { diagnostics: [diagnostic] },
+			})) as CodeAction[];
+			expect(Array.isArray(fallbackActions)).toBe(true);
+
+			// Zero local model downloads in either case.
+			expect(session.logs.some((line) => line.includes('[HED Embeddings] Loading'))).toBe(false);
+			expect(session.progress).toEqual([]);
+		} finally {
+			for (const timer of pendingTimers) {
+				clearTimeout(timer);
+			}
+			await new Promise<void>((resolve) => {
+				slowServer.closeAllConnections();
+				slowServer.close(() => resolve());
+			});
+			await stopLspSession(session);
+		}
+	}, 60000);
+
+	it('serves textDocument/completion and textDocument/codeAction against the real compiled daemon', async () => {
+		const daemon = spawnDaemon({
+			HED_LSP_SCHEMAS: BUNDLED_WITH_LIBRARIES,
+			HED_LSP_DEFAULT_SCHEMA: BUNDLED_WITH_LIBRARIES,
+		});
+		const session = startLspSession();
+		try {
+			const port = await daemon.port();
+			const daemonUrl = `http://127.0.0.1:${port}`;
+
+			await session.connection.sendRequest('initialize', {
+				processId: null,
+				rootUri: null,
+				capabilities: {},
+			});
+			session.connection.sendNotification('initialized', {});
+			session.connection.sendNotification('workspace/didChangeConfiguration', {
+				settings: {
+					hed: {
+						...defaultSettings,
+						schemaVersion: BUNDLED_WITH_LIBRARIES,
+						enableSemanticSearch: true,
+						debounceMs: 10,
+						engine: { mode: 'remote', url: daemonUrl },
+					},
+				},
+			});
+
+			const uri = 'file:///no-such-dataset/real_daemon_events.json';
+			// "click" matches keyword/schema suggestions on the real daemon offline without the 600 MB model.
+			const text = '{\n\t"event": {\n\t\t"HED": "Sensory-event, click"\n\t}\n}';
+			session.connection.sendNotification('textDocument/didOpen', {
+				textDocument: { uri, languageId: 'json', version: 1, text },
+			});
+			const start = text.split('\n')[2].indexOf('click');
+			const end = start + 'click'.length;
+
+			const completionItems = (await session.connection.sendRequest('textDocument/completion', {
+				textDocument: { uri },
+				position: { line: 2, character: end },
+			})) as CompletionItem[];
+			expect(completionItems.length).toBeGreaterThan(0);
+
+			const diagnostic: Diagnostic = {
+				severity: DiagnosticSeverity.Error,
+				range: { start: { line: 2, character: start }, end: { line: 2, character: end } },
+				message: 'TAG_INVALID: "click"',
+				code: 'TAG_INVALID',
+				source: 'hed',
+			};
+			const codeActions = (await session.connection.sendRequest('textDocument/codeAction', {
+				textDocument: { uri },
+				range: diagnostic.range,
+				context: { diagnostics: [diagnostic] },
+			})) as CodeAction[];
+			expect(codeActions.length).toBeGreaterThan(0);
+			expect(codeActions.every((a) => a.kind === CodeActionKind.QuickFix)).toBe(true);
+			expect(session.progress).toEqual([]);
+		} finally {
+			await stopLspSession(session);
+			daemon.child.kill('SIGTERM');
+			await daemon.exited();
 		}
 	}, 60000);
 });

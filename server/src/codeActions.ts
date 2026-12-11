@@ -3,6 +3,7 @@
  * Provides Quick Fixes for TAG_INVALID diagnostics using the active suggestion engine.
  */
 
+import { parseHedString, type Schemas } from 'hed-validator';
 import { type CodeAction, CodeActionKind, type Diagnostic, TextEdit } from 'vscode-languageserver';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
 import { schemaManager } from './engine/schemaManager.js';
@@ -16,8 +17,14 @@ const MAX_SUGGESTIONS = 5;
 /** Characters that cannot appear in a single HED tag token. */
 const DISALLOWED_TAG_CHARS = /[,()"{}\s]/;
 
-/** Pattern to extract a quoted tag name from a validator diagnostic message as fallback. */
-const QUOTED_TAG_PATTERN = /["'`]([^"'`,(){}\s]{1,100})["'`]/;
+/** Pattern matching a leading HED library prefix such as `la:` or `sc:`. */
+const LIBRARY_PREFIX_PATTERN = /^[A-Za-z0-9_]+:/;
+
+/** Valid characters for a single HED extension term appended after `/`. */
+const VALID_EXTENSION_TOKEN = /^[A-Za-z0-9_-]+$/;
+
+/** Attributes that disallow appending a free-form extension term onto a suggested tag. */
+const DISALLOWED_EXTENSION_ATTRS = ['takesValue', 'reserved', 'topLevelTagGroup', 'tagGroup'] as const;
 
 export interface CodeActionOptions {
 	/**
@@ -25,48 +32,115 @@ export interface CodeActionOptions {
 	 * Returns suggested tag short forms (e.g., `["Building"]`), or empty on failure.
 	 */
 	suggest: (tag: string) => Promise<string[]>;
-	/** Optional schema version spec used to check whether suggested tags allow extension. */
+	/** Already-loaded document schemas used to check whether suggested tags allow extension. */
+	schemas?: Schemas;
+	/** Optional schema version spec used when `schemas` is not supplied by the caller. */
 	schemaVersion?: string;
 }
 
 /**
  * Whether `text` looks like a single HED tag token suitable for suggestion lookup and replacement.
+ * Rejects bare punctuation such as `/` from `extraSlash` diagnostics.
  */
 function isSingleTagText(text: string): boolean {
-	return text.length > 0 && text.length <= MAX_TAG_LENGTH && !DISALLOWED_TAG_CHARS.test(text);
+	return (
+		text.length > 0 && text.length <= MAX_TAG_LENGTH && !DISALLOWED_TAG_CHARS.test(text) && /[A-Za-z0-9]/.test(text)
+	);
 }
 
 /**
- * Extract the invalid tag text for a `TAG_INVALID` diagnostic from `document` at `diagnostic.range`,
- * falling back to a quoted tag name in `diagnostic.message` only when the range text is empty.
- * Returns `null` when the range spans multiple tags or is otherwise unsuitable for replacement.
+ * Extract the invalid tag text for a `TAG_INVALID` diagnostic from `document` at `diagnostic.range`.
+ * Returns `null` when the range is empty, spans multiple tags, or is otherwise unsuitable for replacement.
  */
 export function extractInvalidTag(document: TextDocument, diagnostic: Diagnostic): string | null {
 	const rangeText = document.getText(diagnostic.range).trim();
-	if (rangeText.length > 0) {
-		return isSingleTagText(rangeText) ? rangeText : null;
+	if (rangeText.length === 0) {
+		return null;
 	}
-	const messageText = typeof diagnostic.message === 'string' ? diagnostic.message : diagnostic.message.value;
-	const match = QUOTED_TAG_PATTERN.exec(messageText);
-	if (match && isSingleTagText(match[1])) {
-		return match[1];
-	}
-	return null;
+	return isSingleTagText(rangeText) ? rangeText : null;
 }
 
 /**
- * Check whether a suggested tag allows extension (`extensionAllowed`) in the given schema.
+ * Whether `suggested/leaf` is a valid HED tag extension under `schemas`.
+ * Rejects invalid extension characters, non-extensible tags, value-taking tags (including parents
+ * with a `-#` value child such as `Duration`, `Delay`, `Age`, `RGB-red`), reserved/group tags
+ * (`Onset`, `Offset`, `Inset`, `Event-context`, `Def`, `Def-expand`, `Definition`), and any
+ * candidate that fails HED validation with an error-level issue.
  */
-async function isExtensibleTag(tagShortForm: string, schemaVersion?: string): Promise<boolean> {
+export function canExtendWith(suggested: string, leaf: string, schemas: Schemas | undefined): boolean {
+	if (!schemas || !suggested || !VALID_EXTENSION_TOKEN.test(leaf)) {
+		return false;
+	}
+
+	let prefix = '';
+	let tagName = suggested;
+	const colonIndex = suggested.indexOf(':');
+	if (colonIndex >= 0) {
+		prefix = suggested.slice(0, colonIndex);
+		tagName = suggested.slice(colonIndex + 1);
+	}
+	const lowerKey = tagName.toLowerCase();
+	if (!lowerKey) {
+		return false;
+	}
+
+	// Find the tag entry in the matching schema (base or library).
+	let matchedEntry: any = null;
+	let matchedTags: any = null;
+	if (schemas.schemas) {
+		for (const [schemaPrefix, schema] of schemas.schemas) {
+			if (prefix !== schemaPrefix) {
+				continue;
+			}
+			const tags = (schema as any)?.entries?.tags;
+			if (tags?.hasEntry?.(lowerKey)) {
+				matchedEntry = tags.getEntry(lowerKey);
+				matchedTags = tags;
+				break;
+			}
+		}
+	}
+	if (!matchedEntry && !prefix) {
+		const tags = (schemas.baseSchema as any)?.entries?.tags;
+		if (tags?.hasEntry?.(lowerKey)) {
+			matchedEntry = tags.getEntry(lowerKey);
+			matchedTags = tags;
+		}
+	}
+
+	if (!matchedEntry?.hasBooleanAttribute?.('extensionAllowed')) {
+		return false;
+	}
+	if (DISALLOWED_EXTENSION_ATTRS.some((attr) => matchedEntry.hasBooleanAttribute?.(attr))) {
+		return false;
+	}
+	if (matchedEntry.valueTag || matchedTags?.hasEntry?.(`${lowerKey}-#`)) {
+		return false;
+	}
+
+	// Verify with hed-validator against the already-loaded schema so we never emit invalid HED.
 	try {
-		const tag = await schemaManager.findTag(tagShortForm, schemaVersion);
-		return tag?.attributes.extensionAllowed ?? false;
+		const [, syntaxIssues, semanticIssues] = parseHedString(`${suggested}/${leaf}`, schemas, true, true, true);
+		return [...syntaxIssues, ...semanticIssues].every((issue) => issue.level === 'warning');
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * Resolve the schemas once for `provideCodeActions` when the caller did not pass `options.schemas`.
+ */
+async function resolveSchemas(options: CodeActionOptions): Promise<Schemas | undefined> {
+	if (options.schemas) {
+		return options.schemas;
+	}
+	try {
+		return await schemaManager.getSchema(options.schemaVersion);
 	} catch {
 		try {
-			const fallback = await schemaManager.findTag(tagShortForm);
-			return fallback?.attributes.extensionAllowed ?? false;
+			return await schemaManager.getSchema();
 		} catch {
-			return false;
+			return undefined;
 		}
 	}
 }
@@ -84,6 +158,7 @@ export async function provideCodeActions(
 		return [];
 	}
 
+	const schemas = await resolveSchemas(options);
 	const actions: CodeAction[] = [];
 
 	for (const diagnostic of invalidTagDiagnostics) {
@@ -92,11 +167,15 @@ export async function provideCodeActions(
 			continue;
 		}
 
-		// If the invalid tag has a slash path, query the leaf segment when non-empty, otherwise the full tag.
-		const hasSlash = invalidTag.includes('/');
-		const hasLibraryPrefix = invalidTag.includes(':');
-		const leaf = hasSlash ? invalidTag.slice(invalidTag.lastIndexOf('/') + 1) : invalidTag;
-		const query = leaf.length > 0 ? leaf : invalidTag;
+		// Strip any leading library prefix (e.g., `la:Home` -> `Home`), then query the leaf segment.
+		const hasLibraryPrefix = LIBRARY_PREFIX_PATTERN.test(invalidTag);
+		const withoutPrefix = hasLibraryPrefix ? invalidTag.replace(LIBRARY_PREFIX_PATTERN, '') : invalidTag;
+		const hasSlash = withoutPrefix.includes('/');
+		const leaf = hasSlash ? withoutPrefix.slice(withoutPrefix.lastIndexOf('/') + 1) : withoutPrefix;
+		const query = leaf.length > 0 ? leaf : withoutPrefix;
+		if (!query) {
+			continue;
+		}
 
 		let rawSuggestions: string[];
 		try {
@@ -130,8 +209,8 @@ export async function provideCodeActions(
 			const suggested = suggestions[index];
 			const isTop = index === 0;
 
-			if (canExtendTerm && (await isExtensibleTag(suggested, options.schemaVersion))) {
-				const extended = `${suggested}/${invalidTag}`;
+			if (canExtendTerm && canExtendWith(suggested, leaf, schemas)) {
+				const extended = `${suggested}/${leaf}`;
 				const extendAction: CodeAction = {
 					title: `Extend as ${extended}`,
 					kind: CodeActionKind.QuickFix,

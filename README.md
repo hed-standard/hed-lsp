@@ -109,7 +109,7 @@ The status bar always shows which engine is in use, while the extension is activ
 | A question mark icon and `HED: engine unknown` | The language server did not say which engine is in use, for example while it restarts. |
 
 The indicator shows the mode the language server actually uses, so a workspace setting of `remote` that is ignored (see below) never shows as remote, and it is read again whenever the language server starts or restarts.
-Click it to open the engine settings.
+Click it to open HED settings.
 
 To keep your annotations on your computer, set:
 

@@ -6,6 +6,7 @@
 import type { Schemas } from 'hed-validator';
 import { type CompletionItem, CompletionItemKind, InsertTextFormat, type Position } from 'vscode-languageserver';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
+import { canExtendWith } from './codeActions.js';
 import { getContentOffset, getHedRegionAtPosition, getTagAtOffset, parseJsonForHedStrings } from './documentParser.js';
 import { embeddingsManager, type SemanticMatch } from './engine/embeddings.js';
 import { lookupOwn } from './engine/keywordLookup.js';
@@ -48,7 +49,7 @@ async function documentSchemaVersion(uri: string): Promise<string> {
 }
 
 /** The schema completion works against, and the version to search it by (undefined for the default). */
-interface DocumentSchema {
+export interface DocumentSchema {
 	schemas: Schemas;
 	version: string | undefined;
 }
@@ -58,7 +59,7 @@ interface DocumentSchema {
  * the bundled schema), so the direct matches still come back, and the failure is remembered for
  * FAILED_SCHEMA_RETRY_MS so that each keystroke does not fetch the version again.
  */
-async function documentSchema(uri: string): Promise<DocumentSchema> {
+export async function documentSchema(uri: string): Promise<DocumentSchema> {
 	const version = await documentSchemaVersion(uri);
 	const failedAt = failedSchemaLoads.get(version);
 	if (failedAt === undefined || Date.now() - failedAt >= FAILED_SCHEMA_RETRY_MS) {
@@ -425,14 +426,16 @@ async function getCompletionsForContext(
 							items.push(createRemoteSemanticSuggestion(tag, context.prefix, rank));
 						}
 						if (isSimpleWord && !isExactSchemaTag) {
-							const tagInfo = await findTagSafe(tag, version);
-							if (tagInfo?.attributes.extensionAllowed) {
-								const extensionName = context.prefix.charAt(0).toUpperCase() + context.prefix.slice(1);
-								const extensionLabel = `${tag}/${extensionName}`;
-								if (!items.some((item) => item.label === extensionLabel)) {
-									items.push(
-										createRemoteSemanticExtension(tagInfo, extensionLabel, extensionName, context.prefix, rank),
-									);
+							const extensionName = context.prefix.charAt(0).toUpperCase() + context.prefix.slice(1);
+							if (canExtendWith(tag, extensionName, schemas)) {
+								const tagInfo = await findTagSafe(tag, version);
+								if (tagInfo) {
+									const extensionLabel = `${tag}/${extensionName}`;
+									if (!items.some((item) => item.label === extensionLabel)) {
+										items.push(
+											createRemoteSemanticExtension(tagInfo, extensionLabel, extensionName, context.prefix, rank),
+										);
+									}
 								}
 							}
 						}

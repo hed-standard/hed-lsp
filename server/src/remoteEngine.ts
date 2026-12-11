@@ -208,6 +208,10 @@ export interface RemoteSuggestOptions {
 	semantic?: boolean;
 	/** Counts this call's answers from the network. */
 	answers?: RemoteAnswers;
+	/** Optional caller cancellation signal; aborting frees any waiting or in-flight slot immediately. */
+	signal?: AbortSignal;
+	/** Optional per-call deadline in milliseconds; defaults to the engine's `timeoutMs`. */
+	timeoutMs?: number;
 }
 
 /** The result of a remote suggestion request. */
@@ -479,10 +483,15 @@ export class RemoteEngine {
 				toSend.push(query);
 			}
 		}
+		if (options.signal?.aborted) {
+			throw new RemoteRequestSuperseded();
+		}
 		if (toSend.length > 0) {
 			this.checkReady(SUGGEST_ROUTE, options.schema);
 		}
-		const deadline = AbortSignal.timeout(this.timeoutMs);
+		const ownDeadline = AbortSignal.timeout(options.timeoutMs ?? this.timeoutMs);
+		const deadline = options.signal ? AbortSignal.any([options.signal, ownDeadline]) : ownDeadline;
+		const pauseOnTimeout = options.timeoutMs === undefined || options.timeoutMs >= this.timeoutMs;
 		const entries: [string, string[]][] = [];
 		const maxCount = semantic ? REMOTE_LIMITS.maxSemanticQueries : REMOTE_LIMITS.maxQueries;
 		for (const group of chunk(toSend, maxCount, REMOTE_LIMITS.maxBodyBytes, jsonBytes)) {
@@ -490,7 +499,11 @@ export class RemoteEngine {
 			if (top !== undefined) {
 				request.top = top;
 			}
-			const body = await this.post(SUGGEST_ROUTE, request, options.schema, group.length, { deadline });
+			const body = await this.post(SUGGEST_ROUTE, request, options.schema, group.length, {
+				deadline,
+				cancelSignal: options.signal,
+				pauseOnTimeout,
+			});
 			const tagsByItem = this.parse(SUGGEST_ROUTE, () => answerItems(body, group.length).map(itemTags));
 			if (options.answers) {
 				options.answers.count++;
@@ -566,22 +579,34 @@ export class RemoteEngine {
 		body: unknown,
 		schema: string,
 		items: number,
-		options: { deadline: AbortSignal; isCurrent?: () => boolean },
+		options: { deadline: AbortSignal; isCurrent?: () => boolean; cancelSignal?: AbortSignal; pauseOnTimeout?: boolean },
 	): Promise<unknown> {
 		const target = `${this.url}${route}`;
 		try {
 			await this.slots.acquire(options.deadline);
 		} catch {
+			if (options.cancelSignal?.aborted) {
+				throw new RemoteRequestSuperseded();
+			}
 			// The deadline passed while waiting for a slot: nothing was sent, so nothing is paused.
 			throw new RemoteEngineUnavailable('timeout', false, 'waiting for a free request slot');
 		}
 		try {
-			if (options.isCurrent && !options.isCurrent()) {
+			if (options.cancelSignal?.aborted || (options.isCurrent && !options.isCurrent())) {
 				throw new RemoteRequestSuperseded();
 			}
 			// A failure while this request waited may have paused the route or the schema.
 			this.checkReady(route, schema);
-			return await this.send(route, target, body, schema, items, options.deadline);
+			return await this.send(
+				route,
+				target,
+				body,
+				schema,
+				items,
+				options.deadline,
+				options.cancelSignal,
+				options.pauseOnTimeout ?? true,
+			);
 		} finally {
 			this.slots.release();
 		}
@@ -594,11 +619,16 @@ export class RemoteEngine {
 		schema: string,
 		items: number,
 		deadline: AbortSignal,
+		cancelSignal?: AbortSignal,
+		pauseOnTimeout = true,
 	): Promise<unknown> {
 		const started = this.now();
 		const timedOut = () => {
+			if (cancelSignal?.aborted) {
+				return new RemoteRequestSuperseded();
+			}
 			this.log(`[HED] engine POST ${target}: no answer within ${Math.round(this.now() - started)} ms`);
-			return this.fail('timeout', route, undefined, NO_ANSWER_PAUSE_MS);
+			return this.fail('timeout', route, undefined, pauseOnTimeout ? NO_ANSWER_PAUSE_MS : 0);
 		};
 		let response: Response;
 		try {
