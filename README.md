@@ -57,7 +57,7 @@ Type natural language terms to find relevant HED tags. Warnings help catch devia
 Download the `.vsix` file from [GitHub Releases](https://github.com/hed-standard/hed-lsp/releases) and install:
 
 ```bash
-code --install-extension hed-lsp-0.5.0.vsix
+code --install-extension hed-lsp-<platform>-0.5.1.vsix
 ```
 
 ## Configuration
@@ -133,9 +133,9 @@ In an untrusted workspace (Restricted Mode), VS Code also ignores the workspace'
 The language server makes its requests directly; it does not use the VS Code proxy settings, so behind a proxy that blocks direct connections the local engine answers.
 
 Semantic search (`hed.enableSemanticSearch`) depends on the mode.
-In `local` mode, completion uses the local model, which is downloaded (about 600 MB) on first use, and the extension offers the download once.
-In `remote` mode nothing is ever downloaded, and switching to it stops a download that local mode started: completion uses the local model only if it is already loaded or every file of it is cached, from local mode or an earlier version, and keywords otherwise.
-Tag suggestions through `hed/suggest` ask the engine for semantic results; the public engine serves semantic search using the pre-computed index for 8.5.0, SCORE 2.2.0, LANG 1.2.0, and MOUSE 1.0.0.
+In `local` mode, the extension offers the local model download (about 600 MB) once unless `hed.enableSemanticSearch` is explicitly enabled in your settings; completion uses the local model once cached or explicitly enabled (and keywords otherwise), and `hed/suggest` uses it when `semantic: true` is requested.
+In `remote` mode (the default) nothing is ever downloaded, and switching to it stops a download that local mode started: completion uses the local model only if it is already loaded or every file of it is cached, from local mode or an earlier version, and keywords otherwise.
+In `remote` mode, tag suggestions through `hed/suggest` ask the remote engine for semantic results; the public engine serves semantic search using the pre-computed index for 8.5.0, SCORE 2.2.0, LANG 1.2.0, and MOUSE 1.0.0.
 
 ### Privacy statement of the public engine
 

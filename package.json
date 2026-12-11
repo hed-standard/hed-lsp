@@ -81,7 +81,7 @@
 				"hed.enableSemanticSearch": {
 					"type": "boolean",
 					"default": true,
-					"markdownDescription": "Enable AI-powered semantic search for HED tags. In `remote` engine mode (the default), nothing is ever downloaded, and a download started in local mode stops when you switch: `hed/suggest` asks the remote engine for semantic results (enabled on the public engine at hedtools.org), while completion uses the local model only if it is already loaded or every file of it is cached, and keywords otherwise. In `local` engine mode, completion and `hed/suggest` use the local model, which is downloaded (~600MB) on first use."
+					"markdownDescription": "Enable AI-powered semantic search for HED tags. In `remote` engine mode (the default), nothing is ever downloaded, and a download started in local mode stops when you switch: `hed/suggest` asks the remote engine for semantic results (enabled on the public engine at hedtools.org), while completion uses the local model only if it is already loaded or every file of it is cached, and keywords otherwise. In `local` engine mode, the extension offers the ~600MB local model download once unless you explicitly enable this setting; once cached or explicitly enabled, completion uses the local model, and `hed/suggest` uses it when `semantic: true` is requested."
 				},
 				"hed.engine.mode": {
 					"type": "string",
