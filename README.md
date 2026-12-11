@@ -77,7 +77,7 @@ The extension automatically detects schema versions from `dataset_description.js
 | `hed.engine.mode` | `remote` | Where validation and suggestions run; see [Engine modes and privacy](#engine-modes-and-privacy) |
 | `hed.engine.url` | `https://hedtools.org/hed-lsp` | The engine used in `remote` mode; a user setting only |
 | `hed.schemaVersion` | `8.5.0` | The schema when there is no `HEDVersion` in `dataset_description.json` |
-| `hed.enableSemanticSearch` | `false` | Semantic search: the local model in `local` mode, the engine's in `remote` mode |
+| `hed.enableSemanticSearch` | `true` | Semantic search: the engine's in `remote` mode (no local download), the local model in `local` mode |
 
 ### Supported Schemas
 
@@ -135,7 +135,7 @@ The language server makes its requests directly; it does not use the VS Code pro
 Semantic search (`hed.enableSemanticSearch`) depends on the mode.
 In `local` mode, completion uses the local model, which is downloaded (about 600 MB) on first use, and the extension offers the download once.
 In `remote` mode nothing is ever downloaded, and switching to it stops a download that local mode started: completion uses the local model only if it is already loaded or every file of it is cached, from local mode or an earlier version, and keywords otherwise.
-Tag suggestions through `hed/suggest` ask the engine for semantic results; the public engine gives keyword suggestions until its semantic search is turned on.
+Tag suggestions through `hed/suggest` ask the engine for semantic results; the public engine serves semantic search using the pre-computed index for 8.5.0, SCORE 2.2.0, LANG 1.2.0, and MOUSE 1.0.0.
 
 ### Privacy statement of the public engine
 
