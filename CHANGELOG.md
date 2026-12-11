@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.2]
+
+### Added
+- Quick Fixes (`codeActionProvider`) for `TAG_INVALID` diagnostics: suggests replacing an unknown term with the closest matching HED tag (for example, `Replace with Building`) and, when the suggested tag allows extension, extending it (for example, `Extend as Building/Home`) at the exact diagnostic range.
+- Remote semantic completion in `remote` mode: when `hed.enableSemanticSearch` is enabled and no local embedding model is loaded, autocomplete queries the remote engine's `/v1/suggest` endpoint (with an in-memory TTL cache and graceful fallback to local keyword mappings) without downloading the local model.
+
+### Changed
+- Updated `hed.enableSemanticSearch`'s description in `package.json` to explicitly include "embedding" so searching "embedding" in VS Code Settings surfaces the toggle.
+- Clicking the HED engine status bar item now opens all HED extension settings (`@ext:neuromechanist.hed-lsp`) instead of filtering only to `hed.engine`.
+
 ## [0.5.1]
 
 ### Changed
