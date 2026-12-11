@@ -595,12 +595,20 @@ describe('LSP transport: remote semantic completion and TAG_INVALID Quick Fixes'
 			session.connection.sendNotification('initialized', {});
 
 			const uri = 'file:///no-such-dataset/fallback_events.json';
-			const text = '{\n\t"event": {\n\t\t"HED": "Sensory-event, ButtonPress"\n\t}\n}';
+			const text = '{\n\t"event": {\n\t\t"HED": "Sensory-event, click"\n\t}\n}';
 			session.connection.sendNotification('textDocument/didOpen', {
 				textDocument: { uri, languageId: 'json', version: 1, text },
 			});
-			const start = text.split('\n')[2].indexOf('ButtonPress');
-			const end = start + 'ButtonPress'.length;
+			const start = text.split('\n')[2].indexOf('click');
+			const end = start + 'click'.length;
+
+			// Empty diagnostics exit early without triggering remote or schema work.
+			const emptyActions = (await session.connection.sendRequest('textDocument/codeAction', {
+				textDocument: { uri },
+				range: { start: { line: 2, character: start }, end: { line: 2, character: end } },
+				context: { diagnostics: [] },
+			})) as CodeAction[];
+			expect(emptyActions).toEqual([]);
 
 			// Slow remote: completion aborts after ~500 ms (well before the 3000 ms server stall).
 			session.connection.sendNotification('workspace/didChangeConfiguration', {
@@ -623,7 +631,7 @@ describe('LSP transport: remote semantic completion and TAG_INVALID Quick Fixes'
 			expect(elapsed).toBeLessThan(2000);
 			expect(Array.isArray(slowItems)).toBe(true);
 
-			// Unreachable remote: codeAction falls back cleanly to local keyword/schema suggestions.
+			// Unreachable remote: codeAction falls back cleanly to real local keyword/schema suggestions.
 			session.connection.sendNotification('workspace/didChangeConfiguration', {
 				settings: {
 					hed: {
@@ -638,7 +646,7 @@ describe('LSP transport: remote semantic completion and TAG_INVALID Quick Fixes'
 			const diagnostic: Diagnostic = {
 				severity: DiagnosticSeverity.Error,
 				range: { start: { line: 2, character: start }, end: { line: 2, character: end } },
-				message: 'TAG_INVALID: "ButtonPress"',
+				message: 'TAG_INVALID: "click"',
 				code: 'TAG_INVALID',
 				source: 'hed',
 			};
@@ -647,7 +655,8 @@ describe('LSP transport: remote semantic completion and TAG_INVALID Quick Fixes'
 				range: diagnostic.range,
 				context: { diagnostics: [diagnostic] },
 			})) as CodeAction[];
-			expect(Array.isArray(fallbackActions)).toBe(true);
+			expect(fallbackActions.length).toBeGreaterThan(0);
+			expect(fallbackActions.some((a) => a.title.startsWith('Replace with '))).toBe(true);
 
 			// Zero local model downloads in either case.
 			expect(session.logs.some((line) => line.includes('[HED Embeddings] Loading'))).toBe(false);

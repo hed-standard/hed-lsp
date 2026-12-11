@@ -685,6 +685,9 @@ connection.onCompletion(
  * Provide Quick Fixes for TAG_INVALID diagnostics.
  */
 connection.onCodeAction(async (params: CodeActionParams): Promise<CodeAction[]> => {
+	if (!params.context.diagnostics.some((d) => d.code === 'TAG_INVALID' && d.source === 'hed')) {
+		return [];
+	}
 	const document = documents.get(params.textDocument.uri);
 	if (!document) {
 		return [];
@@ -696,8 +699,16 @@ connection.onCodeAction(async (params: CodeActionParams): Promise<CodeAction[]> 
 		const spec = await documentSchemaSpec(document.uri, settings.schemaVersion);
 		const semantic = settings.enableSemanticSearch === true;
 		// Resolve the document's local schema once with cached-failure backoff, respecting dataset_description.json.
-		const resolved = await documentSchema(document.uri);
-		const localSchema = resolved.version ?? (await schemaManager.schemaVersionUsed());
+		// Never fail the whole Quick Fix request if an unbundled local schema cannot be fetched offline.
+		let resolvedSchemas: Awaited<ReturnType<typeof documentSchema>>['schemas'] | undefined;
+		let localSchema = spec;
+		try {
+			const resolved = await documentSchema(document.uri);
+			resolvedSchemas = resolved.schemas;
+			localSchema = resolved.version ?? (await schemaManager.schemaVersionUsed());
+		} catch {
+			resolvedSchemas = undefined;
+		}
 
 		const suggest = async (tag: string): Promise<string[]> => {
 			if (engine) {
@@ -719,7 +730,7 @@ connection.onCodeAction(async (params: CodeActionParams): Promise<CodeAction[]> 
 
 		return await provideCodeActions(document, params.context.diagnostics, {
 			suggest,
-			schemas: resolved.schemas,
+			schemas: resolvedSchemas,
 		});
 	} catch (error) {
 		connection.console.error(`Code action error: ${error}`);
