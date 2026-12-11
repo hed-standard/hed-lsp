@@ -22,6 +22,7 @@ import {
 	TransportKind,
 } from 'vscode-languageclient/node';
 import { engineIndicator, type IndicatorState } from './engineIndicator.js';
+import { semanticConsent } from './semanticConsent.js';
 
 let client: LanguageClient;
 let statusBarItem: StatusBarItem;
@@ -119,6 +120,25 @@ function engineLevels(scopeUri: string | undefined) {
 }
 
 /**
+ * Whether `hed.enableSemanticSearch` is explicitly enabled at user, workspace, or folder scope.
+ * Only an explicit `true` (via settings or the one-time prompt) allows the server to download the
+ * ~600 MB local model in local mode, so the extension's `true` default never downloads silently.
+ */
+function localSemanticDownloadAllowed(scopeUri: string | undefined): boolean {
+	const config = workspace.getConfiguration('hed', scopeUri ? Uri.parse(scopeUri) : undefined);
+	const inspected = config.inspect<boolean>('enableSemanticSearch');
+	return semanticConsent({
+		levels: {
+			globalValue: inspected?.globalValue,
+			workspaceValue: inspected?.workspaceValue,
+			workspaceFolderValue: inspected?.workspaceFolderValue,
+		},
+		promptShown: false,
+		isLocal: true,
+	}).localDownloadAllowed;
+}
+
+/**
  * Progress update from the server.
  */
 interface ModelProgress {
@@ -195,7 +215,11 @@ export function activate(context: ExtensionContext) {
 						if (item?.section !== 'hed' || typeof value !== 'object' || value === null) {
 							return value;
 						}
-						return { ...value, engineLevels: engineLevels(item.scopeUri) };
+						return {
+							...value,
+							engineLevels: engineLevels(item.scopeUri),
+							localSemanticDownloadAllowed: localSemanticDownloadAllowed(item.scopeUri),
+						};
 					});
 				},
 			},
@@ -301,26 +325,26 @@ function handleModelProgress(progress: ModelProgress): void {
 }
 
 /**
- * Prompt user to enable semantic search if not already configured.
+ * Prompt user to enable semantic search in local mode if not explicitly configured and not yet shown.
  */
 async function promptForSemanticSearch(context: ExtensionContext): Promise<void> {
 	// In remote mode nothing is downloaded: completion uses the model only if it is already cached,
 	// and suggestions ask the remote engine.
-	if (!(await isLocalEngine())) {
-		return;
-	}
-
+	const isLocal = await isLocalEngine();
 	const config = workspace.getConfiguration('hed');
-	const semanticSearchEnabled = config.get<boolean>('enableSemanticSearch', false);
-
-	// If already enabled, no need to prompt
-	if (semanticSearchEnabled) {
-		return;
-	}
-
-	// Check if we've already shown the prompt
+	const inspected = config.inspect<boolean>('enableSemanticSearch');
 	const promptShown = context.globalState.get<boolean>(SEMANTIC_SEARCH_PROMPT_KEY, false);
-	if (promptShown) {
+
+	const consent = semanticConsent({
+		levels: {
+			globalValue: inspected?.globalValue,
+			workspaceValue: inspected?.workspaceValue,
+			workspaceFolderValue: inspected?.workspaceFolderValue,
+		},
+		promptShown,
+		isLocal,
+	});
+	if (!consent.shouldPromptLocalDownload) {
 		return;
 	}
 
