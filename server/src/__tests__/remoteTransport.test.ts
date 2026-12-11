@@ -437,6 +437,31 @@ describe('language server in remote mode, against the compiled daemon', () => {
 		}
 	}, 120000);
 
+	it('in local mode with localSemanticDownloadAllowed false, never downloads an uncached model', async () => {
+		const session = startServer();
+		try {
+			await initialize(session);
+			await configure(
+				session,
+				{ mode: 'local', url: daemonUrl },
+				{ enableSemanticSearch: true, localSemanticDownloadAllowed: false },
+				[],
+			);
+			const expected =
+				'[HED] Semantic search enabled, engine local: the model is not fully cached, so completion uses keywords, and nothing is downloaded';
+			const deadline = Date.now() + 10000;
+			while (!session.logs.includes(expected) && Date.now() < deadline) {
+				await new Promise((resolve) => setTimeout(resolve, 50));
+			}
+			expect(session.logs).toContain(expected);
+			expect(session.logs.some((line) => line.includes('[HED Embeddings] Loading'))).toBe(false);
+			expect(session.logs.some((line) => line.includes('starting model download'))).toBe(false);
+			expect(session.progress).toEqual([]);
+		} finally {
+			await stopServer(session);
+		}
+	}, 120000);
+
 	it('logs the semantic search state once until it changes, and a schema load as information', async () => {
 		const session = startServer();
 		try {

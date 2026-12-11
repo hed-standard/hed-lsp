@@ -74,10 +74,16 @@ let hasWorkspaceFolderCapability = false;
 
 /**
  * The settings of the `hed` section, with the engine settings that only the server reads: `engine`,
- * and `engineLevels`, which the VS Code extension adds so that a workspace can only lower the
- * privacy risk (see `effectiveEngineSettings`).
+ * `engineLevels`, which the VS Code extension adds so that a workspace can only lower the
+ * privacy risk (see `effectiveEngineSettings`), and `localSemanticDownloadAllowed`, which the
+ * extension sets from explicit `enableSemanticSearch` configuration so the `true` default never
+ * starts a silent ~600 MB download in local mode.
  */
-type ServerSettings = HedLspSettings & { engine?: unknown; engineLevels?: unknown };
+type ServerSettings = HedLspSettings & {
+	engine?: unknown;
+	engineLevels?: unknown;
+	localSemanticDownloadAllowed?: boolean;
+};
 
 // Settings
 let globalSettings: ServerSettings = defaultSettings;
@@ -199,16 +205,21 @@ async function getGlobalSettings(): Promise<ServerSettings> {
 /**
  * Apply `hed.enableSemanticSearch` to the local embedding model, which completion uses.
  * - Off: the model is not used.
- * - On, local engine: the model is used, and downloaded (about 600 MB) if it is not cached.
- * - On, remote engine, model loaded or every file of it cached: completion uses it; nothing is
- *   downloaded, and a download that local mode started is stopped.
- * - On, remote engine, model not fully cached: completion uses keywords; nothing is downloaded.
+ * - On, local engine, download allowed (`localSemanticDownloadAllowed !== false`): the model is
+ *   used, and downloaded (about 600 MB) if it is not cached.
+ * - On, remote engine (or local engine with `localSemanticDownloadAllowed === false`), model loaded
+ *   or every file of it cached: completion uses it; nothing is downloaded, and a download that
+ *   local mode started is stopped.
+ * - On, remote engine (or local engine with `localSemanticDownloadAllowed === false`), model not
+ *   fully cached: completion uses keywords; nothing is downloaded.
  * In remote mode `hed/suggest` asks the remote engine for semantic results in every case.
  */
 function applySemanticSettings(settings: Partial<ServerSettings>): void {
 	const mode = effectiveEngineSettings(settings).mode;
-	if (mode === 'remote') {
-		// Remote mode downloads nothing: a download that local mode started is stopped, even one in flight.
+	const downloadAllowed = mode === 'local' && settings.localSemanticDownloadAllowed !== false;
+	if (!downloadAllowed) {
+		// Remote mode, and local mode without explicit download consent, download nothing:
+		// a download that local mode started is stopped, even one in flight.
 		embeddingsManager.stopDownloads();
 	}
 	if (settings.enableSemanticSearch !== true) {
@@ -216,7 +227,7 @@ function applySemanticSettings(settings: Partial<ServerSettings>): void {
 		noteSemanticState(`[HED] Semantic search disabled, engine ${mode}`);
 		return;
 	}
-	if (mode === 'local') {
+	if (downloadAllowed) {
 		embeddingsManager.setRuntimeOptions({});
 		embeddingsManager.setEnabled(true);
 		noteSemanticState('[HED] Semantic search enabled, engine local: starting model download...');
@@ -231,14 +242,14 @@ function applySemanticSettings(settings: Partial<ServerSettings>): void {
 	if (embeddingsManager.isModelLoaded()) {
 		embeddingsManager.setEnabled(true);
 		noteSemanticState(
-			'[HED] Semantic search enabled, engine remote: completion uses the loaded model, and nothing is downloaded',
+			`[HED] Semantic search enabled, engine ${mode}: completion uses the loaded model, and nothing is downloaded`,
 		);
 		return;
 	}
 	if (embeddingsManager.isModelCacheComplete()) {
 		embeddingsManager.setEnabled(true);
 		noteSemanticState(
-			'[HED] Semantic search enabled, engine remote: completion uses the cached model, and nothing is downloaded',
+			`[HED] Semantic search enabled, engine ${mode}: completion uses the cached model, and nothing is downloaded`,
 		);
 		const starts = startsModelLoad();
 		embeddingsManager.initializeModel().then((success) => {
@@ -250,7 +261,7 @@ function applySemanticSettings(settings: Partial<ServerSettings>): void {
 	}
 	embeddingsManager.setEnabled(false);
 	noteSemanticState(
-		'[HED] Semantic search enabled, engine remote: the model is not fully cached, so completion uses keywords, and nothing is downloaded',
+		`[HED] Semantic search enabled, engine ${mode}: the model is not fully cached, so completion uses keywords, and nothing is downloaded`,
 	);
 }
 
