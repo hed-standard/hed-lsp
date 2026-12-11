@@ -1,7 +1,7 @@
 {
 	"name": "hed-lsp-client",
 	"description": "The VS Code client of HED-LSP. Not published on its own; the root package.json is the extension manifest.",
-	"version": "0.5.0",
+	"version": "0.5.1",
 	"private": true,
 	"license": "MIT",
 	"main": "./out/extension.js",

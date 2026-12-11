@@ -311,7 +311,7 @@ async function promptForSemanticSearch(context: ExtensionContext): Promise<void>
 	}
 
 	const config = workspace.getConfiguration('hed');
-	const semanticSearchEnabled = config.get<boolean>('enableSemanticSearch', false);
+	const semanticSearchEnabled = config.get<boolean>('enableSemanticSearch', true);
 
 	// If already enabled, no need to prompt
 	if (semanticSearchEnabled) {

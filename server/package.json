@@ -1,7 +1,7 @@
 {
 	"name": "hed-lsp-server",
 	"description": "HED Language Server",
-	"version": "0.5.0",
+	"version": "0.5.1",
 	"license": "MIT",
 	"main": "./out/server.js",
 	"bin": {

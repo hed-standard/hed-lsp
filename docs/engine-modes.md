@@ -91,6 +91,9 @@ The lines never contain HED strings or queries.
 
 ## Semantic search
 
+`hed.enableSemanticSearch` is on by default in the VS Code extension, and the public engine at `hedtools.org` runs with semantic search enabled.
+A language server client that sends no settings keeps `enableSemanticSearch` off (`defaultSettings.enableSemanticSearch` is `false`), so headless clients in local mode do not download the local model.
+
 | `hed.enableSemanticSearch` on | Completion | `hed/suggest` |
 |---|---|---|
 | Local mode | The local model, downloaded (about 600 MB) on first use; the extension offers the download once | The local model |
@@ -102,4 +105,4 @@ Switching to remote mode stops a download that local mode started, even a file i
 The cache counts as complete when the configuration, the tokenizer files, and the weights are all there; transformers.js writes each file under a temporary name and renames it when it is complete, so a file present is a whole file.
 A user of an earlier version who turned semantic search on and downloaded the model keeps semantic completion in remote mode.
 When the remote engine cannot answer a `hed/suggest` request, the local engine answers with keywords and the schema, without the model.
-The public engine runs with semantic search off for now and answers with keyword suggestions.
+The public engine runs with semantic search enabled and returns semantic suggestions when `semantic: true` is sent.

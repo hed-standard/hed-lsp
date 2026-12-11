@@ -33,6 +33,7 @@ import {
 	suggestRemote,
 	validateDocumentRemote,
 } from '../remoteEngine.js';
+import { defaultSettings } from '../types.js';
 import { BUNDLED, BUNDLED_WITH_LIBRARIES, type RunningDaemon, startDaemon } from './daemonHarness.js';
 
 interface Pair {
@@ -173,6 +174,14 @@ describe('engine settings', () => {
 		expect(untrusted.supported).toBe('limited');
 		expect(untrusted.restrictedConfigurations).toEqual(['hed.engine.url']);
 		expect(manifest.contributes.configuration.properties['hed.engine.url'].scope).toBe('machine');
+	});
+
+	it('enables semantic search by default in the VS Code manifest while keeping headless clients off', () => {
+		const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '..', 'package.json'), 'utf-8'));
+		const properties = manifest.contributes.configuration.properties;
+		expect(properties['hed.enableSemanticSearch'].default).toBe(true);
+		expect(properties['hed.engine.mode'].default).toBe('remote');
+		expect(defaultSettings.enableSemanticSearch).toBe(false);
 	});
 
 	it('refuses a URL that is not http or https without sending anything', async () => {
