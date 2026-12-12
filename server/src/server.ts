@@ -8,6 +8,7 @@ import {
 	type CodeAction,
 	type CodeActionParams,
 	type CompletionItem,
+	type CompletionList,
 	createConnection,
 	type Diagnostic,
 	DidChangeConfigurationNotification,
@@ -26,7 +27,7 @@ import { provideCodeActions } from './codeActions.js';
 import {
 	completionTriggerCharacters,
 	documentSchema,
-	provideCompletions,
+	provideCompletionList,
 	resolveCompletionItem,
 } from './completion.js';
 import { provideDefinition } from './definitionProvider.js';
@@ -633,7 +634,7 @@ connection.onRequest('hed/engineMode', async (): Promise<{ mode: string; url: st
  * Provide completions.
  */
 connection.onCompletion(
-	async (params: TextDocumentPositionParams, token: CancellationToken): Promise<CompletionItem[]> => {
+	async (params: TextDocumentPositionParams, token: CancellationToken): Promise<CompletionList> => {
 		connection.console.log(
 			`[HED] onCompletion called at line ${params.position.line}, char ${params.position.character}`,
 		);
@@ -641,7 +642,7 @@ connection.onCompletion(
 		const document = documents.get(params.textDocument.uri);
 		if (!document) {
 			connection.console.log('[HED] No document found for completion');
-			return [];
+			return { isIncomplete: false, items: [] };
 		}
 
 		const controller = new AbortController();
@@ -669,12 +670,14 @@ connection.onCompletion(
 						);
 					}
 				: undefined;
-			const items = await provideCompletions(document, params.position, { remoteSuggest });
-			connection.console.log(`[HED] Returning ${items.length} completion items`);
-			return items;
+			const list = await provideCompletionList(document, params.position, { remoteSuggest });
+			connection.console.log(
+				`[HED] Returning ${list.items.length} completion items${list.isIncomplete ? ' (incomplete)' : ''}`,
+			);
+			return list;
 		} catch (error) {
 			connection.console.error(`Completion error: ${error}`);
-			return [];
+			return { isIncomplete: false, items: [] };
 		} finally {
 			cancelListener.dispose();
 		}

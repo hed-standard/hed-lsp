@@ -4,7 +4,13 @@
  */
 
 import type { Schemas } from 'hed-validator';
-import { type CompletionItem, CompletionItemKind, InsertTextFormat, type Position } from 'vscode-languageserver';
+import {
+	type CompletionItem,
+	CompletionItemKind,
+	type CompletionList,
+	InsertTextFormat,
+	type Position,
+} from 'vscode-languageserver';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
 import { canExtendWith } from './codeActions.js';
 import { getContentOffset, getHedRegionAtPosition, getTagAtOffset, parseJsonForHedStrings } from './documentParser.js';
@@ -206,6 +212,22 @@ export async function provideCompletions(
 	position: Position,
 	options?: CompletionOptions,
 ): Promise<CompletionItem[]> {
+	return (await provideCompletionList(document, position, options)).items;
+}
+
+/**
+ * Provide completions as a list that tells the editor whether to ask again as the user types.
+ *
+ * A list for a partial word is marked incomplete. Its semantic matches belong to the word typed so
+ * far (`Home` means `Building`, not anything spelled like `Home`), so the editor must ask again on
+ * each keystroke instead of filtering the list it got for the first letter.
+ */
+export async function provideCompletionList(
+	document: TextDocument,
+	position: Position,
+	options?: CompletionOptions,
+): Promise<CompletionList> {
+	const empty: CompletionList = { isIncomplete: false, items: [] };
 	// Debug: log that completion was triggered
 	console.log(`[HED] Completion triggered at line ${position.line}, char ${position.character}`);
 
@@ -213,7 +235,7 @@ export async function provideCompletions(
 	const region = getRegionAtPosition(document, position);
 	if (!region) {
 		console.log('[HED] No HED region found at position');
-		return [];
+		return empty;
 	}
 
 	console.log(`[HED] Found region: ${region.jsonPath}, content: "${region.content.substring(0, 50)}..."`);
@@ -225,7 +247,7 @@ export async function provideCompletions(
 	// Check if we're inside a curly brace placeholder
 	if (isInsidePlaceholder(region.content, offset)) {
 		console.log('[HED] Inside placeholder, no completions');
-		return []; // No completions inside {column} placeholders
+		return empty; // No completions inside {column} placeholders
 	}
 
 	// Analyze the context
@@ -235,7 +257,7 @@ export async function provideCompletions(
 	// Get appropriate completions based on context
 	const items = await getCompletionsForContext(context, document, options);
 	console.log(`[HED] Returning ${items.length} completions`);
-	return items;
+	return { isIncomplete: context.type === 'partial' && Boolean(context.prefix), items };
 }
 
 /**
@@ -388,7 +410,9 @@ async function getCompletionsForContext(
 				// its term matches the same search, so only the term is offered.
 				for (const tag of matchingTags) {
 					if (!tag.shortForm.endsWith('-#')) {
-						items.push(createCompletionItem(tag, false));
+						const item = createCompletionItem(tag, false);
+						item.sortText = getSortText(tag, nameMatchPriority(tag.shortForm, context.prefix));
+						items.push(item);
 					}
 				}
 
@@ -542,8 +566,27 @@ function formatTagDocumentation(tag: HedTag): string {
  * Lower values appear first.
  */
 function getSortText(tag: HedTag, priority: number = 2): string {
-	// Priority: 1 = exact match, 2 = normal, 3 = extension suggestion
+	// For a partial word: 0 = exact name, 1 = name starts with the word, 2 = semantic match,
+	// 3 = name only contains the word, 4 = extension suggestion. Elsewhere 1 = definition, 2 = tag.
 	return `${priority}-${tag.shortForm.toLowerCase()}`;
+}
+
+/**
+ * Rank a tag whose name matched a partial word: an exact name first, then a name that starts with
+ * the word (or with it after a library prefix), both above semantic matches; a name that only
+ * contains the word ranks below them, so `Home` puts `Building` above `Head-mounted-display`.
+ */
+function nameMatchPriority(shortForm: string, prefix: string): number {
+	const word = prefix.toLowerCase();
+	const name = shortForm.toLowerCase();
+	const bare = name.slice(name.indexOf(':') + 1);
+	if (name === word || bare === word) {
+		return 0;
+	}
+	if (name.startsWith(word) || bare.startsWith(word)) {
+		return 1;
+	}
+	return 3;
 }
 
 /**
@@ -645,8 +688,8 @@ function createSemanticSuggestionFromMatch(match: SemanticMatch, fullTag: string
 		documentation: formatSemanticMatchDocumentation(match, fullTag, searchTerm),
 		insertText: fullTag,
 		insertTextFormat: InsertTextFormat.PlainText,
-		// Priority 4 = after direct matches (2) and extension suggestions (3)
-		sortText: `4-${String(100 - similarityPercent).padStart(3, '0')}-${fullTag.toLowerCase()}`,
+		// Priority 2 = after exact and starts-with names, before names that only contain the word
+		sortText: `2-${String(100 - similarityPercent).padStart(3, '0')}-${fullTag.toLowerCase()}`,
 		filterText: searchTerm,
 		labelDetails: {
 			description: `(semantic match)`,
@@ -678,7 +721,7 @@ function createRemoteSemanticSuggestion(tag: string, searchTerm: string, rank: n
 		),
 		insertText: tag,
 		insertTextFormat: InsertTextFormat.PlainText,
-		sortText: `4-${String(rank).padStart(3, '0')}-${tag.toLowerCase()}`,
+		sortText: `2-${String(rank).padStart(3, '0')}-${tag.toLowerCase()}`,
 		filterText: searchTerm,
 		labelDetails: {
 			description: '(semantic match)',
@@ -703,7 +746,7 @@ function createRemoteSemanticExtension(
 		documentation: formatExtensionDocumentation(parent, searchTerm),
 		insertText: extensionLabel,
 		insertTextFormat: InsertTextFormat.PlainText,
-		sortText: `4-${String(rank).padStart(3, '0')}-z-${extensionLabel.toLowerCase()}`,
+		sortText: `2-z-${String(rank).padStart(3, '0')}-${extensionLabel.toLowerCase()}`, // after every semantic tag
 		filterText: searchTerm,
 		labelDetails: {
 			description: '(semantic extension)',
@@ -742,7 +785,7 @@ function createExtensionSuggestion(parent: HedTag, searchTerm: string): Completi
 		documentation: formatExtensionDocumentation(parent, searchTerm),
 		insertText,
 		insertTextFormat: InsertTextFormat.PlainText,
-		sortText: getSortText(parent, 3),
+		sortText: getSortText(parent, 4),
 		filterText: searchTerm, // Allow VS Code to show this when typing the search term
 		labelDetails: {
 			description: '(extension)',
