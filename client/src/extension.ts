@@ -200,6 +200,8 @@ export function activate(context: ExtensionContext) {
 				workspace.createFileSystemWatcher('**/*_events.tsv'),
 			],
 		},
+		// The server keeps the schema files it downloads here, so later sessions load them without GitHub
+		initializationOptions: { schemaCacheDir: path.join(context.globalStorageUri.fsPath, 'schemas') },
 		// Output channel for debug messages
 		outputChannelName: 'HED Language Server',
 		middleware: {
