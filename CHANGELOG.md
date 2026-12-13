@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.4]
+
+### Fixed
+- Completion no longer ranks matches by embedding similarity alone above real tag names. For a short word nearly every tag scores alike, so `Arm` offered `Animal`, `Move` and `Sweet` first. Completion now ranks curated mappings and exact keyword matches (`arm` names `Upper-extremity`) above names that contain the word, names where the word starts a hyphenated part (`Upper-arm`) above names that only contain it (`Forearm`), and embedding-only matches last. A name the remote engine or a curated mapping suggests ranks at its suggested position.
+
+### Added
+- The hover of an unknown tag lists the first three suggested tags (`Did you mean: Upper-extremity, Forearm, Forearm-part`), from the same engine as the `TAG_INVALID` Quick Fixes.
+
 ## [0.5.3]
 
 ### Fixed

@@ -14,7 +14,7 @@ import {
 import type { TextDocument } from 'vscode-languageserver-textdocument';
 import { canExtendWith } from './codeActions.js';
 import { getContentOffset, getHedRegionAtPosition, getTagAtOffset, parseJsonForHedStrings } from './documentParser.js';
-import { embeddingsManager, type SemanticMatch } from './engine/embeddings.js';
+import { EXACT_KEYWORD_SIMILARITY, embeddingsManager, type SemanticMatch } from './engine/embeddings.js';
 import { lookupOwn } from './engine/keywordLookup.js';
 import { SchemaManager, schemaManager } from './engine/schemaManager.js';
 import { SEMANTIC_MAPPINGS } from './engine/semanticMappings.js';
@@ -419,16 +419,46 @@ async function getCompletionsForContext(
 					}
 				}
 
-				// Always run semantic search (fast with pre-loaded embeddings). Semantic matches rank below
-				// exact and starts-with names and above the other names (see `nameMatchPriority`). Each match is checked against the
-				// document's schema, as the suggestion engine checks it: written with the prefix the document
-				// gives its library, dropped when the schema lacks it, and a value child offered as its term.
-				const semanticMatches = await getSemanticSuggestions(context.prefix);
-				for (const match of semanticMatches) {
+				// Semantic matches, ranked by how far they can be trusted. A curated mapping (`arm` names
+				// `Upper-extremity`) or an exact keyword of the anchor index (`home` names `Building`) ranks
+				// below exact and starts-with names and above every other name (priority 2), and a name the
+				// search found that one of them names moves up with it. A match by embedding similarity alone
+				// ranks below the other names (priority 5): for a short word nearly every tag scores alike,
+				// so `arm` would otherwise put `Animal` and `Sweet` above `Forearm`. Each match is checked
+				// against the document's schema, as the suggestion engine checks it: written with the prefix
+				// the document gives its library, dropped when the schema lacks it, and a value child
+				// offered as its term.
+				const embeddingMatches = await getSemanticSuggestions(context.prefix);
+				const trusted = [
+					...staticMappingMatches(context.prefix),
+					...embeddingMatches.filter((m) => m.similarity >= EXACT_KEYWORD_SIMILARITY),
+				];
+				const guessed = embeddingMatches.filter((m) => m.similarity < EXACT_KEYWORD_SIMILARITY);
+				let trustedRank = 0;
+				for (const match of trusted) {
 					const fullTag = semanticSuggestion(schemas, match);
-					// Skip if already in items (direct match takes precedence)
+					if (!fullTag) {
+						continue;
+					}
+					const sortText = `2-${String(trustedRank).padStart(3, '0')}-${fullTag.toLowerCase()}`;
+					const existing = items.find((item) => item.label === fullTag);
+					if (!existing) {
+						items.push(createSemanticSuggestionFromMatch(match, fullTag, context.prefix, sortText, true));
+					} else if ((existing.sortText ?? '') > sortText) {
+						// A tier 3 or 4 name that a trusted match names: rank it as the trusted match.
+						existing.sortText = sortText;
+					} else {
+						continue;
+					}
+					trustedRank++;
+				}
+				for (const match of guessed) {
+					const fullTag = semanticSuggestion(schemas, match);
+					// Skip if already in items (a name or trusted match takes precedence)
 					if (fullTag && !items.some((item) => item.label === fullTag)) {
-						items.push(createSemanticSuggestionFromMatch(match, fullTag, context.prefix));
+						const percent = Math.round(match.similarity * 100);
+						const sortText = `5-${String(100 - percent).padStart(3, '0')}-${fullTag.toLowerCase()}`;
+						items.push(createSemanticSuggestionFromMatch(match, fullTag, context.prefix, sortText, false));
 					}
 				}
 
@@ -454,8 +484,13 @@ async function getCompletionsForContext(
 						if (!tag) {
 							continue;
 						}
-						if (!items.some((item) => item.label === tag)) {
-							items.push(createRemoteSemanticSuggestion(tag, context.prefix, rank));
+						const remoteItem = createRemoteSemanticSuggestion(tag, context.prefix, trustedRank + rank);
+						const existing = items.find((item) => item.label === tag);
+						if (!existing) {
+							items.push(remoteItem);
+						} else if ((existing.sortText ?? '') > (remoteItem.sortText ?? '')) {
+							// A tier 3 or 4 name the engine suggests: rank it as the engine does.
+							existing.sortText = remoteItem.sortText;
 						}
 						if (isSimpleWord && !isExactSchemaTag) {
 							const extensionName = context.prefix.charAt(0).toUpperCase() + context.prefix.slice(1);
@@ -583,17 +618,20 @@ function formatTagDocumentation(tag: HedTag): string {
  * Lower values appear first.
  */
 function getSortText(tag: HedTag, priority: number = 2): string {
-	// For a partial word: 0 = exact name, 1 = name starts with the word, 2 = semantic match,
-	// 3 = any other name the schema search found, 4 = extension suggestion. Elsewhere 1 = definition,
+	// For a partial word: 0 = exact name, 1 = name starts with the word, 2 = curated, exact-keyword or
+	// remote engine match, 3 = a later word of the name starts with the word, 4 = any other name the
+	// schema search found, 5 = embedding-only match, 6 = extension suggestion. Elsewhere 1 = definition,
 	// 2 = tag.
 	return `${priority}-${tag.shortForm.toLowerCase()}`;
 }
 
 /**
  * Rank a tag whose name matched a partial word: an exact name first, then a name that starts with
- * the word (or with it after a library prefix), both above semantic matches; any other name the
- * schema search found (one that contains the word, or matches it word by word) ranks below them,
- * so `car` offers `Car`, `Cart`, then `Vehicle`, then `sc:ECG-bradycardia`.
+ * the word (or with it after a library prefix), both above semantic matches; below them a name one of
+ * whose later hyphenated words starts with the word (`Upper-arm` for `arm`), then any other name the
+ * schema search found (one that contains the word, or matches it word by word). So `car` offers `Car`,
+ * `Cart`, then `Vehicle`, then `sc:ECG-bradycardia`, and `arm` offers `Upper-extremity`, then
+ * `Upper-arm`, then `Forearm`.
  */
 function nameMatchPriority(shortForm: string, prefix: string): number {
 	const word = prefix.toLowerCase();
@@ -605,7 +643,10 @@ function nameMatchPriority(shortForm: string, prefix: string): number {
 	if (name.startsWith(word) || bare.startsWith(word)) {
 		return 1;
 	}
-	return 3;
+	if (bare.split('-').some((part) => part.startsWith(word))) {
+		return 3;
+	}
+	return 4;
 }
 
 /**
@@ -661,25 +702,24 @@ function formatSemanticDocumentation(tag: HedTag, searchTerm: string): string {
 const SIMILARITY_THRESHOLD = 0.3;
 
 /**
- * Get semantic suggestions using embedding-based search.
- * Falls back to static mappings if embeddings aren't available.
+ * Get semantic suggestions using embedding-based search: exact keywords of the anchor index first, then
+ * matches by embedding similarity. Returns none when the search fails; the curated mappings
+ * (`staticMappingMatches`) are offered either way.
  */
 async function getSemanticSuggestions(query: string): Promise<SemanticMatch[]> {
-	// Try embedding-based search first
 	try {
 		const matches = await embeddingsManager.findSimilar(query, 5);
-		// Filter by similarity threshold
 		return matches.filter((m) => m.similarity >= SIMILARITY_THRESHOLD);
 	} catch (_error) {
-		console.log('[HED] Embedding search failed, falling back to static mappings');
+		console.log('[HED] Embedding search failed; offering the curated mappings only');
+		return [];
 	}
-
-	return staticMappingMatches(query);
 }
 
 /**
- * Static keyword matches from SEMANTIC_MAPPINGS, used when embedding search fails. They are not
- * checked against a schema here; the caller checks them with `semanticSuggestion`.
+ * Curated keyword matches from SEMANTIC_MAPPINGS, which completion ranks above names that only
+ * contain the word. They are not checked against a schema here; the caller checks them with
+ * `semanticSuggestion`.
  */
 export function staticMappingMatches(query: string): SemanticMatch[] {
 	const mapped = lookupOwn(SEMANTIC_MAPPINGS, query.toLowerCase());
@@ -697,18 +737,23 @@ export function staticMappingMatches(query: string): SemanticMatch[] {
 /**
  * Create a completion item from an embedding search match.
  */
-function createSemanticSuggestionFromMatch(match: SemanticMatch, fullTag: string, searchTerm: string): CompletionItem {
+function createSemanticSuggestionFromMatch(
+	match: SemanticMatch,
+	fullTag: string,
+	searchTerm: string,
+	sortText: string,
+	trusted: boolean,
+): CompletionItem {
 	const similarityPercent = Math.round(match.similarity * 100);
 
 	return {
 		label: fullTag,
 		kind: CompletionItemKind.Reference,
-		detail: `${similarityPercent}% similar to "${searchTerm}"`,
-		documentation: formatSemanticMatchDocumentation(match, fullTag, searchTerm),
+		detail: trusted ? `suggested for "${searchTerm}"` : `${similarityPercent}% similar to "${searchTerm}"`,
+		documentation: formatSemanticMatchDocumentation(match, fullTag, searchTerm, trusted),
 		insertText: fullTag,
 		insertTextFormat: InsertTextFormat.PlainText,
-		// Priority 2 = after exact and starts-with names, before names that only contain the word
-		sortText: `2-${String(100 - similarityPercent).padStart(3, '0')}-${fullTag.toLowerCase()}`,
+		sortText,
 		filterText: searchTerm,
 		labelDetails: {
 			description: `(semantic match)`,
@@ -776,13 +821,22 @@ function createRemoteSemanticExtension(
 /**
  * Format documentation for an embedding-based semantic match.
  */
-function formatSemanticMatchDocumentation(match: SemanticMatch, fullTag: string, searchTerm: string): string {
+function formatSemanticMatchDocumentation(
+	match: SemanticMatch,
+	fullTag: string,
+	searchTerm: string,
+	trusted: boolean,
+): string {
 	const lines: string[] = [];
 	const similarityPercent = Math.round(match.similarity * 100);
 
 	lines.push(`**Semantic Match: \`${fullTag}\`**`);
 	lines.push('');
-	lines.push(`The term "${searchTerm}" is similar to this HED tag (${similarityPercent}% match).`);
+	lines.push(
+		trusted
+			? `HED's keyword list suggests this tag for "${searchTerm}".`
+			: `The term "${searchTerm}" is similar to this HED tag (${similarityPercent}% match).`,
+	);
 	lines.push('');
 	lines.push(`**Path:** ${match.longForm}`);
 
@@ -804,7 +858,7 @@ function createExtensionSuggestion(parent: HedTag, searchTerm: string): Completi
 		documentation: formatExtensionDocumentation(parent, searchTerm),
 		insertText,
 		insertTextFormat: InsertTextFormat.PlainText,
-		sortText: getSortText(parent, 4),
+		sortText: getSortText(parent, 6),
 		filterText: searchTerm, // Allow VS Code to show this when typing the search term
 		labelDetails: {
 			description: '(extension)',

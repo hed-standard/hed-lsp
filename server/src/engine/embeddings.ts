@@ -37,6 +37,9 @@ let transformersEnv: { allowRemoteModels: boolean } | null = null;
 /** Aborted by `stopDownloads`, which ends every model download in flight. */
 let downloads = new AbortController();
 
+/** The similarity `findSimilar` gives a match from the exact keyword index; every other match scores below it. */
+export const EXACT_KEYWORD_SIMILARITY = 0.95;
+
 /**
  * Embedding entry for a HED tag.
  */
@@ -471,7 +474,7 @@ class EmbeddingsManager {
 					tag: entry.tag,
 					longForm: entry.longForm,
 					prefix: entry.prefix,
-					similarity: 0.95, // High similarity for exact keyword matches
+					similarity: EXACT_KEYWORD_SIMILARITY,
 				});
 			}
 		}

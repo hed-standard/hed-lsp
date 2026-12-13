@@ -128,12 +128,15 @@ Every item carries the word as its `filterText`, so the editor keeps this order:
 |--------|---------|
 | `0-` | Exact name (also after a library prefix: `Sleep-stage-N1` ranks `sc:Sleep-stage-N1`) |
 | `1-` | Name that starts with the word |
-| `2-` | Semantic match (local model, keyword index, or remote engine); `2-z-` remote "extend as" suggestions follow them |
-| `3-` | Any other name the schema search found |
-| `4-` | Extension suggestion (`Parent/Word`) |
+| `2-` | Trusted semantic match, in rank order: curated mappings (`arm` names `Upper-extremity`) and exact keywords of the anchor index (`home` names `Building`) first, then the remote engine's answers. A name the search found that one of them names moves up to its rank. `2-z-` remote "extend as" suggestions follow them |
+| `3-` | Name with a later hyphenated word that starts with the word (`Upper-arm` for `arm`) |
+| `4-` | Any other name the schema search found (`Forearm`, `Alarm-sound`) |
+| `5-` | Match by embedding similarity alone (local model) |
+| `6-` | Extension suggestion (`Parent/Word`) |
 | `9-` | No match hint |
 
-So `car` offers `Car`, `Cart`, then `Vehicle`, then `sc:ECG-bradycardia`.
+So `car` offers `Car`, `Cart`, then `Vehicle`, then `sc:ECG-bradycardia`, and `arm` offers `Upper-extremity`, `Upper-arm`, then `Forearm`.
+A match by embedding similarity alone ranks below every name: for a short word nearly every tag scores alike (with `arm`, `Animal`, `Move` and `Sweet` all score near the cap), so it is a last resort, not a first suggestion.
 Outside a partial word (after `,`, `(` or `/`), the list is complete and the editor filters it as you type: `1-` definitions, then `2-` tags.
 
 In `remote` mode without a loaded local model, completion asks the remote engine for semantic matches from the third character of a word, and not for a word that is already a tag name, so each keystroke costs at most one short remote request (500 ms timeout, cached).
