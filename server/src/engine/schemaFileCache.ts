@@ -20,10 +20,35 @@
 
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 
 /** Where hed-validator fetches the schema files it does not bundle. */
 export const SCHEMA_FILE_BASE_URL = 'https://raw.githubusercontent.com/hed-standard/hed-schemas/refs/heads/main/';
+
+/** How long the language server lets one schema file fetch take: the daemon's `schemaLoadTimeoutMs` default. */
+export const LANGUAGE_SERVER_SCHEMA_TIMEOUT_MS = 60_000;
+
+/**
+ * The directory the language server keeps schema files in: `initializationOptions.schemaCacheDir`
+ * when the client passes an absolute path there (the VS Code extension passes one under its global
+ * storage), else `.cache/hed-lsp/schemas` in the home directory, found the way `modelCacheDir` finds
+ * it (HOME, then USERPROFILE, then `os.homedir()`).
+ */
+export function languageServerSchemaCacheDir(
+	initializationOptions: unknown,
+	env: NodeJS.ProcessEnv = process.env,
+): string {
+	const requested =
+		typeof initializationOptions === 'object' && initializationOptions !== null
+			? (initializationOptions as { schemaCacheDir?: unknown }).schemaCacheDir
+			: undefined;
+	if (typeof requested === 'string' && path.isAbsolute(requested)) {
+		return requested;
+	}
+	const homeDir = env.HOME || env.USERPROFILE || os.homedir();
+	return path.join(homeDir, '.cache', 'hed-lsp', 'schemas');
+}
 
 /**
  * The path of a released schema file below the base URL: a standard release directly in

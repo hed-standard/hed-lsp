@@ -35,7 +35,7 @@ import { validateDocument } from './diagnostics.js';
 import { parseJsonForHedStrings } from './documentParser.js';
 import { embeddingsManager } from './engine/embeddings.js';
 import { lineText, setLogger } from './engine/log.js';
-import { schemaManager } from './engine/schemaManager.js';
+import { persistLanguageServerDownloads, schemaManager } from './engine/schemaManager.js';
 import { resolveSchemaOption } from './engine/schemaVersion.js';
 import { suggestBatch } from './engine/suggestionEngine.js';
 import { provideHover } from './hover.js';
@@ -373,6 +373,12 @@ connection.onInitialize((params: InitializeParams): InitializeResult => {
 
 	hasConfigurationCapability = !!(capabilities.workspace && !!capabilities.workspace.configuration);
 	hasWorkspaceFolderCapability = !!(capabilities.workspace && !!capabilities.workspace.workspaceFolders);
+
+	// Keep fetched schema files on disk, so a schema loaded in an earlier session needs no download.
+	// Only the released schema files hed-validator fetches are cached; every other request, the remote
+	// engine's included, passes through untouched.
+	const { dir } = persistLanguageServerDownloads(params.initializationOptions, (line) => connection.console.log(line));
+	connection.console.log(`[HED] Schema files are kept in ${dir}`);
 
 	const result: InitializeResult = {
 		capabilities: {
