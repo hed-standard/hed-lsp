@@ -11,10 +11,19 @@ HED-LSP provides intelligent editing support for [HED (Hierarchical Event Descri
 - **Hover** - Tag descriptions and documentation on hover
 - **Diagnostics** - Inline error messages with HED error codes
 
+The user pages are also published in [HED resources](https://www.hedtags.org/hed-resources/).
+Build it locally with `uv venv && uv pip install -r docs/requirements.txt && .venv/bin/sphinx-build -b html docs docs/_build/html`.
+
 ## Documentation Index
 
 | Document | Description |
 |----------|-------------|
+| [Installation](./installation.md) | Install, update, and uninstall the extension |
+| [Quickstart](./quickstart.md) | A five-minute walkthrough of a first sidecar |
+| [Using the extension](./user_guide.md) | Every feature by task, and the settings |
+| [Choosing an engine](./engines_and_semantic_search.md) | Public, local, or your own engine: privacy, speed, and setup |
+| [Troubleshooting and FAQ](./troubleshooting.md) | Common problems and questions |
+| [Command line and HTTP engine](./tools.md) | `hed-suggest` and the HTTP daemon |
 | [Architecture](./architecture.md) | Overall system design and component interaction |
 | [Completion System](./completion.md) | How autocomplete works, including trigger logic |
 | [Semantic Search](./semantic-search.md) | Dual-embedding architecture for intelligent suggestions |

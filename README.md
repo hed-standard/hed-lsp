@@ -4,113 +4,68 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/neuromechanist.hed-lsp)](https://marketplace.visualstudio.com/items?itemName=neuromechanist.hed-lsp)
 
-Language Server Protocol implementation for [HED (Hierarchical Event Descriptors)](https://www.hedtags.org/), providing intelligent editing support for annotating neuroimaging data in BIDS datasets.
+A VS Code extension for writing [HED (Hierarchical Event Descriptors)](https://www.hedtags.org/) annotations.
+It checks the HED in your BIDS sidecars and event files as you type, and helps you find the right tag.
+
+**Documentation:** [installation](docs/installation.md), a [quickstart](docs/quickstart.md), [using the extension](docs/user_guide.md), [choosing an engine](docs/engines_and_semantic_search.md), and [troubleshooting](docs/troubleshooting.md).
 
 ## Features
 
-### Real-time Validation
+### Catch mistakes as you type
 
-Validates HED strings against the official HED schema with inline error and warning markers.
+Invalid tags are underlined, with the reason and a link to its explanation.
 
 ![Validation Demo](images/validation.gif)
 
-### Schema-aware Autocomplete
+### Find the right tag
 
-Context-aware tag suggestions from the HED hierarchy with semantic search.
+Type part of a tag, or a plain word such as `home`, and pick from the suggestions (`Building`).
 
 ![Autocomplete Demo](images/autocomplete.gif)
 
-### Definition Tracking
+### Fix with one click
 
-Navigate from `Def/Name` references to their `Definition/Name` declarations with Go to Definition (F12).
+On an unknown tag, the Quick Fix (Ctrl+. or Cmd+.) offers **Replace with Building** or **Extend as Building/Home**, and the hover lists the top suggestions.
 
-![Definition Tracking Demo](images/definitions.gif)
+### Read about any tag
 
-### Hover Documentation
-
-View tag descriptions, full paths, and related tags on hover.
+Hover to see a tag's description, its path in HED, and its attributes.
 
 ![Hover Demo](images/hover.gif)
 
-### Semantic Search & Warnings
+### Jump to definitions
 
-Type natural language terms to find relevant HED tags. Warnings help catch deviations from HED, like tag extension.
+Press F12 on `Def/Name` to jump to its `Definition/Name`.
 
-![Semantic Search and Warnings Demo](images/semantic-warning.gif)
+![Definition Tracking Demo](images/definitions.gif)
 
-## Supported File Types
+## Install
 
-- **JSON sidecars** (`*_events.json`, `dataset_description.json`)
-- **TSV files** (`*_events.tsv`)
+- **VS Code:** search for **HED Annotation Tools** in the Extensions view (Ctrl+Shift+X or Cmd+Shift+X) and select **Install**, or install it from the [Marketplace](https://marketplace.visualstudio.com/items?itemName=neuromechanist.hed-lsp).
+- **VSCodium, Cursor, and other Open VSX editors:** install it from [Open VSX](https://open-vsx.org/extension/neuromechanist/hed-lsp).
+- **From a file:** download the `.vsix` for your platform from [GitHub Releases](https://github.com/hed-standard/hed-lsp/releases) and run `code --install-extension hed-lsp-<platform>-<version>.vsix`.
 
-## Installation
+## Get started
 
-### From VS Code Marketplace
+1. Open the folder of your BIDS dataset.
+2. Open an events sidecar, such as `task-faces_events.json`.
+3. Type in a `HED` value: problems are underlined as you type, and suggestions appear.
 
-1. Open VS Code
-2. Go to Extensions (Ctrl+Shift+X / Cmd+Shift+X)
-3. Search for "HED Language Support"
-4. Click Install
-
-### From VSIX
-
-Download the `.vsix` file from [GitHub Releases](https://github.com/hed-standard/hed-lsp/releases) and install:
-
-```bash
-code --install-extension hed-lsp-<platform>-0.5.2.vsix
-```
-
-## Configuration
-
-Configure the HED schema version in your VS Code settings:
-
-```json
-{
-  "hed.schemaVersion": "8.5.0"
-}
-```
-
-The extension automatically detects schema versions from `dataset_description.json` when present.
-
-| Setting | Default | Meaning |
-|---|---|---|
-| `hed.engine.mode` | `remote` | Where validation and suggestions run; see [Engine modes and privacy](#engine-modes-and-privacy) |
-| `hed.engine.url` | `https://hedtools.org/hed-lsp` | The engine used in `remote` mode; a user setting only |
-| `hed.schemaVersion` | `8.5.0` | The schema when there is no `HEDVersion` in `dataset_description.json` |
-| `hed.enableSemanticSearch` | `true` | Semantic search: the engine's in `remote` mode (no local download), the local model in `local` mode |
-
-### Supported Schemas
-
-- **Standard Schema**: HED 8.x (default: 8.5.0)
-- **Library Schemas**: SCORE 2.2.0, LANG 1.2.0, and MOUSE 1.0.0, added to a standard version given alone
+The HED version comes from `HEDVersion` in your `dataset_description.json`; without one, the extension uses HED 8.5.0.
+The same works in the `HED` column of events `.tsv` files.
 
 ## Engine modes and privacy
 
-The extension validates HED strings and suggests tags with a HED engine, and `hed.engine.mode` chooses which one.
+The extension checks your annotations with a HED engine, chosen by `hed.engine.mode`:
 
-- **`remote`, the default.**
-  Diagnostics and tag suggestions come from the engine at `hed.engine.url`, by default the public engine at `https://hedtools.org/hed-lsp`.
-  **In this mode the HED strings in the files you edit are sent to that server**, with the schema version they are validated against.
-  When the engine cannot answer, because it cannot be reached, does not answer within 5 seconds, is busy, asks to slow down, or does not serve the schema, the local engine answers that request instead, and the status bar says so, once per outage.
-- **`local`.**
-  Everything runs on your computer, and no HED strings leave it.
-  Schemas that are not bundled, such as 8.5.0 and the current library releases, are still downloaded from GitHub the first time they are needed; those downloads carry no HED strings.
+| | Public engine (default, `remote`) | Local engine (`local`) |
+|---|---|---|
+| Where annotations are checked | hedtools.org | Your computer |
+| Your HED strings leave your computer | **Yes**, to hedtools.org | No |
+| Suggestions by meaning | From the engine; nothing to download | After a one-time download of about 600 MB |
+| Speed while typing | 20 to 100 ms | 2 to 120 ms for most words |
 
-Hover and Go to Definition always use the local schema, in both modes.
-In `remote` mode with `hed.enableSemanticSearch` enabled, autocomplete and `TAG_INVALID` Quick Fixes also query the remote engine's `/v1/suggest` endpoint when the local embedding model is not loaded.
-
-The status bar always shows which engine is in use, while the extension is active:
-
-| Indicator | Meaning |
-|---|---|
-| A cloud icon and `HED: hedtools.org` | Remote mode; the host of the engine your HED strings are sent to. The tooltip names the full URL and links the privacy statement. |
-| A computer icon and `HED: local` | Local mode; nothing is sent. |
-| A crossed-out cloud icon and `HED: hedtools.org (local fallback)` | Remote mode, but the engine could not answer, so the local engine answered; the tooltip gives the reason. Strings still go to the engine once it answers. The indicator returns to the remote text when the engine answers a whole request again, or when the engine in use changes; a later failure shows the fallback again (one notice per outage). |
-| A question mark icon and `HED: engine unknown` | The language server did not say which engine is in use, for example while it restarts. |
-
-The indicator shows the mode the language server actually uses, so a workspace setting of `remote` that is ignored (see below) never shows as remote, and it is read again whenever the language server starts or restarts.
-Click it to open HED settings.
-
+The status bar shows which one is in use (`HED: hedtools.org` or `HED: local`).
 To keep your annotations on your computer, set:
 
 ```json
@@ -119,24 +74,10 @@ To keep your annotations on your computer, set:
 }
 ```
 
-To use your own engine, run the daemon (see [HTTP Daemon](#http-daemon)) and point the extension at it:
+A project folder can switch the engine to `local` but never to `remote`, and `hed.engine.url` comes only from your user settings, so opening a project cannot send your annotations elsewhere.
+When the public engine cannot answer, your computer checks instead, and the status bar says so.
 
-```json
-{
-  "hed.engine.url": "http://127.0.0.1:38530"
-}
-```
-
-A workspace can only lower the privacy risk.
-A workspace or folder setting may set `hed.engine.mode` to `local`, but a workspace value of `remote` is ignored: only your user setting, or the default, sends strings to an engine.
-`hed.engine.url` comes only from your user settings, so a project you open cannot send your HED strings to another server.
-In an untrusted workspace (Restricted Mode), VS Code also ignores the workspace's value of `hed.engine.url`; a workspace's `hed.engine.mode` still applies there, because it can only choose `local`.
-The language server makes its requests directly; it does not use the VS Code proxy settings, so behind a proxy that blocks direct connections the local engine answers.
-
-Semantic search (`hed.enableSemanticSearch`) depends on the mode.
-In `local` mode, the extension offers the local model download (about 600 MB) once unless `hed.enableSemanticSearch` is explicitly enabled in your settings; completion uses the local model once cached or explicitly enabled (and keywords otherwise), and `hed/suggest` uses it when `semantic: true` is requested.
-In `remote` mode (the default) nothing is ever downloaded, and switching to it stops a download that local mode started: completion uses the local model if it is already loaded or every file of it is cached, from local mode or an earlier version, and otherwise queries the remote engine's `/v1/suggest` endpoint for semantic suggestions (falling back to keywords if the engine cannot answer).
-In `remote` mode, `TAG_INVALID` Quick Fixes and tag suggestions through `hed/suggest` also ask the remote engine for semantic results; the public engine serves semantic search using the pre-computed index for 8.5.0, SCORE 2.2.0, LANG 1.2.0, and MOUSE 1.0.0.
+[Choosing an engine](docs/engines_and_semantic_search.md) covers each option, including running your own engine for a lab, and [engine modes](docs/engine-modes.md) has the details of what is sent.
 
 ### Privacy statement of the public engine
 
@@ -145,153 +86,39 @@ In `remote` mode, `TAG_INVALID` Quick Fixes and tag suggestions through `hed/sug
 > Apache keeps its standard `combined` access log for about 14 days: client IP address, time, method, path, status, bytes, referer, and user agent.
 > Request bodies are never logged.
 
-See [docs/engine-modes.md](docs/engine-modes.md) for what is sent, when the local engine answers, and what the extension logs.
+## Settings
 
-## Usage
+| Setting | Default | What it does |
+|---|---|---|
+| `hed.engine.mode` | `remote` | Where annotations are checked: `remote` or `local` |
+| `hed.engine.url` | `https://hedtools.org/hed-lsp` | The engine used in `remote` mode; a user setting only |
+| `hed.enableSemanticSearch` | `true` | Suggest tags by meaning, not only by name |
+| `hed.schemaVersion` | `8.5.0` | The HED version when the dataset names none |
+| `hed.validateOnChange` | `true` | Check while typing; when off, only on save |
 
-### Autocomplete
+All settings are in the [user guide](docs/user_guide.md#settings).
 
-- Type `/` after a tag to see child tags
-- Type `,` or `(` to see top-level tags
-- Type natural language terms (e.g., "button press") for semantic suggestions
-- After `Def/`, see definitions from the current document
+## For developers
 
-### Validation & Quick Fixes
-
-- Errors appear as red squiggles with diagnostic messages
-- Warnings appear as yellow squiggles
-- Quick Fixes on `TAG_INVALID` diagnostics offer to replace an unknown term with a matching HED tag or extend an extensible parent tag (for example, `Building` or `Building/Home` for `Home`)
-- `{column}` placeholders are automatically skipped during validation
-
-### Navigation
-
-- **Hover**: View tag documentation
-- **Go to Definition** (F12): Jump from `Def/Name` to `Definition/Name`
-
-## CLI Tool
-
-The `hed-suggest` CLI provides HED tag suggestions for external tools and scripts.
-
-### Installation
+The engine also runs as a command (`hed-suggest`) and as an HTTP daemon with a JSON API; see [Command line and HTTP engine](docs/tools.md) and the [HTTP daemon](docs/daemon.md) reference.
 
 ```bash
-cd server
-bun install
-bun run compile
-
-# Option 1: Use directly with node
-node ./out/cli.js "button press"
-
-# Option 2: Install globally
-bun link --global  # Makes hed-suggest available in PATH
-```
-
-### Usage
-
-```bash
-# Basic usage
-hed-suggest "button press"
-# Mouse-button, Press, Push, Press-foot, Push-button
-
-# Multiple queries
-hed-suggest "button" "stimulus" "response"
-
-# JSON output for programmatic use
-hed-suggest --json "button press" "visual flash"
-# {"button press": ["Mouse-button", ...], "visual flash": ["Flickering", ...]}
-
-# Limit results
-hed-suggest --top 5 "stimulus"
-
-# Use specific schema version
-hed-suggest --schema 8.3.0 "response"
-
-# Enable semantic search (requires model download on first use)
-hed-suggest --semantic "participant action"
-```
-
-### Options
-
-| Option | Description |
-|--------|-------------|
-| `-j, --json` | Output results as JSON |
-| `-s, --schema VER` | Use specific schema version (default: 8.5.0) |
-| `-n, --top N` | Return top N suggestions (default: 10) |
-| `--semantic` | Use semantic search with embeddings |
-| `-h, --help` | Show help message |
-
-## HTTP Daemon
-
-The same engine is available over HTTP, for editors, web pages, and services that cannot run a language server.
-`GET /v1/health`, `GET /v1/schemas`, `POST /v1/validate`, and `POST /v1/suggest` return JSON, with public limits and no API keys.
-
-```bash
-cd server
-bun run compile
-node out/daemon/main.js   # listens on 127.0.0.1:38530
-```
-
-A container image is built by CI for `linux/amd64`.
-See [docs/daemon.md](docs/daemon.md) for the API reference, the limits, what is logged, and how to run the image.
-
-## Development
-
-```bash
-# Clone the repository
 git clone https://github.com/hed-standard/hed-lsp.git
 cd hed-lsp
-
-# Install dependencies
 bun install
-
-# Compile
-bun run compile
-
-# Run tests
+bun run compile          # build the extension and server
 cd server && bun run test
-
-# Package extension (one VSIX for every platform)
-bunx --package @vscode/vsce vsce package --no-dependencies
-
-# Package one VSIX per platform into dist/, each with only its own ONNX Runtime binaries
-bun run package:platforms
 ```
 
-`bun run package:platforms` runs `scripts/package-vsix.sh`, which builds `dist/hed-lsp-<target>-<version>.vsix` for darwin-arm64, darwin-x64, linux-x64, linux-arm64, win32-x64, and win32-arm64, or for the targets given as arguments.
-The Marketplace serves each platform its own package; publish them with `vsce publish --packagePath dist/*.vsix`.
-Each package carries the runtime of local semantic search for its platform: transformers.js, ONNX Runtime, and sharp with its `@img` binaries, which the script fetches for each target; it then unpacks every package, checks the files, and imports them for the platform it runs on.
-Local semantic search works on darwin-arm64 (Apple silicon Macs), linux-x64, linux-arm64, win32-x64, and win32-arm64.
-On darwin-x64 (Intel Macs) it is unavailable, because ONNX Runtime 1.30 publishes no binary for it; validation, completion with keywords, and semantic suggestions from the remote engine work there.
+Press F5 in VS Code to launch an Extension Development Host.
+`bun run package:platforms` builds one `.vsix` per platform into `dist/`, each with only its own ONNX Runtime binaries.
+Suggestions by meaning on the user's computer work on darwin-arm64, linux-x64, linux-arm64, win32-x64, and win32-arm64; on darwin-x64 (Intel Macs) ONNX Runtime has no build, so validation, keyword suggestions, and the remote engine's suggestions work there.
 
-## Project Structure
-
-```
-hed-lsp/
-├── client/              # VS Code extension client
-│   └── src/
-│       └── extension.ts
-├── server/              # LSP server implementation
-│   └── src/
-│       ├── engine/          # Pure engine (no LSP imports): validation, suggestions, schema, embeddings
-│       ├── server.ts        # LSP connection and handlers
-│       ├── cli.ts           # hed-suggest CLI tool
-│       ├── daemon/          # HTTP daemon: v1 API, limits, load harness
-│       ├── remoteEngine.ts  # Remote engine client for remote mode, with local fallback
-│       ├── diagnostics.ts   # Validation to editor diagnostics
-│       ├── completion.ts    # Autocomplete provider
-│       ├── hover.ts         # Hover documentation
-│       └── definitionProvider.ts
-├── docs/                # Architecture documentation
-└── .github/             # CI/CD workflows
-```
+The [developer documentation](docs/README.md) covers the architecture, completion, semantic search, the daemon, and its deployment.
 
 ## Contributing
 
-Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
-
-### Reporting Issues
-
-Use the [issue templates](https://github.com/hed-standard/hed-lsp/issues/new/choose) for bug reports and feature requests.
+Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md), and use the [issue templates](https://github.com/hed-standard/hed-lsp/issues/new/choose) for bug reports and feature requests.
 
 ## License
 
@@ -299,7 +126,7 @@ MIT License. See [LICENSE](LICENSE) for details.
 
 ## Related Projects
 
-- [HED Resources](https://www.hed-resources.org) - HED documentation and tutorials
+- [HED Resources](https://www.hedtags.org/hed-resources) - HED documentation and tutorials
 - [hed-python](https://github.com/hed-standard/hed-python) - Python HED tools (`hedtools` on PyPI)
 - [hed-javascript](https://github.com/hed-standard/hed-javascript) - JavaScript HED validator (`hed-validator` on npm)
 - [hed-schemas](https://github.com/hed-standard/hed-schemas) - HED schema definitions
