@@ -3,6 +3,7 @@
 The VS Code extension runs the language server on the user's computer in both modes.
 The `hed.engine.mode` setting decides where validation, `TAG_INVALID` Quick Fixes, remote semantic completion, and the answers to the `hed/suggest` request are computed.
 Hover, Go to Definition, and semantic tokens always use the local schema, and direct schema completion uses the local schema as well.
+The language server loads a document's schema as soon as the document opens, in both modes, and keeps each released schema file it downloads from GitHub on disk, in the extension's global storage (`schemas/`) or, for a client that names no directory in `initializationOptions.schemaCacheDir`, in `~/.cache/hed-lsp/schemas`, so a later session loads it without the network.
 
 | Setting | Default | Meaning |
 |---|---|---|

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- The language server keeps each released schema file it downloads from GitHub on disk, in the extension's global storage, or in `~/.cache/hed-lsp/schemas` for a client that passes no `initializationOptions.schemaCacheDir`, so a schema loaded in an earlier session no longer delays the first completion of a new one, and loads during a GitHub outage. A fetch times out after 60 seconds, and a file that cannot be written is logged once and never fails the load.
+- The schema of a HED document starts loading when the document opens, in local and remote mode, instead of at the first completion.
+
 ## [0.5.4]
 
 ### Fixed
