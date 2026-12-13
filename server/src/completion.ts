@@ -436,7 +436,7 @@ async function getCompletionsForContext(
 				// engine for semantic matches without downloading the local model.
 				// The list is incomplete, so this runs on each keystroke: only from the third character, and
 				// not for a word that is already a tag name, to keep one remote call from every letter typed.
-				const isExactSchemaTag = matchingTags.some((t) => t.shortForm.toLowerCase() === context.prefix?.toLowerCase());
+				const isExactSchemaTag = matchingTags.some((t) => nameMatchPriority(t.shortForm, context.prefix ?? '') === 0);
 				if (
 					options?.remoteSuggest &&
 					!embeddingsManager.isModelLoaded() &&
@@ -584,7 +584,8 @@ function formatTagDocumentation(tag: HedTag): string {
  */
 function getSortText(tag: HedTag, priority: number = 2): string {
 	// For a partial word: 0 = exact name, 1 = name starts with the word, 2 = semantic match,
-	// 3 = name only contains the word, 4 = extension suggestion. Elsewhere 1 = definition, 2 = tag.
+	// 3 = any other name the schema search found, 4 = extension suggestion. Elsewhere 1 = definition,
+	// 2 = tag.
 	return `${priority}-${tag.shortForm.toLowerCase()}`;
 }
 
