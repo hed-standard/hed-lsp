@@ -1,5 +1,5 @@
-HED language server
-===================
+HED VS Code extension
+=====================
 
 
 .. sidebar:: Quick links
@@ -16,39 +16,40 @@ HED language server
 
    * `HED specification <https://www.hedtags.org/hed-specification>`_
 
-The HED language server brings HED annotation into the editor.
-Its VS Code extension, **HED Annotation Tools**, checks the
-`Hierarchical Event Descriptors (HED) <https://www.hedtags.org/>`_ strings
-in Brain Imaging Data Structure (BIDS) sidecars and event files as you type,
-and suggests tags by name and by meaning.
+**HED Annotation Tools** is a VS Code extension for writing
+`Hierarchical Event Descriptors (HED) <https://www.hedtags.org/>`_ annotations.
+It checks the HED in your Brain Imaging Data Structure (BIDS) sidecars and event files as you type,
+and helps you find the right tag.
 
-* **Validation**: errors and warnings from the official HED validator, inline as you type
-* **Autocomplete**: tags from the HED hierarchy, plus semantic suggestions for plain words (``home`` suggests ``Building``)
-* **Quick Fixes and hover**: replacements for an unknown tag, and tag documentation on hover
-* **Definitions**: Go to Definition from ``Def/Name`` to ``Definition/Name``
-* **Your choice of engine**: the public HED engine, a model on your own computer, or your own server
+* **Catch mistakes as you type**: invalid tags are underlined, with the reason and a fix
+* **Find the right tag**: type a tag or a plain word (``home``) and pick from the suggestions (``Building``)
+* **Fix with one click**: replace an unknown word with the tag HED suggests
+* **Read about any tag**: hover to see its description and where it sits in HED
+* **Jump to definitions**: from ``Def/Name`` to its ``Definition/Name``
 
-Install **HED Annotation Tools** from the
-`VS Code Marketplace <https://marketplace.visualstudio.com/items?itemName=neuromechanist.hed-lsp>`_
-or `Open VSX <https://open-vsx.org/extension/neuromechanist/hed-lsp>`_,
-then follow the :doc:`quickstart`.
+Get started in three steps
+--------------------------
 
-Using the HED language server
------------------------------
+1. :doc:`Install <installation>` **HED Annotation Tools** in VS Code.
+2. Open the folder of a BIDS dataset.
+3. Open an events sidecar (``*_events.json``) and start typing in a ``HED`` value.
+
+The :doc:`quickstart` walks through it with an example.
 
 .. toctree::
    :maxdepth: 1
+   :caption: User guide
 
+   Installation <installation>
    Quickstart <quickstart>
-   User guide <user_guide>
-   Engines and semantic search <engines_and_semantic_search>
+   Using the extension <user_guide>
+   Choosing an engine <engines_and_semantic_search>
+   Troubleshooting and FAQ <troubleshooting>
    Command line and HTTP engine <tools>
 
-Developer documentation
------------------------
-
 .. toctree::
    :maxdepth: 1
+   :caption: For developers
 
    Architecture <architecture>
    Completion <completion>

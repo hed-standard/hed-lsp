@@ -9,8 +9,8 @@ from pathlib import Path
 # -- Project information -----------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
 
-project = "HED language server"
-copyright = "2025, HED Standard"
+project = "HED VS Code extension"
+copyright = "2025-2026, HED Standard"
 author = "HED Standard"
 
 # The version of the extension, read from the root package.json so it never drifts.
@@ -54,7 +54,7 @@ html_theme_options = {
     "source_directory": "docs/",
 }
 
-html_title = "HED language server"
+html_title = "HED VS Code extension"
 
 # Configure sidebar to show logo, search, navigation, and quick links
 html_sidebars = {

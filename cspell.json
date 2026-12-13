@@ -68,6 +68,7 @@
 		"textblock",
 		"tmpfs",
 		"venv",
+		"USERPROFILE",
 		"vitest",
 		"vsix",
 		"vsce",

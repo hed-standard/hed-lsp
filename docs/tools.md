@@ -1,8 +1,10 @@
 # Command line and HTTP engine
 
-The engine behind the extension also runs without an editor:
+This page is for scripts and servers; the extension does not need any of it.
+
+The Hierarchical Event Descriptors (HED) engine behind the extension also runs without an editor:
 as `hed-suggest`, a command that suggests tags,
-and as an HTTP daemon that checks strings and suggests tags for other programs.
+and as a Hypertext Transfer Protocol (HTTP) daemon that checks strings and suggests tags for other programs.
 Both need [Bun](https://bun.sh) to build and Node.js 20 or later to run.
 
 ## Build
@@ -38,7 +40,7 @@ hed-suggest --json --top 3 "button press" "visual flash"
 
 | Option | What it does |
 |---|---|
-| `-j`, `--json` | Print the results as JSON, one list per query |
+| `-j`, `--json` | Print the results as JavaScript Object Notation (JSON), one list per query |
 | `-s`, `--schema VER` | The schema version (default 8.5.0) |
 | `-n`, `--top N` | The most suggestions per query (default 10) |
 | `--semantic` | Add semantic matches from the embedding model, which is downloaded on first use (about 600 MB) |
@@ -46,12 +48,12 @@ hed-suggest --json --top 3 "button press" "visual flash"
 
 ## The HTTP engine
 
-The daemon serves the same engine over HTTP, with JSON requests and answers and no API keys.
+The daemon serves the same engine over HTTP, with JSON requests and answers and no application programming interface (API) keys.
 The public instance runs at `https://hedtools.org/hed-lsp`, and it is what the extension uses by default.
 
 ```bash
 node out/daemon/main.js            # listens on http://127.0.0.1:38530
-HED_LSP_SEMANTIC=1 node out/daemon/main.js   # with semantic search
+HED_LSP_SCHEMAS=auto HED_LSP_SEMANTIC=1 node out/daemon/main.js   # every released schema, with semantic search
 ```
 
 | Endpoint | What it does |
@@ -77,5 +79,5 @@ curl -s -X POST -H 'Content-Type: application/json' \
 
 To point the extension at your own daemon, see
 [Run your own engine](engines_and_semantic_search.md#run-your-own-engine).
-The [HTTP daemon](daemon.md) reference covers every request and answer field, the limits,
+The [HTTP daemon](https://www.hedtags.org/hed-lsp/daemon.html) reference covers every request and answer field, the limits,
 what is logged, and the container image for servers.

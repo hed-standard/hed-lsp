@@ -18,9 +18,11 @@ Build it locally with `uv venv && uv pip install -r docs/requirements.txt && .ve
 
 | Document | Description |
 |----------|-------------|
-| [Quickstart](./quickstart.md) | Install the extension and annotate a first sidecar |
-| [User guide](./user_guide.md) | Every feature and setting of the extension |
-| [Engines and semantic search](./engines_and_semantic_search.md) | Remote, local, or your own engine: privacy, speed, and setup |
+| [Installation](./installation.md) | Install, update, and uninstall the extension |
+| [Quickstart](./quickstart.md) | A five-minute walkthrough of a first sidecar |
+| [Using the extension](./user_guide.md) | Every feature by task, and the settings |
+| [Choosing an engine](./engines_and_semantic_search.md) | Public, local, or your own engine: privacy, speed, and setup |
+| [Troubleshooting and FAQ](./troubleshooting.md) | Common problems and questions |
 | [Command line and HTTP engine](./tools.md) | `hed-suggest` and the HTTP daemon |
 | [Architecture](./architecture.md) | Overall system design and component interaction |
 | [Completion System](./completion.md) | How autocomplete works, including trigger logic |

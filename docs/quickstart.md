@@ -1,45 +1,30 @@
 # Quickstart
 
-This page takes you from installing the extension to your first validated annotation.
-It takes about five minutes.
+This walkthrough takes about five minutes.
+It assumes **HED Annotation Tools** is [installed](installation.md)
+and that you know what a Hierarchical Event Descriptors (HED) annotation is;
+if not, start with the [HED annotation quickstart](https://www.hedtags.org/hed-resources/HedAnnotationQuickstart.html).
 
-## Install the extension
+## 1. Open your dataset
 
-The extension is called **HED Annotation Tools**.
+Open the folder of your Brain Imaging Data Structure (BIDS) dataset with **File > Open Folder**.
 
-- **VS Code:** open the Extensions view (Ctrl+Shift+X, or Cmd+Shift+X on a Mac),
-  search for "HED Annotation Tools", and select **Install**.
-  It is also on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=neuromechanist.hed-lsp).
-- **VSCodium, Cursor, and other editors that use Open VSX:** install it from
-  [Open VSX](https://open-vsx.org/extension/neuromechanist/hed-lsp).
-- **From a file:** download the `.vsix` for your platform from
-  [GitHub Releases](https://github.com/hed-standard/hed-lsp/releases) and run
-
-  ```bash
-  code --install-extension hed-lsp-<platform>-<version>.vsix
-  ```
-
-VS Code 1.100 or later is required.
-
-## Open a dataset
-
-Open the folder of a BIDS dataset (**File > Open Folder**).
-The extension reads the HED version from the `HEDVersion` field of `dataset_description.json`,
-so it validates against the schemas your dataset names, library schemas included:
+The extension reads the HED version from `dataset_description.json`,
+so it checks your annotations against the same schemas as your dataset:
 
 ```json
 {
   "Name": "My experiment",
   "BIDSVersion": "1.10.0",
-  "HEDVersion": ["8.4.0", "sc:score_2.1.0"]
+  "HEDVersion": "8.4.0"
 }
 ```
 
-Without a `HEDVersion`, it uses the `hed.schemaVersion` setting, 8.5.0 by default.
+No `HEDVersion`? The extension uses the latest HED, 8.5.0.
 
-## Annotate a sidecar
+## 2. Open an events sidecar
 
-Open an events sidecar such as `task-faces_events.json` and start a `HED` value:
+Open a sidecar such as `task-faces_events.json`, or create one with this content:
 
 ```json
 {
@@ -52,52 +37,48 @@ Open an events sidecar such as `task-faces_events.json` and start a `HED` value:
 }
 ```
 
-As you type:
+## 3. See the problem
 
-- **Validation.** `Home` is underlined, because it is not a HED tag.
-  Hover over it to see the error and the tags HED suggests instead (`Building`).
+`Home` is underlined in red, because it is not a HED tag.
+Hover over it: the error explains why, and **Did you mean** lists the tags HED suggests, starting with `Building`.
 
-  ![Validation](../images/validation.gif)
+![Validation](https://raw.githubusercontent.com/hed-standard/hed-lsp/main/images/validation.gif)
 
-- **Autocomplete.** Type a tag name or a plain word.
-  Tag names come first; then tags that mean the same thing, marked `(semantic match)`.
-  Type `Home` and `Building` is offered first.
+## 4. Fix it
 
-  ![Autocomplete](../images/autocomplete.gif)
+Put the cursor on `Home` and press Ctrl+. (Cmd+. on a Mac), or select the light bulb. Choose:
 
-- **Quick Fixes.** Put the cursor on `Home` and press Ctrl+. (Cmd+. on a Mac)
-  for **Replace with Building** or **Extend as Building/Home**.
+- **Replace with Building**, to use the HED tag, or
+- **Extend as Building/Home**, to keep your word as a more specific kind of `Building`.
 
-- **Definitions.** Press F12 on a `Def/Name` to jump to its `Definition/Name`.
+## 5. Find tags as you type
 
-  ![Definition tracking](../images/definitions.gif)
+Start a new tag after a comma and type a few letters, or a plain word such as `button`.
+A list of tags appears: tags whose names match first, then tags with a related meaning, marked `(semantic match)`.
+Use the arrow keys and Enter to pick one.
 
-The same features work in the `HED` column of events `.tsv` files.
+![Autocomplete](https://raw.githubusercontent.com/hed-standard/hed-lsp/main/images/autocomplete.gif)
 
-## Where your annotations go
+Type `/` after a tag, such as `Item/`, to see its more specific tags.
 
-By default, the extension checks your HED strings with the public HED engine at
-[hedtools.org](https://hedtools.org/hed-lsp/v1/health).
-**The HED strings in the files you edit are sent to that server.**
-It logs no request text.
-The status bar shows which engine is in use: `HED: hedtools.org` for the public engine,
-`HED: local` when everything stays on your computer.
+## 6. Learn about a tag
 
-To keep your annotations on your computer, add this to your user settings:
+Hover over any tag, such as `Visual-presentation`, to read its description and where it sits in HED.
 
-```json
-{
-  "hed.engine.mode": "local"
-}
-```
+![Hover](https://raw.githubusercontent.com/hed-standard/hed-lsp/main/images/hover.gif)
 
-[Engines and semantic search](engines_and_semantic_search.md) explains the choices,
-including how to get the fastest suggestions.
+## That is it
 
-## Next steps
+The same works in the `HED` column of events `.tsv` files.
 
-- The [user guide](user_guide.md) covers every feature and setting.
-- [Engines and semantic search](engines_and_semantic_search.md) compares the remote and local engines
-  and shows how to set up each.
-- New to HED? Start with the [introduction to HED](https://www.hedtags.org/hed-resources/IntroductionToHed.html)
-  and the [HED annotation quickstart](https://www.hedtags.org/hed-resources/HedAnnotationQuickstart.html).
+:::{note}
+By default, your HED strings are checked by the public HED engine at hedtools.org, which logs no request text.
+The status bar shows `HED: hedtools.org`.
+To keep everything on your computer, see [Choosing an engine](engines_and_semantic_search.md).
+:::
+
+## Next
+
+- [Using the extension](user_guide.md): every feature and setting, by task.
+- [Choosing an engine](engines_and_semantic_search.md): remote or local, and how fast each is.
+- [Troubleshooting and FAQ](troubleshooting.md): when something does not work.

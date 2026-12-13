@@ -1,120 +1,92 @@
-# Engines and semantic search
+# Choosing an engine
 
-The extension checks your HED strings and suggests tags with a HED engine.
-Two settings decide how:
+**HED Annotation Tools** checks your Hierarchical Event Descriptors (HED) annotations and suggests tags with a HED engine.
+The engine can be the public one at hedtools.org (the default), one on your own computer, or one your lab runs.
+All three check annotations the same way, with the official HED validator.
+They differ in where your annotations go, what you need to download, and how suggestions by meaning work.
 
-- `hed.engine.mode` chooses **where the engine runs**: `remote`, the default, on a server;
-  or `local`, on your computer.
-- `hed.enableSemanticSearch` turns on **semantic search**, which suggests tags by meaning,
-  so a plain word such as `home` finds `Building`. It is on by default.
+## Which should I use?
 
-This page explains what each choice gives you, how fast it is, and how to set it up.
+| If you want to | Use | Setup |
+|---|---|---|
+| Start right away | The **public engine** (default) | Nothing |
+| Keep your annotations on your computer | The **local engine** | One setting, and an optional 600 MB download |
+| Share one private engine across a lab | **Your own engine** | Run it on a server, then one setting |
 
-## How tags are suggested
-
-Completion and the suggestions for an unknown tag combine three sources, from the most to the least reliable:
-
-1. **A curated keyword list.** Hand-written pairs of common words and tags,
-   such as `arm` to `Upper-extremity`, `home` to `Building`, and `nrem` to the SCORE sleep stages.
-   It is part of the extension and needs nothing else.
-2. **Tag names.** Tags whose names contain the word, such as `Upper-arm` and `Forearm` for `arm`.
-3. **An embedding model.** A language model that places words and tags by meaning
-   ([Qwen3-Embedding-0.6B](https://huggingface.co/neuromechanist/Qwen3-Embedding-0.6B-ONNX-Q8), about 600 MB).
-   It finds tags no list foresaw, such as `doorbell` to `Beep` and `Sound`, or `kitten` to `Animal`,
-   but it is the least reliable of the three: for a short word it scores many unrelated tags alike.
-   So the local model's matches rank after every tag name in completion.
-
-Semantic search is the third source.
-The model can run on the public engine, on your computer, or on a server you run.
-The [user guide](user_guide.md#autocomplete) shows the order in which completion lists the results.
-
-## The choices
-
-|  | Remote engine (default) | Local engine | Your own engine |
-|---|---|---|---|
-| Where strings are checked | The public engine at hedtools.org | Your computer | A server you run |
-| Your HED strings leave your computer | Yes, to hedtools.org | No | Only to your server |
-| Semantic search | The engine's model; nothing to download | The model on your computer, after a one-time download of about 600 MB | Your server's model |
-| Works offline | No; when the engine cannot answer, the local engine does | Yes, once schemas and the model are downloaded | If the server is reachable |
-| Setup | None | One setting and the download | Run the daemon, then one setting |
-
-When the remote engine cannot answer (no network, a timeout, or a busy server),
-the local engine answers that request instead, and the status bar says so once.
-So remote mode keeps working offline, with keyword suggestions instead of semantic ones.
+Most people can keep the default.
+Choose the local engine if your annotations should not leave your computer,
+for example before a dataset is public.
 
 ## Speed
 
-Measured on one Apple silicon laptop with the extension's language server, for single words.
-Remote times depend on your connection to the engine.
+Suggestions keep up with typing in every setup.
+Measured on an Apple silicon laptop, for a suggestion while typing a word:
 
-| Setup | Typical time for a completion | Notes |
+| Setup | Typical time | Good to know |
 |---|---|---|
-| Remote engine | 20 to 100 ms | One request per keystroke, from the third letter of a word, with a 500 ms limit; repeated words are cached. |
-| Local model | 2 to 120 ms for most words; 300 to 900 ms for a word the model has not seen | No network. The model loads in about 4 seconds when the language server starts. |
-| Curated list and tag names only | under 10 ms | No model and no network. |
+| Public engine | 20 to 100 ms | Depends on your connection; repeated words are remembered. |
+| Local engine with the model | 2 to 120 ms for most words, up to about 900 ms for some | No network needed. The model takes about 4 seconds to load when VS Code starts. |
+| Without suggestions by meaning | under 10 ms | Tag names and a built-in keyword list only. |
 
-Both are fast enough to keep up with typing.
-The remote engine is usually as fast as the local model, and its answer does not depend on your computer,
-so for speed alone the default is a good choice.
-The local model is the choice when your annotations must stay on your computer, or when you work offline.
+The public engine is about as fast as the local model,
+so choose between them for privacy, not for speed.
 
-The slowest moment is usually the first check of a session in a dataset whose schema is not bundled,
-such as 8.5.0 or a current library schema:
-the language server downloads it from GitHub when it first needs it after starting,
-which can take several seconds on a slow connection.
+:::{tip}
+The slowest moment is usually the **first check after VS Code starts**, in a dataset that uses HED 8.5.0 or a current library schema.
+These newer schemas are downloaded from GitHub each time the extension starts, which can take several seconds on a slow connection.
+Later checks in the same session are fast.
+:::
 
-## Set it up
+## Use the public engine (default)
 
-### Use the public engine (the default)
-
-Nothing to do.
-Validation and semantic suggestions come from hedtools.org, and nothing is downloaded to your computer.
+There is nothing to set up.
 The status bar shows `HED: hedtools.org`.
 
-The engine logs no request text.
-The web server in front of it keeps a standard access log (Internet Protocol (IP) address, time, and path, never the request body) for about 14 days;
-see the [privacy statement](https://github.com/hed-standard/hed-lsp#privacy-statement-of-the-public-engine).
+Your HED strings are sent to hedtools.org to be checked.
+The engine logs no request text;
+the web server in front of it keeps a standard access log (Internet Protocol (IP) address, time, and path) for about 14 days.
+See the [privacy statement](https://github.com/hed-standard/hed-lsp#privacy-statement-of-the-public-engine).
 
-### Keep everything on your computer
+## Use the local engine
 
-Set the engine to local in your user settings (**File > Preferences > Settings**, search for `hed.engine.mode`),
-or in `settings.json`:
+1. Open **File > Preferences > Settings** (Ctrl+, or Cmd+, on a Mac) and search for `hed.engine.mode`.
+2. Set it to **local**.
+   The status bar now shows `HED: local`, and nothing is sent anywhere.
+3. The extension offers to download the model for suggestions by meaning (about 600 MB).
+   Select **Enable**.
+   The status bar shows the download, and suggestions by meaning start once it is loaded.
+   Select **Not Now** to skip it: you still get suggestions from tag names and the keyword list.
+
+Or add this to your `settings.json`, which also starts the download without asking:
 
 ```json
 {
-  "hed.engine.mode": "local"
+  "hed.engine.mode": "local",
+  "hed.enableSemanticSearch": true
 }
 ```
 
-The status bar shows `HED: local`.
-The first time, the extension offers to download the semantic search model (about 600 MB).
-Select **Enable** to download it; the status bar shows its progress, and semantic suggestions start when it is loaded.
-Without the model, local mode suggests tags from the curated list and tag names.
+:::{note}
+Suggestions by meaning on your computer work on Apple silicon Macs, Windows, and Linux, but not on Intel Macs.
+On an Intel Mac, use the public engine for them.
+:::
 
-To download the model without the prompt, also set `"hed.enableSemanticSearch": true` in your user settings:
-the extension downloads the model only when semantic search is turned on explicitly, never because of the default.
+## Use the local model with the public engine
 
-The model is cached in `~/.cache/huggingface/hub/neuromechanist/Qwen3-Embedding-0.6B-ONNX-Q8`.
-Local semantic search runs on Apple silicon Macs, Linux (x64 and Arm), and Windows (x64 and Arm).
-It is not available on Intel Macs, where the model's runtime has no build;
-there, use the remote engine for semantic suggestions.
+If the model is on your computer, the extension uses it for suggestions while you type, even with the public engine,
+so typing needs no network request; checking and Quick Fixes still use the public engine.
+This helps on a slow or unreliable connection.
 
-### Remote validation with local semantic suggestions
+1. Download the model once in local mode, as above.
+2. Set `hed.engine.mode` back to **remote**.
 
-In remote mode, completion uses the local model whenever it is already on your computer,
-and asks the remote engine only when it is not.
-To get semantic completion without a request per word:
-download the model once in local mode (above), then set `hed.engine.mode` back to `remote`.
-Validation, Quick Fixes, and hover suggestions still come from the remote engine.
-Remote mode never downloads the model itself, and switching to remote stops a download in progress.
+To go back, delete the model's folder (see [Uninstall](installation.md#uninstall))
+and run **Developer: Reload Window** from the Command Palette.
 
-To go back to the engine's suggestions, delete the model folder above and reload the VS Code window (**Developer: Reload Window**).
+## Run your own engine
 
-### Run your own engine
-
-A lab or a team can run the same engine on its own server, or on a laptop,
-and keep annotations inside its network.
-The engine is an HTTP daemon in this repository:
+A lab can run the engine on its own server and keep annotations inside its network.
+It needs [Bun](https://bun.sh) and Node.js 20 or later:
 
 ```bash
 git clone https://github.com/hed-standard/hed-lsp.git
@@ -122,11 +94,14 @@ cd hed-lsp
 bun install
 bun run compile
 cd server
-HED_LSP_SEMANTIC=1 node out/daemon/main.js
+HED_LSP_SCHEMAS=auto HED_LSP_SEMANTIC=1 node out/daemon/main.js
 ```
 
 It listens on `http://127.0.0.1:38530`.
-With `HED_LSP_SEMANTIC=1` it downloads the model on its first start and serves semantic search once it is loaded.
+`HED_LSP_SCHEMAS=auto` serves every released HED schema, as the public engine does,
+and `HED_LSP_SEMANTIC=1` turns on suggestions by meaning.
+The first start needs the network, to download the schemas and the model.
+
 Then point the extension at it in your **user** settings:
 
 ```json
@@ -136,11 +111,10 @@ Then point the extension at it in your **user** settings:
 }
 ```
 
-The status bar shows the engine's host.
-A container image, `ghcr.io/hed-standard/hed-lsp-daemon`, is published for servers;
-see the [HTTP daemon](daemon.md) for its settings, limits, and how to run the image behind a proxy.
+For a server, use the container image `ghcr.io/hed-standard/hed-lsp-daemon`;
+the [HTTP daemon](https://www.hedtags.org/hed-lsp/daemon.html) guide covers its settings and how to run it behind a proxy.
 
-### Turn semantic search off
+## Turn off suggestions by meaning
 
 ```json
 {
@@ -148,19 +122,38 @@ see the [HTTP daemon](daemon.md) for its settings, limits, and how to run the im
 }
 ```
 
-Completion and Quick Fixes then suggest tags from the curated list and tag names only,
-in either mode, and nothing is downloaded.
+Suggestions then come from tag names and the keyword list only, and nothing is downloaded.
 
-## Privacy
+## Working offline
 
-- In remote mode, the HED strings of the files you edit are sent to `hed.engine.url`,
-  with the schema version they are checked against.
-- `hed.engine.url` is read only from your user settings,
-  and a workspace can choose `local` but not `remote`,
-  so a project you open cannot send your annotations elsewhere.
-- In local mode, no HED strings leave your computer.
-  Schemas that are not bundled are still downloaded from GitHub, and the model from Hugging Face;
-  those downloads carry no HED strings.
+Without a network, the extension checks your annotations on your computer, in either mode,
+and the status bar shows `(local fallback)` in remote mode.
+Only the schemas included with the extension are available offline: HED 8.4.0 and older, SCORE 2.1.0, and LANG 1.1.0.
+A dataset without a `HEDVersion` is checked with 8.4.0 instead of 8.5.0;
+a dataset that names a newer schema, such as `["8.5.0", "sc:score_2.2.0"]`, cannot be checked until you are online.
 
-[Engine modes and privacy](engine-modes.md) gives the details: what each request contains,
-when the local engine answers instead, and what the public engine logs.
+## Where suggestions come from
+
+Suggestions combine three sources, from the most to the least reliable:
+
+1. **A keyword list** that pairs common words with tags:
+   `arm` with `Upper-extremity`, `home` with `Building`, `nrem` with the sleep stages of the
+   SCORE library schema (Standardized Computer-based Organized Reporting of EEG).
+2. **Tag names** that contain the word: `Upper-arm` and `Forearm` for `arm`.
+3. **A language model** that matches by meaning
+   ([Qwen3-Embedding-0.6B](https://huggingface.co/neuromechanist/Qwen3-Embedding-0.6B-ONNX-Q8)):
+   `doorbell` finds `Beep` and `Sound`, `kitten` finds `Animal`.
+   It finds what no list foresaw, but it also suggests unrelated tags for some words,
+   so the local model's matches are listed last.
+
+With the public engine and no local model, the engine ranks its own answers, so a suggested tag can come before a tag that only contains your word.
+
+## Privacy in short
+
+- **Public engine or your own:** the HED strings of the files you edit are sent to that engine, with their HED version.
+- **Local engine:** no HED strings leave your computer.
+  The newer schemas still come from GitHub, and the model from Hugging Face, without any of your annotations.
+- **Opening someone else's project** cannot send your annotations elsewhere:
+  a project can switch to `local` but not to `remote`, and the engine address comes only from your own settings.
+
+[Engine modes and privacy](https://www.hedtags.org/hed-lsp/engine-modes.html) has the details for developers.
