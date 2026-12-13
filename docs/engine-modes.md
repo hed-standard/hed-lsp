@@ -36,7 +36,7 @@ Nothing else is sent: no file names, paths, or other content of the document.
 The schema spec is the one the local engine would use for the document: the `HEDVersion` of the nearest `dataset_description.json`, or `hed.schemaVersion`, with the library schemas added to a standard version given alone, as the local engine adds them.
 For the default settings that is `8.5.0,sc:score_2.2.0,la:lang_1.2.0,mo:mouse_1.0.0`, which the public engine serves.
 
-What the public engine keeps is in its privacy statement, in the [README](../README.md#privacy-statement-of-the-public-engine) and in the [hedtools runbook](./deployment-hedtools.md#the-privacy-statement).
+What the public engine keeps is in its privacy statement, in the [README](https://github.com/hed-standard/hed-lsp#privacy-statement-of-the-public-engine) and in the [hedtools runbook](./deployment-hedtools.md#the-privacy-statement).
 
 ## When the local engine answers
 
