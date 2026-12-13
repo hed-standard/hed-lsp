@@ -85,10 +85,26 @@ function findDefinitionsInDocument(document: TextDocument): Map<string, Definiti
 	return definitions;
 }
 
+/** How many suggested tags the hover of an unknown tag lists. */
+export const UNKNOWN_TAG_SUGGESTIONS = 3;
+
+export interface HoverOptions {
+	/**
+	 * Suggested HED tags for an unknown tag, best first, from the engine that answers the document's
+	 * Quick Fixes. The hover of an unknown tag lists the first `UNKNOWN_TAG_SUGGESTIONS`. It resolves to
+	 * no tags, never rejects, when the engine cannot answer.
+	 */
+	suggest?: (tag: string) => Promise<string[]>;
+}
+
 /**
  * Provide hover information for a position in a document.
  */
-export async function provideHover(document: TextDocument, position: Position): Promise<Hover | null> {
+export async function provideHover(
+	document: TextDocument,
+	position: Position,
+	options: HoverOptions = {},
+): Promise<Hover | null> {
 	// Check if we're inside a HED string (works for both JSON and TSV)
 	const region = getRegionAtPosition(document, position);
 	if (!region) {
@@ -146,7 +162,8 @@ export async function provideHover(document: TextDocument, position: Position): 
 	// Look up the tag in the schema
 	const tag = await schemaManager.findTag(shortForm);
 	if (!tag) {
-		return createUnknownTagHover(tagPath);
+		const suggested = options.suggest ? await options.suggest(shortForm) : [];
+		return createUnknownTagHover(tagPath, suggested.slice(0, UNKNOWN_TAG_SUGGESTIONS));
 	}
 
 	return createTagHover(tag);
@@ -289,9 +306,11 @@ function createDefinitionDeclarationHover(definition: DefinitionLocation): Hover
 }
 
 /**
- * Create hover for an unknown tag.
+ * Create hover for an unknown tag, listing `suggested` tags first when there are any.
  */
-function createUnknownTagHover(tagPath: string): Hover {
+function createUnknownTagHover(tagPath: string, suggested: string[]): Hover {
+	const didYouMean =
+		suggested.length > 0 ? [`**Did you mean:** ${suggested.map((tag) => `\`${tag}\``).join(', ')}`, ''] : [];
 	const markdown: MarkupContent = {
 		kind: MarkupKind.Markdown,
 		value: [
@@ -299,6 +318,7 @@ function createUnknownTagHover(tagPath: string): Hover {
 			'',
 			'This tag was not found in the HED schema.',
 			'',
+			...didYouMean,
 			'Possible reasons:',
 			'- Typo in the tag name',
 			'- Tag from a library schema not currently loaded',

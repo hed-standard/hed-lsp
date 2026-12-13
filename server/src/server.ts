@@ -685,6 +685,57 @@ connection.onCompletion(
 );
 
 /**
+ * The suggestion engine for a document's invalid tags, shared by `TAG_INVALID` Quick Fixes and the
+ * hover of an unknown tag (`what` names which in the log): the remote engine when one is configured (the local keyword and schema
+ * steps when it cannot answer), else the local engine, semantic only when the model is already loaded.
+ * Also returns the document's loaded schemas, or undefined when they cannot be loaded.
+ */
+async function documentSuggester(
+	document: TextDocument,
+	what: string,
+	options?: { timeoutMs?: number },
+): Promise<{
+	suggest: (tag: string) => Promise<string[]>;
+	schemas: Awaited<ReturnType<typeof documentSchema>>['schemas'] | undefined;
+}> {
+	const settings = await getDocumentSettings(document.uri);
+	const engine = engineFor(settings);
+	const spec = await documentSchemaSpec(document.uri, settings.schemaVersion);
+	const semantic = settings.enableSemanticSearch === true;
+	// Resolve the document's local schema once with cached-failure backoff, respecting dataset_description.json.
+	// Never fail the whole Quick Fix request if an unbundled local schema cannot be fetched offline.
+	let resolvedSchemas: Awaited<ReturnType<typeof documentSchema>>['schemas'] | undefined;
+	let localSchema = spec;
+	try {
+		const resolved = await documentSchema(document.uri);
+		resolvedSchemas = resolved.schemas;
+		localSchema = resolved.version ?? (await schemaManager.schemaVersionUsed());
+	} catch {
+		resolvedSchemas = undefined;
+	}
+
+	const suggest = async (tag: string): Promise<string[]> => {
+		if (engine) {
+			const remote = await suggestSingleRemote(engine, tag, spec, 5, semantic, what, options);
+			if (remote !== undefined) {
+				return remote;
+			}
+			const local = await suggestBatch([tag], { schema: localSchema, top: 5, semantic: false });
+			return local[tag] ?? [];
+		}
+		const local = await suggestBatch([tag], {
+			schema: localSchema,
+			top: 5,
+			// Never start an unexpected local model download from a Quick Fix.
+			semantic: semantic && embeddingsManager.isModelLoaded(),
+		});
+		return local[tag] ?? [];
+	};
+
+	return { suggest, schemas: resolvedSchemas };
+}
+
+/**
  * Provide Quick Fixes for TAG_INVALID diagnostics.
  */
 connection.onCodeAction(async (params: CodeActionParams): Promise<CodeAction[]> => {
@@ -697,44 +748,8 @@ connection.onCodeAction(async (params: CodeActionParams): Promise<CodeAction[]> 
 	}
 
 	try {
-		const settings = await getDocumentSettings(document.uri);
-		const engine = engineFor(settings);
-		const spec = await documentSchemaSpec(document.uri, settings.schemaVersion);
-		const semantic = settings.enableSemanticSearch === true;
-		// Resolve the document's local schema once with cached-failure backoff, respecting dataset_description.json.
-		// Never fail the whole Quick Fix request if an unbundled local schema cannot be fetched offline.
-		let resolvedSchemas: Awaited<ReturnType<typeof documentSchema>>['schemas'] | undefined;
-		let localSchema = spec;
-		try {
-			const resolved = await documentSchema(document.uri);
-			resolvedSchemas = resolved.schemas;
-			localSchema = resolved.version ?? (await schemaManager.schemaVersionUsed());
-		} catch {
-			resolvedSchemas = undefined;
-		}
-
-		const suggest = async (tag: string): Promise<string[]> => {
-			if (engine) {
-				const remote = await suggestSingleRemote(engine, tag, spec, 5, semantic, 'quick fixes');
-				if (remote !== undefined) {
-					return remote;
-				}
-				const local = await suggestBatch([tag], { schema: localSchema, top: 5, semantic: false });
-				return local[tag] ?? [];
-			}
-			const local = await suggestBatch([tag], {
-				schema: localSchema,
-				top: 5,
-				// Never start an unexpected local model download from a Quick Fix.
-				semantic: semantic && embeddingsManager.isModelLoaded(),
-			});
-			return local[tag] ?? [];
-		};
-
-		return await provideCodeActions(document, params.context.diagnostics, {
-			suggest,
-			schemas: resolvedSchemas,
-		});
+		const { suggest, schemas } = await documentSuggester(document, 'quick fixes');
+		return await provideCodeActions(document, params.context.diagnostics, { suggest, schemas });
 	} catch (error) {
 		connection.console.error(`Code action error: ${error}`);
 		return [];
@@ -763,7 +778,19 @@ connection.onHover(async (params: TextDocumentPositionParams): Promise<Hover | n
 	}
 
 	try {
-		return await provideHover(document, params.position);
+		const suggest = async (tag: string): Promise<string[]> => {
+			try {
+				// A hover waits for its answer, so the remote engine gets the completion deadline.
+				const { suggest: engineSuggest } = await documentSuggester(document, 'hover', {
+					timeoutMs: REMOTE_COMPLETION_TIMEOUT_MS,
+				});
+				return await engineSuggest(tag);
+			} catch (error) {
+				connection.console.error(`Hover suggestion error: ${error}`);
+				return [];
+			}
+		};
+		return await provideHover(document, params.position, { suggest });
 	} catch (error) {
 		connection.console.error(`Hover error: ${error}`);
 		return null;
