@@ -1,5 +1,5 @@
 /**
- * Tests for 0.5.2 remote semantic completion, TAG_INVALID Quick Fixes, RemoteSuggestCache,
+ * Tests for remote semantic completion (added in 0.5.2), TAG_INVALID Quick Fixes, RemoteSuggestCache,
  * embedding setting discoverability, and status bar settings filter.
  *
  * Integration tests spawn the compiled language server over JSON-RPC on stdio with an empty HOME
@@ -16,7 +16,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
 	type CodeAction,
 	CodeActionKind,
-	type CompletionItem,
+	type CompletionList,
 	type Diagnostic,
 	DiagnosticSeverity,
 } from 'vscode-languageserver';
@@ -139,15 +139,18 @@ async function stopLspSession(session: LspSession): Promise<void> {
 	}
 }
 
-describe('0.5.2 manifest, version, and settings discoverability', () => {
-	it('bumps root, client, and server package.json versions to 0.5.2', () => {
+describe('manifest, version, and settings discoverability', () => {
+	it('keeps root, client, and server package.json at the newest CHANGELOG release', () => {
 		const rootPkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf-8'));
 		const clientPkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'client', 'package.json'), 'utf-8'));
 		const serverPkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'server', 'package.json'), 'utf-8'));
+		const changelog = fs.readFileSync(path.join(repoRoot, 'CHANGELOG.md'), 'utf-8');
+		const newestRelease = /^## \[(\d+\.\d+\.\d+)\]/m.exec(changelog)?.[1];
 
-		expect(rootPkg.version).toBe('0.5.2');
-		expect(clientPkg.version).toBe('0.5.2');
-		expect(serverPkg.version).toBe('0.5.2');
+		expect(newestRelease).toBeDefined();
+		expect(rootPkg.version).toBe(newestRelease);
+		expect(clientPkg.version).toBe(newestRelease);
+		expect(serverPkg.version).toBe(newestRelease);
 	});
 
 	it('includes "embedding" in hed.enableSemanticSearch description for VS Code Settings search', () => {
@@ -434,12 +437,18 @@ describe('LSP transport: remote semantic completion and TAG_INVALID Quick Fixes'
 			const homeEnd = homeStart + 'Home'.length;
 
 			// 1. Completion in remote mode with enableSemanticSearch: true calls /v1/suggest and returns Building.
-			const completionItems = (await session.connection.sendRequest('textDocument/completion', {
+			const completion = (await session.connection.sendRequest('textDocument/completion', {
 				textDocument: { uri },
 				position: { line: 2, character: homeEnd },
-			})) as CompletionItem[];
+			})) as CompletionList;
+			const completionItems = completion.items;
 
 			expect(completionItems.map((item) => item.label)).toContain('Building');
+			// The list for a partial word is incomplete, so the editor asks again as the word grows,
+			// and the semantic match ranks above names that only contain the word.
+			expect(completion.isIncomplete).toBe(true);
+			const ranked = [...completionItems].sort((a, b) => (a.sortText ?? '').localeCompare(b.sortText ?? ''));
+			expect(ranked[0]?.label).toBe('Building');
 			expect(suggestServer.requests).toHaveLength(1);
 			expect(suggestServer.requests[0].body).toMatchObject({
 				queries: ['Home'],
@@ -626,10 +635,10 @@ describe('LSP transport: remote semantic completion and TAG_INVALID Quick Fixes'
 			const slowItems = (await session.connection.sendRequest('textDocument/completion', {
 				textDocument: { uri },
 				position: { line: 2, character: end },
-			})) as CompletionItem[];
+			})) as CompletionList;
 			const elapsed = performance.now() - started;
 			expect(elapsed).toBeLessThan(2000);
-			expect(Array.isArray(slowItems)).toBe(true);
+			expect(Array.isArray(slowItems.items)).toBe(true);
 
 			// Unreachable remote: codeAction falls back cleanly to real local keyword/schema suggestions.
 			session.connection.sendNotification('workspace/didChangeConfiguration', {
@@ -710,11 +719,11 @@ describe('LSP transport: remote semantic completion and TAG_INVALID Quick Fixes'
 			const start = text.split('\n')[2].indexOf('click');
 			const end = start + 'click'.length;
 
-			const completionItems = (await session.connection.sendRequest('textDocument/completion', {
+			const completion = (await session.connection.sendRequest('textDocument/completion', {
 				textDocument: { uri },
 				position: { line: 2, character: end },
-			})) as CompletionItem[];
-			expect(completionItems.length).toBeGreaterThan(0);
+			})) as CompletionList;
+			expect(completion.items.length).toBeGreaterThan(0);
 
 			const diagnostic: Diagnostic = {
 				severity: DiagnosticSeverity.Error,
