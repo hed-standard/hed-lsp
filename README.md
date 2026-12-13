@@ -6,6 +6,8 @@
 
 Language Server Protocol implementation for [HED (Hierarchical Event Descriptors)](https://www.hedtags.org/), providing intelligent editing support for annotating neuroimaging data in BIDS datasets.
 
+**Documentation:** [www.hedtags.org/hed-lsp](https://www.hedtags.org/hed-lsp/), with a [quickstart](https://www.hedtags.org/hed-lsp/quickstart.html), the [user guide](https://www.hedtags.org/hed-lsp/user_guide.html), and [engines and semantic search](https://www.hedtags.org/hed-lsp/engines_and_semantic_search.html) (remote or local, and how to get the fastest suggestions).
+
 ## Features
 
 ### Real-time Validation
@@ -57,7 +59,7 @@ Type natural language terms to find relevant HED tags. Warnings help catch devia
 Download the `.vsix` file from [GitHub Releases](https://github.com/hed-standard/hed-lsp/releases) and install:
 
 ```bash
-code --install-extension hed-lsp-<platform>-0.5.2.vsix
+code --install-extension hed-lsp-<platform>-<version>.vsix
 ```
 
 ## Configuration
@@ -96,8 +98,8 @@ The extension validates HED strings and suggests tags with a HED engine, and `he
   Everything runs on your computer, and no HED strings leave it.
   Schemas that are not bundled, such as 8.5.0 and the current library releases, are still downloaded from GitHub the first time they are needed; those downloads carry no HED strings.
 
-Hover and Go to Definition always use the local schema, in both modes.
-In `remote` mode with `hed.enableSemanticSearch` enabled, autocomplete and `TAG_INVALID` Quick Fixes also query the remote engine's `/v1/suggest` endpoint when the local embedding model is not loaded.
+Hover and Go to Definition always use the local schema, in both modes; the suggestions that the hover of an unknown tag lists come from the same engine as the Quick Fixes.
+In `remote` mode with `hed.enableSemanticSearch` enabled, `TAG_INVALID` Quick Fixes and those hover suggestions query the remote engine's `/v1/suggest` endpoint, and autocomplete does too when the local embedding model is not loaded.
 
 The status bar always shows which engine is in use, while the extension is active:
 
@@ -281,7 +283,7 @@ hed-lsp/
 │       ├── completion.ts    # Autocomplete provider
 │       ├── hover.ts         # Hover documentation
 │       └── definitionProvider.ts
-├── docs/                # Architecture documentation
+├── docs/                # Documentation site (Sphinx): user guide and architecture
 └── .github/             # CI/CD workflows
 ```
 
@@ -299,7 +301,7 @@ MIT License. See [LICENSE](LICENSE) for details.
 
 ## Related Projects
 
-- [HED Resources](https://www.hed-resources.org) - HED documentation and tutorials
+- [HED Resources](https://www.hedtags.org/hed-resources) - HED documentation and tutorials
 - [hed-python](https://github.com/hed-standard/hed-python) - Python HED tools (`hedtools` on PyPI)
 - [hed-javascript](https://github.com/hed-standard/hed-javascript) - JavaScript HED validator (`hed-validator` on npm)
 - [hed-schemas](https://github.com/hed-standard/hed-schemas) - HED schema definitions
