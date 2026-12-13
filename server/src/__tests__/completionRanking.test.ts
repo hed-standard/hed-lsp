@@ -1,8 +1,8 @@
 /**
  * Completion for a partial word asks the editor to query again on each keystroke, and ranks an
- * exact or starts-with name first, then semantic matches, then names that only contain the word.
- * The semantic matches come from the exact keyword index (`home` names `Building`), which needs no
- * embedding model, so these run in CI. No mocks.
+ * exact or starts-with name first, then semantic matches, then the other names the schema search
+ * found. The semantic matches come from the exact keyword index (`home` names `Building`, `car`
+ * names `Vehicle`), which needs no embedding model, so these run in CI. No mocks.
  */
 
 import * as fs from 'node:fs';
@@ -67,30 +67,46 @@ describe('completion list for a partial word', () => {
 });
 
 describe('completion ranking for a partial word', () => {
+	it('ranks exact, starts-with, semantic, then other names', async () => {
+		const order = ranked((await complete('Sensory-event, car')).items);
+		const at = (label: string) => {
+			const index = order.indexOf(label);
+			expect(index, `${label} offered`).toBeGreaterThanOrEqual(0);
+			return index;
+		};
+
+		expect(at('Car')).toBe(0);
+		expect(at('Cart')).toBeLessThan(at('Vehicle'));
+		expect(at('Vehicle')).toBeLessThan(at('sc:ECG-bradycardia'));
+	});
+
+	it('puts a semantic match above names that only contain the word', async () => {
+		const order = ranked((await complete('Sensory-event, button')).items);
+
+		expect(order.indexOf('Press')).toBeGreaterThanOrEqual(0);
+		expect(order.indexOf('Mouse-button')).toBeGreaterThan(order.indexOf('Press'));
+		expect(order.indexOf('Push-button')).toBeGreaterThan(order.indexOf('Press'));
+	});
+
 	it('puts the semantic match first when no name starts with the word', async () => {
-		const list = await complete('Sensory-event, Home');
-
-		expect(ranked(list.items)[0]).toBe('Building');
-		// The semantic match survives the editor's own filter on the word typed.
-		expect(list.items.find((item) => item.label === 'Building')?.filterText).toBe('Home');
+		expect(ranked((await complete('Sensory-event, Home')).items)[0]).toBe('Building');
 	});
 
-	it('puts names that start with the word above names that only contain it', async () => {
-		const order = ranked((await complete('Sensory-event, gree')).items);
-
-		expect(order.indexOf('Green')).toBeGreaterThanOrEqual(0);
-		expect(order.indexOf('DarkGreen')).toBeGreaterThan(order.indexOf('Green'));
-		expect(order.indexOf('DarkGreen')).toBeGreaterThan(order.indexOf('GreenYellow'));
+	it('ranks a library tag by its name after the prefix', async () => {
+		expect(ranked((await complete('Sensory-event, Sleep-stage-N1')).items)[0]).toBe('sc:Sleep-stage-N1');
+		const run = ranked((await complete('Sensory-event, run')).items);
+		expect(run.indexOf('sc:Runs-of-rapid-spikes')).toBeGreaterThanOrEqual(0);
+		expect(run.indexOf('sc:Runs-of-rapid-spikes')).toBeLessThan(run.indexOf('Time-block'));
 	});
 
-	it('puts an exact name first', async () => {
-		expect(ranked((await complete('Sensory-event, Green')).items)[0]).toBe('Green');
-	});
+	it('gives every item the word as its filter text, so the editor keeps the server order', async () => {
+		for (const typed of ['building', 'Home', 'car']) {
+			const items = (await complete(`Sensory-event, ${typed}`)).items;
 
-	it('puts semantic matches above names that only contain the word', async () => {
-		const order = ranked((await complete('Sensory-event, nrem')).items);
-		const firstSemantic = order.findIndex((label) => label.includes('Sleep-stage'));
-
-		expect(firstSemantic).toBe(0);
+			expect(items.length).toBeGreaterThan(0);
+			expect(items.every((item) => item.filterText === typed)).toBe(true);
+		}
+		// Typed in lower case, the exact name still ranks first.
+		expect(ranked((await complete('Sensory-event, building')).items)[0]).toBe('Building');
 	});
 });

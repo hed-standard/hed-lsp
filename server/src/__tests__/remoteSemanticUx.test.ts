@@ -1,5 +1,5 @@
 /**
- * Tests for 0.5.2 remote semantic completion, TAG_INVALID Quick Fixes, RemoteSuggestCache,
+ * Tests for remote semantic completion (added in 0.5.2), TAG_INVALID Quick Fixes, RemoteSuggestCache,
  * embedding setting discoverability, and status bar settings filter.
  *
  * Integration tests spawn the compiled language server over JSON-RPC on stdio with an empty HOME
@@ -139,15 +139,18 @@ async function stopLspSession(session: LspSession): Promise<void> {
 	}
 }
 
-describe('0.5.2 manifest, version, and settings discoverability', () => {
-	it('bumps root, client, and server package.json versions to 0.5.2', () => {
+describe('manifest, version, and settings discoverability', () => {
+	it('keeps root, client, and server package.json at the newest CHANGELOG release', () => {
 		const rootPkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf-8'));
 		const clientPkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'client', 'package.json'), 'utf-8'));
 		const serverPkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'server', 'package.json'), 'utf-8'));
+		const changelog = fs.readFileSync(path.join(repoRoot, 'CHANGELOG.md'), 'utf-8');
+		const newestRelease = /^## \[(\d+\.\d+\.\d+)\]/m.exec(changelog)?.[1];
 
-		expect(rootPkg.version).toBe('0.5.2');
-		expect(clientPkg.version).toBe('0.5.2');
-		expect(serverPkg.version).toBe('0.5.2');
+		expect(newestRelease).toBeDefined();
+		expect(rootPkg.version).toBe(newestRelease);
+		expect(clientPkg.version).toBe(newestRelease);
+		expect(serverPkg.version).toBe(newestRelease);
 	});
 
 	it('includes "embedding" in hed.enableSemanticSearch description for VS Code Settings search', () => {

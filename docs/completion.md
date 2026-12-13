@@ -121,11 +121,22 @@ Each suggestion is a `CompletionItem` with:
 
 ### Sort Order Prefixes
 
+For a partial word (typing `car` or `Hom`), the list is marked incomplete (`isIncomplete: true`), so the editor asks again on each keystroke and semantic matches always belong to the whole word typed.
+Every item carries the word as its `filterText`, so the editor keeps this order:
+
 | Prefix | Meaning |
 |--------|---------|
-| `0-` | Direct match (prefix or exact) |
-| `1-` | Extension suggestion |
-| `4-` | Semantic match |
+| `0-` | Exact name (also after a library prefix: `Sleep-stage-N1` ranks `sc:Sleep-stage-N1`) |
+| `1-` | Name that starts with the word |
+| `2-` | Semantic match (local model, keyword index, or remote engine); `2-z-` remote "extend as" suggestions follow them |
+| `3-` | Any other name the schema search found |
+| `4-` | Extension suggestion (`Parent/Word`) |
+| `9-` | No match hint |
+
+So `car` offers `Car`, `Cart`, then `Vehicle`, then `sc:ECG-bradycardia`.
+Outside a partial word (after `,`, `(` or `/`), the list is complete and the editor filters it as you type: `1-` definitions, then `2-` tags.
+
+In `remote` mode without a loaded local model, completion asks the remote engine for semantic matches from the third character of a word, and not for a word that is already a tag name, so each keystroke costs at most one short remote request (500 ms timeout, cached).
 
 ## Semantic Search Integration
 

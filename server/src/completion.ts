@@ -193,6 +193,9 @@ function formatDefinitionDocumentation(def: DefinitionInfo, prefix: string): str
 	return lines.join('\n');
 }
 
+/** The shortest partial word for which completion asks the remote engine for semantic matches. */
+const REMOTE_SEMANTIC_MIN_CHARS = 3;
+
 /**
  * Options for `provideCompletions`.
  */
@@ -416,8 +419,8 @@ async function getCompletionsForContext(
 					}
 				}
 
-				// Always run semantic search (fast with pre-loaded embeddings)
-				// Direct matches are ranked higher via sortText priority. Each match is checked against the
+				// Always run semantic search (fast with pre-loaded embeddings). Semantic matches rank below
+				// exact and starts-with names and above the other names (see `nameMatchPriority`). Each match is checked against the
 				// document's schema, as the suggestion engine checks it: written with the prefix the document
 				// gives its library, dropped when the schema lacks it, and a value child offered as its term.
 				const semanticMatches = await getSemanticSuggestions(context.prefix);
@@ -431,7 +434,15 @@ async function getCompletionsForContext(
 
 				// In remote mode with semantic search enabled and no local model loaded, query the remote
 				// engine for semantic matches without downloading the local model.
-				if (options?.remoteSuggest && !embeddingsManager.isModelLoaded() && context.prefix.length >= 2) {
+				// The list is incomplete, so this runs on each keystroke: only from the third character, and
+				// not for a word that is already a tag name, to keep one remote call from every letter typed.
+				const isExactSchemaTag = matchingTags.some((t) => t.shortForm.toLowerCase() === context.prefix?.toLowerCase());
+				if (
+					options?.remoteSuggest &&
+					!embeddingsManager.isModelLoaded() &&
+					context.prefix.length >= REMOTE_SEMANTIC_MIN_CHARS &&
+					!isExactSchemaTag
+				) {
 					let remoteTags: string[] = [];
 					try {
 						remoteTags = await options.remoteSuggest(context.prefix);
@@ -439,9 +450,6 @@ async function getCompletionsForContext(
 						// Gracefully fall back to local static mappings without blocking completion.
 					}
 					const isSimpleWord = !/[/:\s]/.test(context.prefix);
-					const isExactSchemaTag = matchingTags.some(
-						(t) => t.shortForm.toLowerCase() === context.prefix?.toLowerCase(),
-					);
 					for (const [rank, tag] of remoteTags.entries()) {
 						if (!tag) {
 							continue;
@@ -480,6 +488,15 @@ async function getCompletionsForContext(
 				// If still no matches, add a hint about the unknown term
 				if (items.length === 0) {
 					items.push(createNoMatchHint(context.prefix));
+				}
+
+				// The server has already chosen these items for the word, and the list is incomplete, so the
+				// editor asks again as the word grows. Every item filters as the word itself: each then
+				// matches equally well, and the editor orders them by sortText instead of by how a label
+				// happens to spell the word (a case difference would otherwise put a semantic match above
+				// the exact name).
+				for (const item of items) {
+					item.filterText = context.prefix;
 				}
 			}
 			break;
@@ -573,8 +590,9 @@ function getSortText(tag: HedTag, priority: number = 2): string {
 
 /**
  * Rank a tag whose name matched a partial word: an exact name first, then a name that starts with
- * the word (or with it after a library prefix), both above semantic matches; a name that only
- * contains the word ranks below them, so `Home` puts `Building` above `Head-mounted-display`.
+ * the word (or with it after a library prefix), both above semantic matches; any other name the
+ * schema search found (one that contains the word, or matches it word by word) ranks below them,
+ * so `car` offers `Car`, `Cart`, then `Vehicle`, then `sc:ECG-bradycardia`.
  */
 function nameMatchPriority(shortForm: string, prefix: string): number {
 	const word = prefix.toLowerCase();
