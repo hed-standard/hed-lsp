@@ -9,8 +9,14 @@ document.addEventListener('DOMContentLoaded', () => {
 			const href = link.getAttribute('href');
 			if (!href) return;
 
-			// Check if it's a GitHub link (edit or blob/view)
-			if (href.includes('github.com')) {
+			// Check if it's a GitHub link (edit or blob/view), by its host
+			let host = '';
+			try {
+				host = new URL(href, window.location.href).hostname;
+			} catch {
+				return;
+			}
+			if (host === 'github.com') {
 				// If it's the Edit link, hide it
 				if (href.includes('/edit/')) {
 					link.style.display = 'none';
@@ -19,7 +25,7 @@ document.addEventListener('DOMContentLoaded', () => {
 				// If it's the View/Blob link, hijack it
 				else if (href.includes('/blob/') || href.includes('/tree/')) {
 					// Change URL to repo root
-					link.href = 'https://github.com/hed-standard/table-remodeler';
+					link.href = 'https://github.com/hed-standard/hed-lsp';
 					link.title = 'Go to repository';
 					link.setAttribute('aria-label', 'Go to repository');
 
