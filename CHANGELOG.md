@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.3]
+
+### Fixed
+- Semantic completion now follows the whole word as you type. A completion list for a partial word is marked incomplete, so VS Code asks again on each keystroke instead of filtering the list it got for the first letter; before, a semantic match such as `Building` for `Home` was computed for `H` and then filtered out until a letter was deleted and typed again.
+- Completion for a partial word ranks an exact name first, then names that start with the word, then semantic matches, then names that only contain the word, then extension suggestions, so `Home` offers `Building` first.
+
 ## [0.5.2]
 
 ### Added
