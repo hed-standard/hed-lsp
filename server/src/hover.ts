@@ -5,6 +5,7 @@
 
 import { type Hover, type MarkupContent, MarkupKind, type Position } from 'vscode-languageserver';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
+import { documentSchema } from './completion.js';
 import { getContentOffset, getHedRegionAtPosition, getTagAtOffset, parseJsonForHedStrings } from './documentParser.js';
 import { schemaManager } from './engine/schemaManager.js';
 import { getTsvHedRegionAtPosition, isTsvDocument, parseTsvForHedStrings } from './tsvParser.js';
@@ -91,8 +92,9 @@ export const UNKNOWN_TAG_SUGGESTIONS = 3;
 export interface HoverOptions {
 	/**
 	 * Suggested HED tags for an unknown tag, best first, from the engine that answers the document's
-	 * Quick Fixes. The hover of an unknown tag lists the first `UNKNOWN_TAG_SUGGESTIONS`. It resolves to
-	 * no tags, never rejects, when the engine cannot answer.
+	 * Quick Fixes. It is asked only for a path in which no segment is a tag of the document's schema, and
+	 * the hover lists the first `UNKNOWN_TAG_SUGGESTIONS`. It resolves to no tags, never rejects, when
+	 * the engine cannot answer.
 	 */
 	suggest?: (tag: string) => Promise<string[]>;
 }
@@ -156,17 +158,21 @@ export async function provideHover(
 		}
 	}
 
-	const tagParts = tagPath.split('/');
-	const shortForm = tagParts[tagParts.length - 1];
-
-	// Look up the tag in the schema
-	const tag = await schemaManager.findTag(shortForm);
-	if (!tag) {
-		const suggested = options.suggest ? await options.suggest(shortForm) : [];
-		return createUnknownTagHover(tagPath, suggested.slice(0, UNKNOWN_TAG_SUGGESTIONS));
+	// Look the path up in the document's schema, from its last segment back: the deepest segment that
+	// is a tag is the one described. Segments after it are a value (`Duration/3 s`) or an extension
+	// (`Label/MyThing`), so only a path with no tag in it is unknown.
+	const { version } = await documentSchema(document.uri);
+	const tagParts = tagPath.split('/').map((part) => part.trim());
+	for (let i = tagParts.length - 1; i >= 0; i--) {
+		const tag = tagParts[i] ? await schemaManager.findTag(tagParts[i], version) : null;
+		if (tag) {
+			return createTagHover(tag);
+		}
 	}
 
-	return createTagHover(tag);
+	// The first segment is the one the schema lacks; the engine suggests replacements for it.
+	const suggested = options.suggest ? await options.suggest(tagParts[0]) : [];
+	return createUnknownTagHover(tagPath, suggested.slice(0, UNKNOWN_TAG_SUGGESTIONS));
 }
 
 /**

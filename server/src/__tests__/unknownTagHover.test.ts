@@ -46,16 +46,36 @@ describe('hover of an unknown tag', () => {
 		expect(await hoverText('Puzzlement', { suggest: localSuggest })).not.toContain('Did you mean');
 	});
 
-	it('asks the engine for nothing on a known tag', async () => {
+	it('asks the engine for nothing on a known tag, a value, or an extension', async () => {
+		for (const [word, described] of [
+			['Building', 'Building'],
+			['Duration/3 s', 'Duration'],
+			['Label/MyThing', 'Label'],
+		]) {
+			const asked: string[] = [];
+			const text = await hoverText(word, {
+				suggest: async (tag) => {
+					asked.push(tag);
+					return ['Building'];
+				},
+			});
+
+			expect(text, word).toContain(described);
+			expect(text, word).not.toContain('Unknown Tag');
+			expect(text, word).not.toContain('Did you mean');
+			expect(asked, word).toEqual([]);
+		}
+	});
+
+	it('asks the engine about the first segment of a path with no tag in it', async () => {
 		const asked: string[] = [];
-		const text = await hoverText('Building', {
+		await hoverText('Arm/Gadget', {
 			suggest: async (tag) => {
 				asked.push(tag);
 				return [];
 			},
 		});
 
-		expect(text).toContain('Building');
-		expect(asked).toEqual([]);
+		expect(asked).toEqual(['Arm']);
 	});
 });

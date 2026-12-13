@@ -478,6 +478,15 @@ describe('LSP transport: remote semantic completion and TAG_INVALID Quick Fixes'
 			// Cached from completion call above.
 			expect(suggestServer.requests).toHaveLength(1);
 
+			// 2b. The hover of the unknown tag lists the same engine's suggestions, also from the cache.
+			const hover = (await session.connection.sendRequest('textDocument/hover', {
+				textDocument: { uri },
+				position: { line: 2, character: homeStart + 1 },
+			})) as { contents: { value: string } } | null;
+			expect(hover?.contents.value).toContain('**Unknown Tag:** `Home`');
+			expect(hover?.contents.value).toContain('**Did you mean:** `Building`');
+			expect(suggestServer.requests).toHaveLength(1);
+
 			// 3. No local model download was ever triggered in remote mode.
 			expect(session.logs.some((line) => line.includes('[HED Embeddings] Loading'))).toBe(false);
 			expect(session.progress).toEqual([]);

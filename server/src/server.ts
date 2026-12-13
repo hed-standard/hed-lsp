@@ -693,7 +693,7 @@ connection.onCompletion(
 async function documentSuggester(
 	document: TextDocument,
 	what: string,
-	options?: { timeoutMs?: number },
+	options?: { timeoutMs?: number; signal?: AbortSignal },
 ): Promise<{
 	suggest: (tag: string) => Promise<string[]>;
 	schemas: Awaited<ReturnType<typeof documentSchema>>['schemas'] | undefined;
@@ -719,6 +719,9 @@ async function documentSuggester(
 			const remote = await suggestSingleRemote(engine, tag, spec, 5, semantic, what, options);
 			if (remote !== undefined) {
 				return remote;
+			}
+			if (options?.signal?.aborted) {
+				return [];
 			}
 			const local = await suggestBatch([tag], { schema: localSchema, top: 5, semantic: false });
 			return local[tag] ?? [];
@@ -771,20 +774,27 @@ connection.onCompletionResolve(async (item: CompletionItem): Promise<CompletionI
 /**
  * Provide hover information.
  */
-connection.onHover(async (params: TextDocumentPositionParams): Promise<Hover | null> => {
+connection.onHover(async (params: TextDocumentPositionParams, token: CancellationToken): Promise<Hover | null> => {
 	const document = documents.get(params.textDocument.uri);
 	if (!document) {
 		return null;
 	}
 
+	const controller = new AbortController();
+	if (token.isCancellationRequested) {
+		controller.abort();
+	}
+	const cancelListener = token.onCancellationRequested(() => controller.abort());
 	try {
 		const suggest = async (tag: string): Promise<string[]> => {
 			try {
-				// A hover waits for its answer, so the remote engine gets the completion deadline.
+				// A hover waits for its answer, so the remote engine gets the completion deadline, and a
+				// hover the editor cancels (the pointer moved on) cancels its request.
 				const { suggest: engineSuggest } = await documentSuggester(document, 'hover', {
 					timeoutMs: REMOTE_COMPLETION_TIMEOUT_MS,
+					signal: controller.signal,
 				});
-				return await engineSuggest(tag);
+				return controller.signal.aborted ? [] : await engineSuggest(tag);
 			} catch (error) {
 				connection.console.error(`Hover suggestion error: ${error}`);
 				return [];
@@ -794,6 +804,8 @@ connection.onHover(async (params: TextDocumentPositionParams): Promise<Hover | n
 	} catch (error) {
 		connection.console.error(`Hover error: ${error}`);
 		return null;
+	} finally {
+		cancelListener.dispose();
 	}
 });
 
