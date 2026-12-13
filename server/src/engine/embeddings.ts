@@ -37,12 +37,12 @@ let transformersEnv: { allowRemoteModels: boolean } | null = null;
 /** Aborted by `stopDownloads`, which ends every model download in flight. */
 let downloads = new AbortController();
 
-/**
- * Embedding entry for a HED tag.
- */
 /** The similarity `findSimilar` gives a match from the exact keyword index; every other match scores below it. */
 export const EXACT_KEYWORD_SIMILARITY = 0.95;
 
+/**
+ * Embedding entry for a HED tag.
+ */
 export interface TagEmbedding {
 	/** Tag short form (e.g., "Building") */
 	tag: string;

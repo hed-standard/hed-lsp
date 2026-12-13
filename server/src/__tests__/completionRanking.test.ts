@@ -156,6 +156,12 @@ describe('remote semantic queries for a partial word', () => {
 		expect(order.indexOf('Upper-arm')).toBeGreaterThan(1);
 	});
 
+	it('ranks the engine answers after the curated matches, not among them by name', async () => {
+		const order = ranked((await complete('Sensory-event, Arm', { remoteSuggest: async () => ['Alarm-sound'] })).items);
+
+		expect(order.slice(0, 2)).toEqual(['Upper-extremity', 'Alarm-sound']);
+	});
+
 	it('does not ask for a word that is already a tag name, with or without its library prefix', async () => {
 		expect(await remoteQueries('Car')).toEqual([]);
 		expect(await remoteQueries('Sleep-stage-N1')).toEqual([]);

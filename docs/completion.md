@@ -128,7 +128,7 @@ Every item carries the word as its `filterText`, so the editor keeps this order:
 |--------|---------|
 | `0-` | Exact name (also after a library prefix: `Sleep-stage-N1` ranks `sc:Sleep-stage-N1`) |
 | `1-` | Name that starts with the word |
-| `2-` | Trusted semantic match, in rank order: a curated mapping (`arm` names `Upper-extremity`), an exact keyword of the anchor index (`home` names `Building`), or the remote engine's answer. A name the search found that one of them names moves up to its rank. `2-z-` remote "extend as" suggestions follow them |
+| `2-` | Trusted semantic match, in rank order: curated mappings (`arm` names `Upper-extremity`) and exact keywords of the anchor index (`home` names `Building`) first, then the remote engine's answers. A name the search found that one of them names moves up to its rank. `2-z-` remote "extend as" suggestions follow them |
 | `3-` | Name with a later hyphenated word that starts with the word (`Upper-arm` for `arm`) |
 | `4-` | Any other name the schema search found (`Forearm`, `Alarm-sound`) |
 | `5-` | Match by embedding similarity alone (local model) |

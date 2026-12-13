@@ -443,9 +443,9 @@ async function getCompletionsForContext(
 					const sortText = `2-${String(trustedRank).padStart(3, '0')}-${fullTag.toLowerCase()}`;
 					const existing = items.find((item) => item.label === fullTag);
 					if (!existing) {
-						items.push(createSemanticSuggestionFromMatch(match, fullTag, context.prefix, sortText));
+						items.push(createSemanticSuggestionFromMatch(match, fullTag, context.prefix, sortText, true));
 					} else if ((existing.sortText ?? '') > sortText) {
-						// A name that only contains the word, named by a mapping: rank it as the mapping does.
+						// A tier 3 or 4 name that a trusted match names: rank it as the trusted match.
 						existing.sortText = sortText;
 					} else {
 						continue;
@@ -458,7 +458,7 @@ async function getCompletionsForContext(
 					if (fullTag && !items.some((item) => item.label === fullTag)) {
 						const percent = Math.round(match.similarity * 100);
 						const sortText = `5-${String(100 - percent).padStart(3, '0')}-${fullTag.toLowerCase()}`;
-						items.push(createSemanticSuggestionFromMatch(match, fullTag, context.prefix, sortText));
+						items.push(createSemanticSuggestionFromMatch(match, fullTag, context.prefix, sortText, false));
 					}
 				}
 
@@ -484,12 +484,12 @@ async function getCompletionsForContext(
 						if (!tag) {
 							continue;
 						}
-						const remoteItem = createRemoteSemanticSuggestion(tag, context.prefix, rank);
+						const remoteItem = createRemoteSemanticSuggestion(tag, context.prefix, trustedRank + rank);
 						const existing = items.find((item) => item.label === tag);
 						if (!existing) {
 							items.push(remoteItem);
 						} else if ((existing.sortText ?? '') > (remoteItem.sortText ?? '')) {
-							// A name that only contains the word, suggested by the engine: rank it as the engine does.
+							// A tier 3 or 4 name the engine suggests: rank it as the engine does.
 							existing.sortText = remoteItem.sortText;
 						}
 						if (isSimpleWord && !isExactSchemaTag) {
@@ -742,9 +742,9 @@ function createSemanticSuggestionFromMatch(
 	fullTag: string,
 	searchTerm: string,
 	sortText: string,
+	trusted: boolean,
 ): CompletionItem {
 	const similarityPercent = Math.round(match.similarity * 100);
-	const trusted = sortText.startsWith('2-');
 
 	return {
 		label: fullTag,
