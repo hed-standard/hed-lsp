@@ -1,7 +1,7 @@
 name: Documentation
 
-# Builds the Sphinx site in docs/ on every pull request that touches it, and deploys it to GitHub
-# Pages, served at https://www.hedtags.org/hed-lsp/, from main.
+# Builds the Sphinx site in docs/ on every pull request that touches it. From main it deploys it to
+# GitHub Pages, served at https://www.hedtags.org/hed-lsp/, once DOCS_DEPLOY is true (see deploy).
 on:
   push:
     branches: [main]
@@ -61,7 +61,9 @@ jobs:
   deploy:
     name: Deploy to GitHub Pages
     needs: build
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    # Pages is not enabled for this repository yet. To publish the site, set Pages' source to
+    # GitHub Actions and the repository variable DOCS_DEPLOY to true.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.DOCS_DEPLOY == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

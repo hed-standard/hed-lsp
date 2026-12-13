@@ -79,5 +79,5 @@ curl -s -X POST -H 'Content-Type: application/json' \
 
 To point the extension at your own daemon, see
 [Run your own engine](engines_and_semantic_search.md#run-your-own-engine).
-The [HTTP daemon](https://www.hedtags.org/hed-lsp/daemon.html) reference covers every request and answer field, the limits,
+The [HTTP daemon](https://github.com/hed-standard/hed-lsp/blob/main/docs/daemon.md) reference covers every request and answer field, the limits,
 what is logged, and the container image for servers.

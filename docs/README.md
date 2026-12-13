@@ -11,7 +11,7 @@ HED-LSP provides intelligent editing support for [HED (Hierarchical Event Descri
 - **Hover** - Tag descriptions and documentation on hover
 - **Diagnostics** - Inline error messages with HED error codes
 
-The rendered site is at [www.hedtags.org/hed-lsp](https://www.hedtags.org/hed-lsp/).
+The user pages are also published in [HED resources](https://www.hedtags.org/hed-resources/).
 Build it locally with `uv venv && uv pip install -r docs/requirements.txt && .venv/bin/sphinx-build -b html docs docs/_build/html`.
 
 ## Documentation Index

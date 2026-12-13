@@ -112,7 +112,7 @@ Then point the extension at it in your **user** settings:
 ```
 
 For a server, use the container image `ghcr.io/hed-standard/hed-lsp-daemon`;
-the [HTTP daemon](https://www.hedtags.org/hed-lsp/daemon.html) guide covers its settings and how to run it behind a proxy.
+the [HTTP daemon](https://github.com/hed-standard/hed-lsp/blob/main/docs/daemon.md) guide covers its settings and how to run it behind a proxy.
 
 ## Turn off suggestions by meaning
 
@@ -156,4 +156,4 @@ With the public engine and no local model, the engine ranks its own answers, so 
 - **Opening someone else's project** cannot send your annotations elsewhere:
   a project can switch to `local` but not to `remote`, and the engine address comes only from your own settings.
 
-[Engine modes and privacy](https://www.hedtags.org/hed-lsp/engine-modes.html) has the details for developers.
+[Engine modes and privacy](https://github.com/hed-standard/hed-lsp/blob/main/docs/engine-modes.md) has the details for developers.

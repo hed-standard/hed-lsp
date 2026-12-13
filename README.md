@@ -7,7 +7,7 @@
 A VS Code extension for writing [HED (Hierarchical Event Descriptors)](https://www.hedtags.org/) annotations.
 It checks the HED in your BIDS sidecars and event files as you type, and helps you find the right tag.
 
-**Documentation:** [www.hedtags.org/hed-lsp](https://www.hedtags.org/hed-lsp/), with [installation](https://www.hedtags.org/hed-lsp/installation.html), a [quickstart](https://www.hedtags.org/hed-lsp/quickstart.html), and [choosing an engine](https://www.hedtags.org/hed-lsp/engines_and_semantic_search.html).
+**Documentation:** [installation](docs/installation.md), a [quickstart](docs/quickstart.md), [using the extension](docs/user_guide.md), [choosing an engine](docs/engines_and_semantic_search.md), and [troubleshooting](docs/troubleshooting.md).
 
 ## Features
 
@@ -77,7 +77,7 @@ To keep your annotations on your computer, set:
 A project folder can switch the engine to `local` but never to `remote`, and `hed.engine.url` comes only from your user settings, so opening a project cannot send your annotations elsewhere.
 When the public engine cannot answer, your computer checks instead, and the status bar says so.
 
-[Choosing an engine](https://www.hedtags.org/hed-lsp/engines_and_semantic_search.html) covers each option, including running your own engine for a lab, and [engine modes](docs/engine-modes.md) has the details of what is sent.
+[Choosing an engine](docs/engines_and_semantic_search.md) covers each option, including running your own engine for a lab, and [engine modes](docs/engine-modes.md) has the details of what is sent.
 
 ### Privacy statement of the public engine
 
@@ -96,11 +96,11 @@ When the public engine cannot answer, your computer checks instead, and the stat
 | `hed.schemaVersion` | `8.5.0` | The HED version when the dataset names none |
 | `hed.validateOnChange` | `true` | Check while typing; when off, only on save |
 
-All settings are in the [user guide](https://www.hedtags.org/hed-lsp/user_guide.html#settings).
+All settings are in the [user guide](docs/user_guide.md#settings).
 
 ## For developers
 
-The engine also runs as a command (`hed-suggest`) and as an HTTP daemon with a JSON API; see [Command line and HTTP engine](https://www.hedtags.org/hed-lsp/tools.html) and the [HTTP daemon](docs/daemon.md) reference.
+The engine also runs as a command (`hed-suggest`) and as an HTTP daemon with a JSON API; see [Command line and HTTP engine](docs/tools.md) and the [HTTP daemon](docs/daemon.md) reference.
 
 ```bash
 git clone https://github.com/hed-standard/hed-lsp.git
@@ -114,7 +114,7 @@ Press F5 in VS Code to launch an Extension Development Host.
 `bun run package:platforms` builds one `.vsix` per platform into `dist/`, each with only its own ONNX Runtime binaries.
 Suggestions by meaning on the user's computer work on darwin-arm64, linux-x64, linux-arm64, win32-x64, and win32-arm64; on darwin-x64 (Intel Macs) ONNX Runtime has no build, so validation, keyword suggestions, and the remote engine's suggestions work there.
 
-The [developer documentation](https://www.hedtags.org/hed-lsp/) covers the architecture, completion, semantic search, the daemon, and its deployment.
+The [developer documentation](docs/README.md) covers the architecture, completion, semantic search, the daemon, and its deployment.
 
 ## Contributing
 
