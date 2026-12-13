@@ -518,6 +518,31 @@ documents.onDidClose((e) => {
 	}
 });
 
+/** Whether a failed schema warm-up was logged, so a failing load is not logged for every open. */
+let warmFailureLogged = false;
+
+/**
+ * Load the schema of a HED document as soon as it opens, in local and remote mode alike, so a
+ * download it needs runs while the user reads instead of when the first completion asks for it.
+ * The load goes through `documentSchema`, so it fills the cache entry completion uses; a schema
+ * already loaded, cached on disk, or bundled costs no download.
+ */
+documents.onDidOpen((event) => {
+	const uri = event.document.uri.toLowerCase();
+	if ((!uri.endsWith('.json') && !uri.endsWith('.tsv')) || getHedRegions(event.document).length === 0) {
+		return;
+	}
+	documentSchema(event.document.uri).catch((error: unknown) => {
+		if (!warmFailureLogged) {
+			warmFailureLogged = true;
+			const reason = error instanceof Error ? error.message : String(error);
+			connection.console.log(
+				`[HED] Could not load the schema of an opened document early (${reason}); completion loads it`,
+			);
+		}
+	});
+});
+
 /**
  * Validate on content change with debounce.
  */
