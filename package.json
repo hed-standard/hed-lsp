@@ -166,8 +166,8 @@
 		"spellcheck": "cspell \"**/*.{ts,md}\""
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.6.10",
-		"@types/node": "^26.6.11",
+		"@biomejs/biome": "^2.6.11",
+		"@types/node": "^26.6.12",
 		"cspell": "^10.7.0",
 		"esbuild": "^0.28.2",
 		"typescript": "^7.0.2"
