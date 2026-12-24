@@ -3,13 +3,13 @@
  * model cache pointed at an empty directory and downloads off, and a request that asks for semantic
  * search while it is unavailable. The real daemon, engine, and model loader run; the cache location
  * is the process HOME, which each test points at an empty temporary directory and then restores.
- * The last test recovers to a loaded model and runs only when the model is cached; it is last
- * because a loaded model stays loaded for the rest of the process. No mocks.
+ * The recovery and shutdown tests load the model, and run only when it is cached. No mocks.
  */
 
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import type { Worker } from 'node:worker_threads';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
 	SEMANTIC_BACKOFF_BASE_MS,
@@ -194,6 +194,19 @@ describe('semantic warm-up that fails', () => {
 
 const modelCached = embeddingsManager.isModelCached();
 
+function restoreHome(): void {
+	if (realHome === undefined) {
+		delete process.env.HOME;
+	} else {
+		process.env.HOME = realHome;
+	}
+}
+
+/** The worker thread and the calls it has not answered, read from the manager's private fields. */
+function workerState(): { worker: Worker | null; pending: Map<number, unknown> } {
+	return embeddingsManager as unknown as { worker: Worker | null; pending: Map<number, unknown> };
+}
+
 describe('semantic recovery', () => {
 	it.skipIf(!modelCached)(
 		'recovers when the cache becomes available, and then reports ready with no failures (model cached)',
@@ -203,11 +216,7 @@ describe('semantic recovery', () => {
 			expect((await health(daemon.url)).failures).toBeGreaterThanOrEqual(1);
 
 			// The real cache comes back; the next background retry finds the model.
-			if (realHome === undefined) {
-				delete process.env.HOME;
-			} else {
-				process.env.HOME = realHome;
-			}
+			restoreHome();
 			await waitFor(async () => (await health(daemon?.url ?? '')).state === 'ready', 60000, 'ready');
 
 			expect(await health(daemon.url)).toMatchObject({ state: 'ready', failures: 0 });
@@ -216,5 +225,53 @@ describe('semantic recovery', () => {
 			expect(reply.json.results[0].suggestions.length).toBeGreaterThan(0);
 		},
 		90000,
+	);
+
+	it.skipIf(!modelCached)(
+		'reports unavailable when the worker stops and the model cannot load again, and then recovers (model cached)',
+		async () => {
+			restoreHome();
+			daemon = await startDaemon(SEMANTIC_NO_DOWNLOADS, { semanticBackoff: { baseMs: 1500, maxMs: 1500 } });
+			await waitFor(async () => (await health(daemon?.url ?? '')).state === 'ready', 60000, 'ready');
+
+			// The worker ends as in a crash, and the cache it would load from is empty.
+			process.env.HOME = emptyHome;
+			await workerState().worker?.terminate();
+			const ask = () => postJson(daemon?.url ?? '', '/v1/suggest', { queries: ['xyzzy nonsense'], semantic: true });
+			const lost = await ask();
+
+			expect(lost.status).toBe(200);
+			expect(lost.json.semantic).toEqual({ requested: true, status: 'unavailable' });
+			expect((await health(daemon.url)).state).toBe('unavailable');
+
+			restoreHome();
+			await waitFor(async () => (await health(daemon?.url ?? '')).state === 'ready', 60000, 'ready again');
+			expect((await ask()).json.semantic).toEqual({ requested: true, status: 'ok' });
+		},
+		150000,
+	);
+});
+
+describe('semantic shutdown', () => {
+	it.skipIf(!modelCached)(
+		'finishes a semantic request that is running when the daemon closes, and then ends the worker (model cached)',
+		async () => {
+			restoreHome();
+			daemon = await startDaemon(SEMANTIC_NO_DOWNLOADS);
+			await waitFor(async () => (await health(daemon?.url ?? '')).state === 'ready', 60000, 'ready');
+			const queries = ['xyzzy nonsense', 'a loud bang', 'marmoset eating'];
+
+			const running = postJson(daemon.url, '/v1/suggest', { queries, semantic: true, top: 50 });
+			await waitFor(() => workerState().pending.size > 0, 15000, 'an embedding in flight');
+			await daemon.daemon.close(30_000);
+
+			const reply = await running;
+			expect(reply.status).toBe(200);
+			expect(reply.json.semantic).toEqual({ requested: true, status: 'ok' });
+			expect(workerState().worker).toBeNull();
+			expect(embeddingsManager.isModelLoaded()).toBe(false);
+			daemon = undefined;
+		},
+		120000,
 	);
 });

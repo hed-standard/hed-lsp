@@ -173,11 +173,13 @@ export class SemanticService {
 	}
 
 	snapshot(): SemanticSnapshot {
+		this.checkModelLost();
 		return { state: this.state, failures: this.failures, index: EMBEDDING_SCHEMA_VERSION };
 	}
 
 	/** Whether semantic search can run right now. */
 	get ready(): boolean {
+		this.checkModelLost();
 		return this.state === 'ready';
 	}
 
@@ -186,6 +188,7 @@ export class SemanticService {
 	 * (`disabled`, `loading`, or `unavailable`).
 	 */
 	statusForRequest(): SemanticStatus {
+		this.checkModelLost();
 		return this.state === 'ready' ? 'ok' : this.state;
 	}
 
@@ -199,9 +202,8 @@ export class SemanticService {
 	}
 
 	/**
-	 * Cancel the pending retry, so a closed daemon leaves no timer behind, and stop the embedding worker
-	 * this service started, which ends the model's thread. A semantic call still in flight fails, and
-	 * its request is answered with the keyword and schema results.
+	 * Cancel the pending retry, so a closing daemon leaves no timer behind. The model stays loaded, so
+	 * the semantic requests that are still running finish; `close` ends it.
 	 */
 	stop(): void {
 		this.stopped = true;
@@ -209,10 +211,29 @@ export class SemanticService {
 			clearTimeout(this.timer);
 			this.timer = undefined;
 		}
-		if (this.started) {
-			embeddingsManager.shutdown().catch((error: unknown) => {
-				this.logger?.error('stopping the embedding worker failed', errorDetail(error));
-			});
+	}
+
+	/** Stop, and end the embedding worker this service started. Call it once no request is running. */
+	async close(): Promise<void> {
+		this.stop();
+		if (!this.started) {
+			return;
+		}
+		try {
+			await embeddingsManager.shutdown();
+		} catch (error) {
+			this.logger?.error('stopping the embedding worker failed', errorDetail(error));
+		}
+	}
+
+	/**
+	 * Notice a model that was lost after it was ready. A worker that stops is started again by the next
+	 * embed; when that load fails, the engine switches its embeddings off, and only a new warm-up
+	 * brings them back, so the service becomes `unavailable` and retries as after a failed warm-up.
+	 */
+	private checkModelLost(): void {
+		if (this.state === 'ready' && !this.stopped && !embeddingsManager.isAvailable()) {
+			this.recordFailure();
 		}
 	}
 
@@ -238,6 +259,11 @@ export class SemanticService {
 			this.logger?.info('semantic search is ready');
 			return;
 		}
+		this.recordFailure();
+	}
+
+	/** Become `unavailable`, and schedule the next warm-up. */
+	private recordFailure(): void {
 		this.failures++;
 		this.state = 'unavailable';
 		const waitMs = semanticBackoffMs(this.failures, this.backoff);

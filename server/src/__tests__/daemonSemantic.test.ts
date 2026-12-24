@@ -213,7 +213,7 @@ suite('semantic suggest (model cached)', () => {
 				expect(timedOut.json.error.code).toBe('TIMEOUT');
 				expect(timedOut.headers['retry-after']).toBe('1');
 				// The first batch stopped between queries, so the second was served long before 50 queries finished.
-				expect(next.status).toBe(200);
+				expect(next.status, next.text).toBe(200);
 				expect(next.json.semantic).toEqual({ requested: true, status: 'ok' });
 				expect(Date.now() - startedAt).toBeLessThan(5000);
 			},
