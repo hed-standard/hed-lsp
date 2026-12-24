@@ -73,6 +73,12 @@ jobs:
       - name: Run tests
         run: cd server && bun run test
 
+      # Packs hed-lsp-server, installs the tarball with npm into a temporary directory, and checks that
+      # its hed-lsp-server command answers the language server protocol over stdio. Needs the network.
+      - name: Smoke test the npm package
+        if: matrix.node-version == 22
+        run: bun scripts/npm-pack-smoke.ts
+
   package:
     name: Package Extension
     runs-on: ubuntu-latest
