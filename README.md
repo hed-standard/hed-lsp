@@ -45,6 +45,17 @@ Press F12 on `Def/Name` to jump to its `Definition/Name`.
 - **VSCodium, Cursor, and other Open VSX editors:** install it from [Open VSX](https://open-vsx.org/extension/neuromechanist/hed-lsp).
 - **From a file:** download the `.vsix` for your platform from [GitHub Releases](https://github.com/hed-standard/hed-lsp/releases) and run `code --install-extension hed-lsp-<platform>-<version>.vsix`.
 
+### Use with other editors and agents
+
+Any Language Server Protocol client, such as Neovim, Helix, or the language server plugins of Claude Code and GitHub Copilot CLI, can run the server from npm over stdio:
+
+```bash
+npx -y hed-lsp-server
+```
+
+Without settings from the client it uses the local engine, so no HED string leaves your computer.
+[Use with other editors and agents](docs/tools.md#use-with-other-editors-and-agents) shows how a client chooses the public engine.
+
 ## Get started
 
 1. Open the folder of your BIDS dataset.

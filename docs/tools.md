@@ -7,6 +7,42 @@ as `hed-suggest`, a command that suggests tags,
 and as a Hypertext Transfer Protocol (HTTP) daemon that checks strings and suggests tags for other programs.
 Both need [Bun](https://bun.sh) to build and Node.js 20 or later to run.
 
+## Use with other editors and agents
+
+The language server also runs on its own, for any Language Server Protocol (LSP) client,
+such as Neovim, Helix, or the language server plugins of Claude Code and GitHub Copilot CLI.
+It comes from npm as `hed-lsp-server` and needs Node.js 20 or later:
+
+```bash
+npx -y hed-lsp-server
+```
+
+The command speaks LSP over stdio; `--node-ipc`, `--socket=PORT`, or `--pipe=NAME` chooses another transport.
+Point the client at it for events sidecars (`.json`) and events files (`.tsv`):
+it checks `HED` values, and offers completion, hover, Go to Definition, and Quick Fixes.
+
+A client that does not answer the `workspace/configuration` request gets the defaults:
+the local engine with semantic search off, so no HED string leaves the computer;
+only the schemas are downloaded from GitHub.
+Such a client can choose otherwise by sending `workspace/didChangeConfiguration` with a `hed` section,
+whose keys are the extension's settings without the `hed.` prefix;
+a key it leaves out keeps its default.
+For example, to use the public engine:
+
+```json
+{
+  "settings": {
+    "hed": {
+      "engine": { "mode": "remote", "url": "https://hedtools.org/hed-lsp" }
+    }
+  }
+}
+```
+
+In `remote` mode the HED strings you edit are sent to that engine; see [engine modes](engine-modes.md).
+`"enableSemanticSearch": true` in local mode downloads the embedding model, about 600 MB, on first use.
+The server does not read `initializationOptions`.
+
 ## Build
 
 ```bash

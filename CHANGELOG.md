@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- The `hed-lsp-server` npm package gets a `hed-lsp-server` command that starts the language server over stdio for any Language Server Protocol client, such as `npx -y hed-lsp-server` from Neovim, Helix, or the language server plugins of Claude Code and GitHub Copilot CLI. Without settings from the client it uses the local engine with semantic search off. The package carries the same server bundle as the extension, the `hed-suggest` and `hed-lsp-daemon` commands, and the compact embeddings; `scripts/npm-pack-smoke.ts` packs it, installs it, and checks that it answers over stdio.
+
+### Fixed
+- A client without `workspace/configuration` that pushed only some `hed` settings with `workspace/didChangeConfiguration` turned validation off, and one that pushed `settings: null` made the handler throw. The settings it leaves out now keep their defaults.
+
 ## [0.5.4]
 
 ### Fixed
