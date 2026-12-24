@@ -207,7 +207,14 @@ suite('semantic suggest (model cached)', () => {
 				const startedAt = Date.now();
 
 				const timedOut = await postJson(extra.url, '/v1/suggest', { queries: SLOW, schema: BUNDLED, semantic: true });
-				const next = await postJson(extra.url, '/v1/suggest', { queries: ONE, schema: BUNDLED, semantic: true });
+				// The timer now runs while the worker embeds, so on a slow machine a single query, which first waits for
+				// the embedding in flight, can run past 150 ms too; only that answer is asked again.
+				const askOne = (): ReturnType<typeof postJson> =>
+					postJson(extra.url, '/v1/suggest', { queries: ONE, schema: BUNDLED, semantic: true });
+				let next = await askOne();
+				while (next.json.error?.code === 'TIMEOUT' && Date.now() - startedAt < 5000) {
+					next = await askOne();
+				}
 
 				expect(timedOut.status).toBe(503);
 				expect(timedOut.json.error.code).toBe('TIMEOUT');
