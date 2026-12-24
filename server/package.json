@@ -12,6 +12,7 @@
 	"files": [
 		"bin/",
 		"out/server.js",
+		"out/embeddingWorker.js",
 		"out/cli.js",
 		"out/engine/**/*.js",
 		"out/daemon/**/*.js",
