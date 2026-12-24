@@ -10,7 +10,28 @@
  * esbuild to `out/embeddingWorker.js`, beside the module that starts it in each layout.
  */
 
-import { parentPort } from 'node:worker_threads';
+import { parentPort, workerData } from 'node:worker_threads';
+
+/**
+ * What the thread tells the main thread through shared memory, which a process that is exiting can
+ * still read: its `exit` event runs no more messages, but it can wait on a cell.
+ */
+export const WORKER_STATE = {
+	/** The thread has not run this module yet, so no native code of the model runs. */
+	starting: 0,
+	/** The thread runs, and may be inside a native call. */
+	running: 1,
+	/** The thread is past its last native call of the model, and is ending or has ended. */
+	ended: 2,
+	/** The process ends, and a thread that has not started yet must not start. */
+	refused: 3,
+} as const;
+
+/** The data the worker is created with. */
+export interface WorkerData {
+	/** One `Int32Array` cell that holds a `WORKER_STATE`. */
+	state: SharedArrayBuffer;
+}
 
 /** How the pipeline is loaded; the fields the main thread used to pass to transformers.js itself. */
 export interface LoadRequest {
@@ -40,7 +61,17 @@ export interface StopDownloadsRequest {
 	type: 'stopDownloads';
 }
 
-export type WorkerRequest = LoadRequest | EmbedRequest | StopDownloadsRequest;
+/**
+ * Release the model and end the thread. Ending it from the outside (`worker.terminate()`, or the exit
+ * of the process) while ONNX Runtime loads or runs a model aborts the whole process, because its
+ * binding throws a C++ exception it cannot deliver. The thread handles this request between its native
+ * calls, which are synchronous, so it always ends outside of one.
+ */
+export interface CloseRequest {
+	type: 'close';
+}
+
+export type WorkerRequest = LoadRequest | EmbedRequest | StopDownloadsRequest | CloseRequest;
 
 /** An error that crossed the thread, as its name and message. */
 export interface WorkerError {
@@ -64,10 +95,10 @@ export type WorkerResponse =
 
 // The types come from transformers.js; the module itself is imported only when a load runs.
 type Transformers = typeof import('@huggingface/transformers');
-type Extractor = (
+type Extractor = ((
 	input: string | string[],
 	options: { pooling: string; normalize: boolean },
-) => Promise<{ data: unknown }>;
+) => Promise<{ data: unknown }>) & { dispose(): Promise<unknown> };
 
 let transformers: Transformers | null = null;
 let extractor: Extractor | null = null;
@@ -91,9 +122,9 @@ function post(response: WorkerResponse, transfer: ArrayBuffer[] = []): void {
 
 async function load(request: LoadRequest): Promise<void> {
 	const stopsBefore = stops;
-	// Dynamic import of the ES module, as the main thread did before the split. Node 22 and 26 finish it
-	// before they deliver the next message; if a stopDownloads request ever arrives while it runs, this
-	// load must not turn downloads back on.
+	// Dynamic import of the ES module, as the main thread did before the split. A stopDownloads request
+	// that is handled while it runs must not be undone below. On Node 20, 22, and 26 the import was seen to
+	// finish before the next message is handled, so this guards an order that Node does not promise.
 	transformers ??= await import('@huggingface/transformers');
 	const { env, pipeline } = transformers;
 	env.cacheDir = request.cacheDir;
@@ -127,7 +158,20 @@ async function embed(request: EmbedRequest): Promise<Float32Array> {
 	return data.slice();
 }
 
+async function close(): Promise<void> {
+	downloads.abort();
+	try {
+		await extractor?.dispose();
+	} catch {
+		// The thread ends either way, and its memory with it.
+	}
+	process.exit(0);
+}
+
 async function handle(request: WorkerRequest): Promise<void> {
+	if (request.type === 'close') {
+		return close();
+	}
 	if (request.type === 'stopDownloads') {
 		stops++;
 		if (transformers) {
@@ -150,6 +194,22 @@ async function handle(request: WorkerRequest): Promise<void> {
 	}
 }
 
-parentPort?.on('message', (request: WorkerRequest) => {
-	void handle(request);
-});
+/** Mark the thread as running, unless the process is already ending, and as ended when it ends. */
+function claimState(): boolean {
+	const cell = new Int32Array((workerData as WorkerData).state);
+	if (Atomics.compareExchange(cell, 0, WORKER_STATE.starting, WORKER_STATE.running) !== WORKER_STATE.starting) {
+		return false;
+	}
+	// Runs in this thread, on `close` and on an uncaught error alike.
+	process.on('exit', () => {
+		Atomics.store(cell, 0, WORKER_STATE.ended);
+		Atomics.notify(cell, 0);
+	});
+	return true;
+}
+
+if (parentPort && claimState()) {
+	parentPort.on('message', (request: WorkerRequest) => {
+		void handle(request);
+	});
+}

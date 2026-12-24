@@ -23,7 +23,14 @@ import {
 	POOLING,
 	type QueryFormat,
 } from './embeddingConfig.js';
-import type { ProgressData, WorkerError, WorkerRequest, WorkerResponse } from './embeddingWorker.js';
+import type {
+	ProgressData,
+	WORKER_STATE,
+	WorkerData,
+	WorkerError,
+	WorkerRequest,
+	WorkerResponse,
+} from './embeddingWorker.js';
 import { lookupOwn } from './keywordLookup.js';
 import { log } from './log.js';
 
@@ -52,10 +59,35 @@ export function resolveWorkerPath(startDir: string): string {
 	return candidates.find((file) => fs.existsSync(file)) ?? candidates[0];
 }
 
-/** The rejection of the calls in flight when the worker is stopped on purpose (`shutdown`, `deleteCache`). */
+/**
+ * How long `shutdown` waits for the worker to end. The worker ends between two native calls, and the
+ * longest one, creating the model's session, takes seconds.
+ */
+export const WORKER_CLOSE_WAIT_MS = 5_000;
+
+/**
+ * How long the exit of the process waits for a native call that is still running; see `holdExit`. A
+ * call on an overloaded machine was seen to take over 30 seconds, and giving up on one aborts the
+ * process, so this is far longer than any call. It only keeps a thread that died without a word, such
+ * as one out of memory, from holding the exit for ever.
+ */
+const EXIT_WAIT_MS = 600_000;
+
+/** The states of the worker, as `WORKER_STATE` in embeddingWorker.ts, which this thread must not load. */
+const STARTING: typeof WORKER_STATE.starting = 0;
+const RUNNING: typeof WORKER_STATE.running = 1;
+const REFUSED: typeof WORKER_STATE.refused = 3;
+
+/**
+ * The rejection of the calls in flight when the worker stops: on purpose (`shutdown`, `deleteCache`), or
+ * by itself, which `onWorkerStopped` has already logged. Neither is logged again for the call.
+ */
 class WorkerStopped extends Error {
-	constructor() {
-		super('the embedding worker was stopped');
+	constructor(
+		message: string,
+		readonly onPurpose: boolean,
+	) {
+		super(message);
 		this.name = 'WorkerStopped';
 	}
 }
@@ -233,24 +265,66 @@ class EmbeddingsManager {
 	}
 
 	/**
-	 * Stop the worker thread, and with it the model, now. Calls in flight fail; the next embed starts
-	 * a new worker and loads the model again. The daemon calls this when it shuts down. An idle worker
+	 * Stop the worker thread, and with it the model. Calls in flight fail now; the next embed starts a
+	 * new worker and loads the model again. The daemon calls this when it shuts down. An idle worker
 	 * never keeps a process alive, so a process that simply exits does not need it.
+	 *
+	 * The worker is asked to end, never terminated: see `CloseRequest`. It ends once its native call in
+	 * progress returns. The wait for that is bounded by `waitMs`; a worker that is still busy then ends
+	 * by itself later, or at the exit of the process, which waits for it (`holdExit`). Resolves whether
+	 * the worker has ended.
 	 */
-	async shutdown(): Promise<void> {
+	async shutdown(waitMs: number = WORKER_CLOSE_WAIT_MS): Promise<boolean> {
 		const worker = this.worker;
 		if (!worker) {
-			return;
+			return true;
 		}
 		this.worker = null;
 		this.modelLoaded = false;
-		this.rejectPending(new WorkerStopped());
-		await worker.terminate();
+		// The timer below keeps the process alive for the wait, and nothing does after it.
+		worker.unref();
+		const ended = new Promise<boolean>((resolve) => {
+			const timer = setTimeout(() => resolve(false), waitMs);
+			worker.once('exit', () => {
+				clearTimeout(timer);
+				resolve(true);
+			});
+		});
+		worker.postMessage({ type: 'close' } satisfies WorkerRequest);
+		this.rejectPending(new WorkerStopped('the embedding worker was stopped', true));
+		return ended;
+	}
+
+	/**
+	 * Keep the exit of the process from ending a worker inside a native call. Node ends the threads of a
+	 * process that exits, by `process.exit` or because nothing is left to do, and ending this one while
+	 * ONNX Runtime loads or runs the model aborts the process with SIGABRT (see `CloseRequest`). So the
+	 * `exit` event asks the worker to end and blocks until it is past its last native call.
+	 */
+	private holdExit(worker: Worker, state: Int32Array): void {
+		const onProcessExit = (): void => {
+			// A thread that has not started yet has no native call to wait for, and now never makes one.
+			if (Atomics.compareExchange(state, 0, STARTING, REFUSED) === STARTING) {
+				return;
+			}
+			worker.postMessage({ type: 'close' } satisfies WorkerRequest);
+			// Returns at once when the worker has ended, because the cell no longer says it runs.
+			Atomics.wait(state, 0, RUNNING, EXIT_WAIT_MS);
+		};
+		process.on('exit', onProcessExit);
+		worker.once('exit', () => process.off('exit', onProcessExit));
 	}
 
 	/** Start the worker thread. It is unreferenced while it has no call to answer. */
 	private startWorker(): Worker {
-		const worker = new Worker(resolveWorkerPath(__dirname));
+		// ONNX Runtime sends usage telemetry to Microsoft unless this is set. transformers.js sets it, but
+		// on a worker that changes only the worker's copy of the environment, which native code does not
+		// read, so it is set here. Without it the runtime calls home, and its upload thread can abort the
+		// process at exit (`recursive_mutex lock failed`).
+		process.env.ORT_DISABLE_TELEMETRY = '1';
+		const state = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT);
+		const worker = new Worker(resolveWorkerPath(__dirname), { workerData: { state } satisfies WorkerData });
+		this.holdExit(worker, new Int32Array(state));
 		worker.unref();
 		worker.on('message', (response: WorkerResponse) => this.onWorkerMessage(response));
 		worker.on('error', (error) =>
@@ -315,7 +389,7 @@ class EmbeddingsManager {
 		this.worker = null;
 		this.modelLoaded = false;
 		log.error('[HED Embeddings] The embedding worker stopped:', reason);
-		this.rejectPending(reason);
+		this.rejectPending(new WorkerStopped(`the embedding worker stopped: ${reason.message}`, false));
 	}
 
 	private rejectPending(reason: Error): void {
@@ -426,7 +500,8 @@ class EmbeddingsManager {
 			});
 			return true;
 		} catch (error) {
-			if (error instanceof WorkerStopped) {
+			const workerStopped = error instanceof WorkerStopped;
+			if (workerStopped && error.onPurpose) {
 				// The worker was stopped on purpose, by a shutdown or a cache deletion; that is not a failure.
 				log.info('[HED Embeddings] Model load stopped with the embedding worker');
 				return false;
@@ -436,7 +511,9 @@ class EmbeddingsManager {
 				log.info('[HED Embeddings] Model download stopped');
 				return false;
 			}
-			log.error('[HED Embeddings] Failed to load model:', error);
+			if (!workerStopped) {
+				log.error('[HED Embeddings] Failed to load model:', error);
+			}
 			this.progressCallback?.({
 				status: 'error',
 				message: `Failed to load model: ${error}`,
@@ -532,7 +609,10 @@ class EmbeddingsManager {
 			return embedding.slice(0, this.dimensions);
 		} catch (error) {
 			this.embedFailures++;
-			log.error('[HED Embeddings] Embedding failed:', error);
+			// The stop of the worker is logged once, where it is noticed.
+			if (!(error instanceof WorkerStopped)) {
+				log.error('[HED Embeddings] Embedding failed:', error);
+			}
 			return null;
 		}
 	}
@@ -575,7 +655,9 @@ class EmbeddingsManager {
 
 			return embeddings;
 		} catch (error) {
-			log.error('[HED Embeddings] Batch embedding failed:', error);
+			if (!(error instanceof WorkerStopped)) {
+				log.error('[HED Embeddings] Batch embedding failed:', error);
+			}
 			return null;
 		}
 	}
