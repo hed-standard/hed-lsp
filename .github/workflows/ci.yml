@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # Its CUDA download from Microsoft can time out and fail an install; the CPU library is in the package.
+  ONNXRUNTIME_NODE_INSTALL: skip
+
 jobs:
   lint:
     name: Lint & Format (Biome)
