@@ -244,7 +244,7 @@ export interface RuntimeOptions {
  * Progress callback for model download.
  */
 export type ProgressCallback = (progress: {
-	status: 'downloading' | 'loading' | 'ready' | 'error';
+	status: 'downloading' | 'loading' | 'ready' | 'error' | 'stopped';
 	message: string;
 	progress?: number; // 0-100
 }) => void;
@@ -557,16 +557,19 @@ class EmbeddingsManager {
 
 			this.modelLoaded = true;
 			log.info('[HED Embeddings] Model loaded successfully');
-			this.report({
-				status: 'ready',
-				message: 'Semantic search ready',
-			});
+			// Semantic search can be turned off while a cached model loads; the model then stays unused.
+			this.report(
+				this.config.enabled
+					? { status: 'ready', message: 'Semantic search ready' }
+					: { status: 'stopped', message: 'Semantic search is off' },
+			);
 			return true;
 		} catch (error) {
 			const workerStopped = error instanceof WorkerStopped;
 			if (workerStopped && error.onPurpose) {
 				// The worker was stopped on purpose, by a shutdown or a cache deletion; that is not a failure.
 				log.info('[HED Embeddings] Model load stopped with the embedding worker');
+				this.report({ status: 'stopped', message: 'Model load stopped' });
 				return false;
 			}
 			const couldNotDownload = !allowDownload || this.downloadStops !== stopsBefore;
@@ -582,10 +585,16 @@ class EmbeddingsManager {
 			if (this.downloadsStopped && this.downloadStops !== stopsBefore && canceled) {
 				// The caller stopped the download on purpose; that is not an error to show.
 				log.info('[HED Embeddings] Model download stopped');
+				this.report({ status: 'stopped', message: 'Model download stopped' });
 				return false;
 			}
 			if (!workerStopped) {
 				log.error('[HED Embeddings] Failed to load model:', error);
+				if (!this.config.enabled) {
+					// Semantic search was turned off while the model loaded, so its failure concerns no one.
+					this.report({ status: 'stopped', message: 'Semantic search is off' });
+					return false;
+				}
 			}
 			this.report({
 				status: 'error',
