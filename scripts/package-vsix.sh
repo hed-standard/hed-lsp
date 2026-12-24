@@ -201,7 +201,7 @@ for target in "${targets[@]}"; do
 		done < <(sharp_packages "$target")
 	} >>"$ignore_file"
 	out="dist/hed-lsp-$target-$version.vsix"
-	bunx --package @vscode/vsce vsce package --no-dependencies --target "$target" --ignoreFile "$ignore_file" --out "$out"
+	bunx --package @vscode/vsce@4.1.1 vsce package --no-dependencies --target "$target" --ignoreFile "$ignore_file" --out "$out"
 	check_vsix "$out" "$target" "$platform" "$arch"
 done
 
