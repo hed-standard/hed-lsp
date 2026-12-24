@@ -1,7 +1,8 @@
 /**
  * Tests for the language server's disk cache of schema files: the directory it picks from the
  * client's initialization options or the home directory, and a schema it fetched once loading again
- * through a GitHub outage.
+ * through a GitHub outage, and the compiled server filling the directory when a document opens (run
+ * `bun run compile` first).
  *
  * The outage test fetches real schema files from GitHub once, through the install the language
  * server runs at initialization, then refuses every request with an HTTP fixture, the only stand-in
@@ -9,12 +10,16 @@
  * serve the files instead. No mocks.
  */
 
+import { spawn } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { createMessageConnection, StreamMessageReader, StreamMessageWriter } from 'vscode-languageserver/node';
 import { LANGUAGE_SERVER_SCHEMA_TIMEOUT_MS, languageServerSchemaCacheDir } from '../engine/schemaFileCache.js';
 import { persistLanguageServerDownloads, SchemaManager } from '../engine/schemaManager.js';
+import { defaultSettings } from '../types.js';
 
 /** An HTTP fixture that refuses every request, as fetch does when the network is down. */
 const refuseAll: typeof fetch = async (input) => {
@@ -143,4 +148,58 @@ describe('the language server schema cache through a GitHub outage', () => {
 		expect(failures).toHaveLength(1);
 		expect(failures[0]).toContain('not kept on disk');
 	}, 120_000);
+});
+
+describe('the compiled language server', () => {
+	it('fills schemaCacheDir when a HED document opens, before any completion or validation', async () => {
+		const serverEntry = path.join(__dirname, '..', '..', 'out', 'server.js');
+		if (!fs.existsSync(serverEntry)) {
+			throw new Error(`${serverEntry} is missing; run "bun run compile" before this test`);
+		}
+		const dataset = fs.mkdtempSync(path.join(SCRATCH, 'dataset-'));
+		fs.writeFileSync(
+			path.join(dataset, 'dataset_description.json'),
+			JSON.stringify({ Name: 'warm', BIDSVersion: '1.9.0', HEDVersion: '8.3.0' }),
+		);
+		const schemaCacheDir = path.join(dataset, 'storage', 'schemas');
+		const child = spawn(process.execPath, [serverEntry, '--stdio'], { stdio: ['pipe', 'pipe', 'ignore'] });
+		const connection = createMessageConnection(
+			new StreamMessageReader(child.stdout),
+			new StreamMessageWriter(child.stdin),
+		);
+		connection.listen();
+		try {
+			await connection.sendRequest('initialize', {
+				processId: null,
+				rootUri: null,
+				capabilities: {},
+				initializationOptions: { schemaCacheDir },
+			});
+			connection.sendNotification('initialized', {});
+			// Validation is off, so only the load at open can ask for the schema.
+			connection.sendNotification('workspace/didChangeConfiguration', {
+				settings: { hed: { ...defaultSettings, validateOnChange: false } },
+			});
+			connection.sendNotification('textDocument/didOpen', {
+				textDocument: {
+					uri: pathToFileURL(path.join(dataset, 'task-x_events.json')).href,
+					languageId: 'json',
+					version: 1,
+					text: JSON.stringify({ trial_type: { HED: { go: 'Sensory-event' } } }),
+				},
+			});
+
+			await expect
+				.poll(() => (fs.existsSync(schemaCacheDir) ? fs.readdirSync(schemaCacheDir) : []), {
+					timeout: 120_000,
+					interval: 200,
+				})
+				.toEqual(expect.arrayContaining(['HED_lang_1.2.0.xml', 'HED_score_2.2.0.xml']));
+		} finally {
+			const exited = new Promise((resolve) => child.once('exit', resolve));
+			child.kill();
+			await exited;
+			connection.dispose();
+		}
+	}, 150_000);
 });
