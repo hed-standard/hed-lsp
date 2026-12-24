@@ -711,8 +711,9 @@ async function validateDocumentNow(document: TextDocument): Promise<void> {
 		// Limit number of problems
 		const limitedDiagnostics = diagnostics.slice(0, settings.maxNumberOfProblems);
 
-		// Send diagnostics
-		connection.sendDiagnostics({ uri: document.uri, diagnostics: limitedDiagnostics });
+		// Send diagnostics, and wait until they are written: the schema load below would hold back a
+		// message that is still queued.
+		await connection.sendDiagnostics({ uri: document.uri, diagnostics: limitedDiagnostics });
 	} catch (error) {
 		connection.console.error(`Validation error: ${error}`);
 	} finally {
