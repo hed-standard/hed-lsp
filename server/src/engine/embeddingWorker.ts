@@ -41,7 +41,7 @@ export interface LoadRequest {
 	dtype: string;
 	cacheDir: string;
 	allowDownload: boolean;
-	/** ONNX Runtime's `intraOpNumThreads`; ONNX Runtime sizes its own pool when unset. */
+	/** ONNX Runtime's `intraOpNumThreads`, without spinning; ONNX Runtime sizes its own pool, which spins, when unset. */
 	threads?: number;
 	/** transformers.js's `env.remoteHost`; its own default, the Hugging Face Hub, when unset. */
 	remoteHost?: string;
@@ -120,6 +120,15 @@ function post(response: WorkerResponse, transfer: ArrayBuffer[] = []): void {
 	parentPort?.postMessage(response, transfer);
 }
 
+/**
+ * The session options for a set number of threads. ONNX Runtime's own threads spin by default while they
+ * wait for work, between two embeddings too, and under a CPU quota, such as a container's, that time is
+ * taken from the main thread and the model. Without spinning they sleep; the vectors are the same.
+ */
+function sessionOptions(threads: number) {
+	return { intraOpNumThreads: threads, extra: { 'session.intra_op.allow_spinning': '0' } };
+}
+
 async function load(request: LoadRequest): Promise<void> {
 	const stopsBefore = stops;
 	// Dynamic import of the ES module, as the main thread did before the split. In the esbuild bundle on
@@ -141,7 +150,7 @@ async function load(request: LoadRequest): Promise<void> {
 	const loaded = await pipeline('feature-extraction', request.modelId, {
 		dtype: request.dtype as never,
 		progress_callback: (data: ProgressData) => post({ type: 'progress', id: request.id, data }),
-		...(request.threads === undefined ? {} : { session_options: { intraOpNumThreads: request.threads } }),
+		...(request.threads === undefined ? {} : { session_options: sessionOptions(request.threads) }),
 	});
 	extractor = loaded as unknown as Extractor;
 }

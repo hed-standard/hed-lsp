@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The threads of the embedding model in the daemon sleep instead of spinning while they wait for work, so they use less of a container's CPU quota. Suggestions and their scores are unchanged.
+
 ## [0.5.5]
 
 ### Added
