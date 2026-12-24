@@ -284,6 +284,8 @@ async function talk(bin: string, cwd: string): Promise<void> {
 		rootUri: null,
 		capabilities: {},
 		clientInfo: { name: 'npm-pack-smoke' },
+		// Not the user's cache, so a run neither reads nor leaves files there.
+		initializationOptions: { schemaCacheDir: path.join(cwd, 'schemas') },
 	});
 	if (init.error || !init.result?.capabilities?.textDocumentSync) {
 		fail(`initialize answered ${JSON.stringify(init)}`);

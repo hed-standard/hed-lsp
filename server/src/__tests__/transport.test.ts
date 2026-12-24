@@ -61,7 +61,12 @@ function startServer(nodeArgs: string[] = [], env: NodeJS.ProcessEnv = {}): Sess
 
 /** Initialize as a client with these capabilities. */
 async function initialize(session: Session, capabilities: Record<string, unknown>): Promise<void> {
-	await session.connection.sendRequest('initialize', { processId: null, rootUri: null, capabilities });
+	await session.connection.sendRequest('initialize', {
+		processId: null,
+		rootUri: null,
+		capabilities,
+		initializationOptions: { schemaCacheDir: session.schemaCacheDir },
+	});
 	session.connection.sendNotification('initialized', {});
 }
 
