@@ -84,6 +84,18 @@ describe('stopping a model download', () => {
 		expect(requests).toBe(before);
 	}, 60000);
 
+	it('asks for nothing when the stop arrives before the load has reached its first download', async () => {
+		embeddingsManager.setRuntimeOptions({ remoteHost: url });
+		embeddingsManager.setEnabled(true);
+		const before = requests;
+
+		const load = embeddingsManager.initializeModel();
+		embeddingsManager.stopDownloads();
+
+		expect(await load).toBe(false);
+		expect(requests).toBe(before);
+	}, 60000);
+
 	it('counts a cache as complete only when every model file is there', () => {
 		const modelDir = path.join(home, '.cache', 'huggingface', 'hub', ...MODEL_ID.split('/'));
 		fs.mkdirSync(path.join(modelDir, 'onnx'), { recursive: true });

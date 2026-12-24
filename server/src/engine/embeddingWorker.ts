@@ -73,6 +73,8 @@ let transformers: Transformers | null = null;
 let extractor: Extractor | null = null;
 /** Aborted by a stopDownloads request, which ends every model download in flight. */
 let downloads = new AbortController();
+/** How many stopDownloads requests have arrived, so a load can tell that one overtook it. */
+let stops = 0;
 /** transformers.js's own `env.remoteHost`, restored by a load that does not set one. */
 let defaultRemoteHost: string | undefined;
 
@@ -88,11 +90,13 @@ function post(response: WorkerResponse, transfer: ArrayBuffer[] = []): void {
 }
 
 async function load(request: LoadRequest): Promise<void> {
-	// Dynamic import of the ES module, as the main thread did before the split.
+	const stopsBefore = stops;
+	// Dynamic import of the ES module, as the main thread did before the split. A stopDownloads request
+	// can arrive while it runs, and this load must then not turn downloads back on.
 	transformers ??= await import('@huggingface/transformers');
 	const { env, pipeline } = transformers;
 	env.cacheDir = request.cacheDir;
-	env.allowRemoteModels = request.allowDownload;
+	env.allowRemoteModels = request.allowDownload && stops === stopsBefore;
 	defaultRemoteHost ??= env.remoteHost;
 	env.remoteHost = request.remoteHost ?? defaultRemoteHost;
 	// Every model file is fetched through here, so a stopDownloads request can end a download in flight.
@@ -124,6 +128,7 @@ async function embed(request: EmbedRequest): Promise<Float32Array> {
 
 async function handle(request: WorkerRequest): Promise<void> {
 	if (request.type === 'stopDownloads') {
+		stops++;
 		if (transformers) {
 			transformers.env.allowRemoteModels = false;
 		}
