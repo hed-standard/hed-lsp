@@ -336,6 +336,56 @@ globalThis.fetch = async (input, init) => {
 		}
 	}, 150000);
 
+	it.each([
+		['sends no settings', {}],
+		['fails the first workspace/configuration and then answers null', { workspace: { configuration: true } }],
+	])(
+		'never asks for the model for a client that %s',
+		async (_name, capabilities) => {
+			// A preload that records every address the server fetches and refuses it, as offline.
+			const dir = mkdtempSync(path.join(os.tmpdir(), 'hed-lsp-no-download-'));
+			const record = path.join(dir, 'fetched.txt');
+			const preload = path.join(dir, 'record-fetch.cjs');
+			writeFileSync(record, '');
+			writeFileSync(
+				preload,
+				`globalThis.fetch = async (input) => {
+	const target = String(input?.url ?? input);
+	require('node:fs').appendFileSync(${JSON.stringify(record)}, target + '\\n');
+	throw new TypeError('fetch failed: refused by the test fixture');
+};
+`,
+			);
+			const session = startServer(['--require', preload], { HOME: dir, USERPROFILE: dir });
+			try {
+				let asked = 0;
+				session.connection.onRequest('workspace/configuration', (params: { items: unknown[] }) => {
+					if (asked++ === 0) {
+						throw new Error('refused by the test client');
+					}
+					return params.items.map(() => null);
+				});
+				await initialize(session, capabilities);
+				const answer = (await session.connection.sendRequest('hed/suggest', {
+					queries: ['red square'],
+					top: 10,
+					semantic: true,
+				})) as Record<string, string[]>;
+				// Keywords and the schema still answer.
+				expect(answer['red square'].length).toBeGreaterThan(0);
+				const fetched = readFileSync(record, 'utf-8').split('\n').filter(Boolean);
+				// The schema was asked for, so the record works.
+				expect(fetched.length).toBeGreaterThan(0);
+				expect(fetched.filter((target) => target.includes('huggingface'))).toEqual([]);
+				expect(await stopServer(session)).toBe(0);
+			} finally {
+				session.child.kill();
+				rmSync(dir, { recursive: true, force: true });
+			}
+		},
+		150000,
+	);
+
 	it('serves hed/suggest without a schema on the bundled libraries when the network refuses', async () => {
 		// An HTTP fixture that refuses every request, loaded into the server process before it starts, so
 		// the fetch of 8.5.0 and the current library releases fails as it does offline.

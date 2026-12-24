@@ -77,6 +77,10 @@ setLogger({
 	error: (message, detail) => console.error(lineText(message, detail)),
 });
 
+// Download no model until a client's settings allow it (`applySemanticSettings`): a request can arrive
+// before the settings do, and a client may never send any or fail to answer for them.
+embeddingsManager.stopDownloads();
+
 // Create a document manager
 const documents = new TextDocuments(TextDocument);
 
@@ -408,13 +412,12 @@ connection.onInitialized(async () => {
 		connection.console.log(`[HED] Model progress: ${progress.status} - ${progress.message}`);
 	});
 
-	// Apply the initial semantic search setting; in local mode an enabled setting starts the download
-	if (hasConfigurationCapability) {
-		try {
-			applySemanticSettings(await getGlobalSettings());
-		} catch (_error) {
-			connection.console.log('[HED] Could not get initial configuration');
-		}
+	// Apply the initial semantic search setting; in local mode an enabled setting starts the download.
+	// A client without the configuration capability starts with the defaults, which are off.
+	try {
+		applySemanticSettings(hasConfigurationCapability ? await getGlobalSettings() : globalSettings);
+	} catch (_error) {
+		connection.console.log('[HED] Could not get initial configuration');
 	}
 
 	if (hasWorkspaceFolderCapability) {

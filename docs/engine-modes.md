@@ -93,10 +93,11 @@ The lines never contain HED strings or queries.
 
 `hed.enableSemanticSearch` is on by default in the VS Code extension, and the public engine at `hedtools.org` runs with semantic search enabled.
 A language server client that sends no settings keeps `enableSemanticSearch` off (`defaultSettings.enableSemanticSearch` is `false`), so headless clients in local mode do not download the local model.
+For such a client, `hed/suggest` with `semantic: true` uses the model only if it is already cached; to let the server download it, send `enableSemanticSearch: true`.
 
 | `hed.enableSemanticSearch` on | Completion | `TAG_INVALID` Quick Fixes | `hed/suggest` |
 |---|---|---|---|
-| Local mode | The local model once cached or explicitly enabled; otherwise keywords until the user accepts the one-time download prompt (about 600 MB) | The local model if already loaded; otherwise local keyword and schema search (never downloads) | The local model when `semantic: true` is requested |
+| Local mode | The local model once cached or explicitly enabled; otherwise keywords until the user accepts the one-time download prompt (about 600 MB) | The local model if already loaded; otherwise local keyword and schema search (never downloads) | With `semantic: true`, the local model, downloaded if needed when `hed.enableSemanticSearch` is explicitly on; otherwise only a model that is already cached, else keywords and the schema |
 | Remote mode, model loaded or every file of it cached | That model; a cached one is loaded with downloads turned off | The remote engine, with `semantic: true` | The remote engine, with `semantic: true` |
 | Remote mode, model not fully cached | The remote engine (`/v1/suggest` with `semantic: true`, cached in memory), falling back to keywords on error | The remote engine, with `semantic: true` (falling back to local keyword and schema search) | The remote engine, with `semantic: true` |
 
