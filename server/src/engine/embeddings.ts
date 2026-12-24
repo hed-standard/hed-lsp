@@ -78,6 +78,9 @@ const STARTING: typeof WORKER_STATE.starting = 0;
 const RUNNING: typeof WORKER_STATE.running = 1;
 const REFUSED: typeof WORKER_STATE.refused = 3;
 
+/** Worker stops without a successful embed between them, after which the manager turns itself off. */
+const MAX_WORKER_STOPS = 2;
+
 /**
  * The rejection of the calls in flight when the worker stops: on purpose (`shutdown`, `deleteCache`), or
  * by itself, which `onWorkerStopped` has already logged. Neither is logged again for the call.
@@ -234,6 +237,8 @@ class EmbeddingsManager {
 	/** Calls to the worker that have not been answered, by request id. */
 	private readonly pending = new Map<number, PendingCall>();
 	private nextRequestId = 0;
+	/** Times the worker stopped by itself since the last embed that succeeded. */
+	private workerStops = 0;
 
 	/**
 	 * Set how the model is loaded. The options apply the next time the model loads; a model that is
@@ -379,6 +384,8 @@ class EmbeddingsManager {
 	/**
 	 * The worker stopped without being asked: it threw outside a call, or its thread ended. Every call in
 	 * flight fails with the reason, the stop is logged once, and the next embed starts a new worker.
+	 * A worker that stops again before any embed succeeded would load the model anew for every embed, so
+	 * the manager then turns itself off, as after a load that fails, until `setEnabled` turns it on.
 	 * There is no fallback to inference on this thread. A worker stopped on purpose is no longer
 	 * `this.worker`, so its exit is ignored, and so is the exit that follows an error.
 	 */
@@ -388,7 +395,17 @@ class EmbeddingsManager {
 		}
 		this.worker = null;
 		this.modelLoaded = false;
-		log.error('[HED Embeddings] The embedding worker stopped:', reason);
+		this.workerStops++;
+		if (this.workerStops < MAX_WORKER_STOPS) {
+			log.error('[HED Embeddings] The embedding worker stopped:', reason);
+		} else {
+			this.config.enabled = false;
+			log.error('[HED Embeddings] The embedding worker stopped again, so semantic search is off:', reason);
+			this.progressCallback?.({
+				status: 'error',
+				message: 'Semantic search is off: the embedding model keeps stopping',
+			});
+		}
 		this.rejectPending(new WorkerStopped(`the embedding worker stopped: ${reason.message}`, false));
 	}
 
@@ -623,6 +640,7 @@ class EmbeddingsManager {
 		if (response.type !== 'embedded') {
 			throw new Error(`the embedding worker answered an embed with ${response.type}`);
 		}
+		this.workerStops = 0;
 		return response.data;
 	}
 

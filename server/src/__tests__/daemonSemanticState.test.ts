@@ -20,6 +20,7 @@ import {
 } from '../daemon/semantic.js';
 import { EMBEDDING_SCHEMA_VERSION, embeddingsManager, suggestBatch } from '../engine/index.js';
 import { BUNDLED, call, postJson, type RunningDaemon, startDaemon, testConfig, waitFor } from './daemonHarness.js';
+import { stopWorkerOnEveryEmbed } from './workerFaults.js';
 
 const realHome = process.env.HOME;
 let emptyHome: string;
@@ -236,7 +237,8 @@ describe('semantic recovery', () => {
 
 			// The worker ends as in a crash, and the cache it would load from is empty.
 			process.env.HOME = emptyHome;
-			await workerState().worker?.terminate();
+			workerState().worker?.postMessage(null);
+			await waitFor(() => workerState().worker === null, 15000, 'the worker to stop');
 			const ask = () => postJson(daemon?.url ?? '', '/v1/suggest', { queries: ['xyzzy nonsense'], semantic: true });
 			const lost = await ask();
 
@@ -247,6 +249,39 @@ describe('semantic recovery', () => {
 			restoreHome();
 			await waitFor(async () => (await health(daemon?.url ?? '')).state === 'ready', 60000, 'ready again');
 			expect((await ask()).json.semantic).toEqual({ requested: true, status: 'ok' });
+		},
+		150000,
+	);
+});
+
+describe('a worker that stops in every embed', () => {
+	it.skipIf(!modelCached)(
+		'loads the model once more, not once per query, and then reports unavailable and backs off (model cached)',
+		async () => {
+			restoreHome();
+			daemon = await startDaemon(SEMANTIC_NO_DOWNLOADS, { semanticBackoff: { baseMs: 1500, maxMs: 1500 } });
+			await waitFor(async () => (await health(daemon?.url ?? '')).state === 'ready', 60000, 'ready');
+			const loads = (): number =>
+				daemon?.rawLines.filter((line) => line.includes('Loading Qwen3-Embedding model')).length ?? 0;
+			expect(loads()).toBe(1);
+			const queries = Array.from({ length: 8 }, (_, i) => `xyzzy nonsense ${i}`);
+
+			const restore = stopWorkerOnEveryEmbed();
+			try {
+				const reply = await postJson(daemon.url, '/v1/suggest', { queries, semantic: true });
+
+				expect(reply.status).toBe(200);
+				expect(reply.json.semantic).toEqual({ requested: true, status: 'unavailable' });
+				expect(loads()).toBe(2);
+				expect(await health(daemon.url)).toMatchObject({ state: 'unavailable', failures: 1 });
+				expect(daemon.rawLines.some((line) => line.includes('the embedding model was lost after it was ready'))).toBe(
+					true,
+				);
+			} finally {
+				restore();
+			}
+			await waitFor(async () => (await health(daemon?.url ?? '')).state === 'ready', 60000, 'ready again');
+			expect(loads()).toBe(3);
 		},
 		150000,
 	);

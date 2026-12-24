@@ -15,6 +15,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { DTYPE, MODEL_ID, modelCacheDir, NORMALIZE, POOLING } from '../engine/embeddingConfig.js';
 import { embeddingsManager, type ProgressCallback } from '../engine/embeddings.js';
 import { setLogger } from '../engine/log.js';
+import { stopWorkerOnEveryEmbed } from './workerFaults.js';
 
 const serverDir = path.join(__dirname, '..', '..');
 
@@ -138,14 +139,23 @@ suite('embedding worker thread (model cached)', () => {
 	it('keeps the event loop free while a text embeds', async () => {
 		await loadModel();
 		await embeddingsManager.embed('warm up');
-		let vector: number[] | null = null;
+		// The best of three runs, so another process that takes the processor for a moment does not fail it.
+		const runs: { gap: number; took: number }[] = [];
+		for (let run = 0; run < 3; run++) {
+			let vector: number[] | null = null;
+			const startedAt = performance.now();
+			const gap = await largestEventLoopGap(async () => {
+				vector = await embeddingsManager.embed(LONG_TEXT);
+			});
+			expect(vector).toHaveLength(1024);
+			runs.push({ gap, took: performance.now() - startedAt });
+		}
 
-		const gap = await largestEventLoopGap(async () => {
-			vector = await embeddingsManager.embed(LONG_TEXT);
-		});
+		const best = runs.reduce((a, b) => (b.gap < a.gap ? b : a));
 
-		expect(vector).toHaveLength(1024);
-		expect(gap).toBeLessThan(50);
+		expect(best.gap, JSON.stringify(runs)).toBeLessThan(50);
+		// An embed shorter than this would pass on the main thread too, so the gap would prove nothing.
+		expect(best.took, JSON.stringify(runs)).toBeGreaterThan(200);
 	}, 120000);
 
 	it('fails the calls in flight when the worker stops, logs it once, and starts a new worker on the next call', async () => {
@@ -158,12 +168,13 @@ suite('embedding worker thread (model cached)', () => {
 		try {
 			const failuresBefore = embeddingsManager.embedFailureCount();
 			const inFlight = embeddingsManager.embed(LONG_TEXT);
-			// Ended from outside the manager, which sees an exit it did not ask for: a crash.
-			await worker?.terminate();
+			// Not a request, so the worker throws outside a call and its thread ends, as in a crash.
+			worker?.postMessage(null);
 
 			expect(await inFlight).toBeNull();
 			expect(embeddingsManager.embedFailureCount()).toBe(failuresBefore + 1);
-			expect(errors.filter((line) => line.includes('The embedding worker stopped'))).toHaveLength(1);
+			expect(errors).toHaveLength(1);
+			expect(errors[0]).toContain('The embedding worker stopped');
 			expect(embeddingsManager.isModelLoaded()).toBe(false);
 
 			const again = await embeddingsManager.embed('red square');
@@ -171,7 +182,43 @@ suite('embedding worker thread (model cached)', () => {
 			expect(currentWorker()).not.toBe(worker);
 			expect(embeddingsManager.isModelLoaded()).toBe(true);
 			expect(again).toEqual(expected);
+			expect(errors).toHaveLength(1);
 		} finally {
+			setLogger(previous);
+		}
+	}, 120000);
+
+	it('turns itself off when the worker stops twice with no successful embed between, not when one succeeds', async () => {
+		await loadModel();
+		await embeddingsManager.loadEmbeddings();
+		const lines: string[] = [];
+		const errors: string[] = [];
+		const previous = setLogger({ info: (line) => lines.push(line), error: (line) => errors.push(line) });
+		const loads = (): number => lines.filter((line) => line.includes('Loading Qwen3-Embedding model')).length;
+		const restore = stopWorkerOnEveryEmbed();
+		try {
+			expect(await embeddingsManager.embed('red square')).toBeNull();
+			expect(embeddingsManager.isAvailable()).toBe(true);
+			restore();
+			expect(await embeddingsManager.embed('red square')).toHaveLength(1024);
+			expect(loads()).toBe(1);
+
+			// The embed that succeeded started the count again, so it takes two more stops.
+			stopWorkerOnEveryEmbed();
+			expect(await embeddingsManager.embed('red square')).toBeNull();
+			expect(embeddingsManager.isAvailable()).toBe(true);
+			expect(await embeddingsManager.embed('red square')).toBeNull();
+			expect(embeddingsManager.isAvailable()).toBe(false);
+			expect(loads()).toBe(2);
+
+			for (let i = 0; i < 5; i++) {
+				expect(await embeddingsManager.embed('red square')).toBeNull();
+			}
+			expect(loads()).toBe(2);
+			expect(errors).toHaveLength(3);
+			expect(errors.at(-1)).toContain('stopped again, so semantic search is off');
+		} finally {
+			restore();
 			setLogger(previous);
 		}
 	}, 120000);

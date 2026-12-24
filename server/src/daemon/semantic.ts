@@ -6,7 +6,8 @@
  * results. The engine's own warm-up inside `suggestBatch` is never used.
  *
  * States: `disabled` (the flag is off), `loading` (the first warm-up has not finished), `ready`,
- * and `unavailable` (a warm-up failed; the next retry runs in the background).
+ * and `unavailable` (a warm-up failed, or the model was lost after it was ready, because its worker
+ * kept stopping or could not load it again; the next warm-up runs in the background).
  */
 
 import { EMBEDDING_SCHEMA_VERSION, embeddingsManager, type SemanticStep } from '../engine/index.js';
@@ -213,14 +214,20 @@ export class SemanticService {
 		}
 	}
 
-	/** Stop, and end the embedding worker this service started. Call it once no request is running. */
+	/**
+	 * Stop, and end the embedding worker this service started. Call it once no request is running. The
+	 * wait is bounded: a worker still inside a native call is left to end by itself, and the exit of the
+	 * process waits for it, so the daemon never ends the thread in the middle of one.
+	 */
 	async close(): Promise<void> {
 		this.stop();
 		if (!this.started) {
 			return;
 		}
 		try {
-			await embeddingsManager.shutdown();
+			if (!(await embeddingsManager.shutdown())) {
+				this.logger?.warn('the embedding worker is still busy; the exit of the process waits for it');
+			}
 		} catch (error) {
 			this.logger?.error('stopping the embedding worker failed', errorDetail(error));
 		}
@@ -228,12 +235,13 @@ export class SemanticService {
 
 	/**
 	 * Notice a model that was lost after it was ready. A worker that stops is started again by the next
-	 * embed; when that load fails, the engine switches its embeddings off, and only a new warm-up
-	 * brings them back, so the service becomes `unavailable` and retries as after a failed warm-up.
+	 * embed; when that load fails, or the worker stops again before an embed has succeeded, the engine
+	 * switches its embeddings off, and only a new warm-up brings them back, so the service becomes
+	 * `unavailable` and retries as after a failed warm-up.
 	 */
 	private checkModelLost(): void {
 		if (this.state === 'ready' && !this.stopped && !embeddingsManager.isAvailable()) {
-			this.recordFailure();
+			this.recordFailure('the embedding model was lost after it was ready');
 		}
 	}
 
@@ -259,15 +267,15 @@ export class SemanticService {
 			this.logger?.info('semantic search is ready');
 			return;
 		}
-		this.recordFailure();
+		this.recordFailure('semantic warm-up failed');
 	}
 
-	/** Become `unavailable`, and schedule the next warm-up. */
-	private recordFailure(): void {
+	/** Become `unavailable`, log why, and schedule the next warm-up. */
+	private recordFailure(message: string): void {
 		this.failures++;
 		this.state = 'unavailable';
 		const waitMs = semanticBackoffMs(this.failures, this.backoff);
-		this.logger?.warn('semantic warm-up failed', {
+		this.logger?.warn(message, {
 			failures: this.failures,
 			retryAfterSeconds: Math.ceil(waitMs / 1000),
 		});
