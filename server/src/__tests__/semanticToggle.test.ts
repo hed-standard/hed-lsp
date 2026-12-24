@@ -62,8 +62,12 @@ async function start(env: NodeJS.ProcessEnv = {}): Promise<Session> {
 	);
 	const statuses: string[] = [];
 	const logs: string[] = [];
-	connection.onNotification('hed/modelProgress', (update: { status: string }) => statuses.push(update.status));
-	connection.onNotification('window/logMessage', (params: { message: string }) => logs.push(params.message));
+	connection.onNotification('hed/modelProgress', (update: { status: string }) => {
+		statuses.push(update.status);
+	});
+	connection.onNotification('window/logMessage', (params: { message: string }) => {
+		logs.push(params.message);
+	});
 	connection.listen();
 	await connection.sendRequest('initialize', {
 		processId: null,

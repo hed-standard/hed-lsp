@@ -326,9 +326,9 @@ globalThis.fetch = async (input, init) => {
 		);
 		const session = startServer(['--require', preload], { HOME: dir, USERPROFILE: dir });
 		const statuses: string[] = [];
-		session.connection.onNotification('hed/modelProgress', (update: { status: string }) =>
-			statuses.push(update.status),
-		);
+		session.connection.onNotification('hed/modelProgress', (update: { status: string }) => {
+			statuses.push(update.status);
+		});
 		try {
 			await initialize(session, {});
 			session.connection.sendNotification('workspace/didChangeConfiguration', {

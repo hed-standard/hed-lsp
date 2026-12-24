@@ -26,7 +26,7 @@ const compiled = path.join(__dirname, '..', '..', '..', 'client', 'out', 'modelP
 if (!fs.existsSync(compiled)) {
 	throw new Error(`${compiled} is missing; run "bun run compile" at the repository root first`);
 }
-const { modelProgressView } = (await import(compiled)) as ModelProgressModule;
+const { modelProgressView } = require(compiled) as ModelProgressModule;
 
 const LOCAL = { semanticSearch: true, downloadAllowed: true };
 const REMOTE = { semanticSearch: true, downloadAllowed: false };
