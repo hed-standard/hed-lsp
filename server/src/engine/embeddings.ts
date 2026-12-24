@@ -116,6 +116,42 @@ type Unnumbered<T> = T extends { id: number } ? Omit<T, 'id'> : never;
 export const EXACT_KEYWORD_SIMILARITY = 0.95;
 
 /**
+ * How `findSimilar` decides which similarities count. `absolute` keeps everything above fixed values and
+ * is what production uses. `relative` places the cut in the distribution of the query's own similarities
+ * over all tags. It did not clear its evaluation gate (docs/semantic-search.md), so only the eval harness
+ * asks for it.
+ */
+export type SimilarityCut = 'absolute' | 'relative';
+
+/** The lowest similarities that count: for a keyword to vote, and for a tag to match directly. */
+export interface CutValues {
+	keyword: number;
+	tag: number;
+}
+
+/** Minimum similarity to consider a keyword match, with the absolute cut. */
+const KEYWORD_THRESHOLD = 0.6;
+/** Minimum similarity for a direct tag match, with the absolute cut. */
+const TAG_THRESHOLD = 0.5;
+
+/** The relative cut: the share of the tags above the keyword cut, and how far above it the tag cut lies. */
+const RELATIVE_TOP_SHARE = 0.05;
+const RELATIVE_TAG_MARGIN = 0.04;
+
+/**
+ * The cut for one query, given its similarity to every tag. The relative keyword cut is the 95th percentile
+ * of those similarities, and the relative tag cut lies a fixed margin above it.
+ */
+export function similarityCut(tagSimilarities: readonly number[], cut: SimilarityCut): CutValues {
+	if (cut === 'absolute' || tagSimilarities.length === 0) {
+		return { keyword: KEYWORD_THRESHOLD, tag: TAG_THRESHOLD };
+	}
+	const descending = [...tagSimilarities].sort((a, b) => b - a);
+	const keyword = descending[Math.floor(RELATIVE_TOP_SHARE * descending.length)];
+	return { keyword, tag: keyword + RELATIVE_TAG_MARGIN };
+}
+
+/**
  * Embedding entry for a HED tag.
  */
 export interface TagEmbedding {
@@ -751,11 +787,14 @@ class EmbeddingsManager {
 	 * - Keyword search finds "bird" close to "dog", "cat" → votes for Animal
 	 * - Tag search finds "bird" close to "Animal" directly
 	 * - Animal gets evidence from both sources → high confidence
+	 *
+	 * `cut` chooses which similarities count as evidence; see `SimilarityCut`.
 	 */
 	async findSimilar(
 		query: string,
 		topK: number = 10,
 		format: QueryFormat = DEFAULT_QUERY_FORMAT,
+		cut: SimilarityCut = 'absolute',
 	): Promise<SemanticMatch[]> {
 		// Try to load pre-computed embeddings first
 		await this.loadEmbeddings();
@@ -780,9 +819,17 @@ class EmbeddingsManager {
 
 		// ============ DUAL-EMBEDDING SEARCH ============
 
+		const tagSimilarities = Array.from(this.tagEmbeddings.values(), (entry) => ({
+			entry,
+			similarity: this.cosineSimilarity(queryEmbedding, entry.vector),
+		}));
+		const cutValues = similarityCut(
+			tagSimilarities.map((tag) => tag.similarity),
+			cut,
+		);
+
 		// 1. Search KEYWORD embeddings - collect votes for tags
 		const tagVotes: Map<string, { votes: number; maxSimilarity: number }> = new Map();
-		const KEYWORD_THRESHOLD = 0.6; // Minimum similarity to consider a keyword match
 		const TOP_KEYWORDS = 10; // Number of similar keywords to consider
 
 		if (this.keywordEmbeddings.length > 0) {
@@ -791,7 +838,7 @@ class EmbeddingsManager {
 
 			for (const kw of this.keywordEmbeddings) {
 				const similarity = this.cosineSimilarity(queryEmbedding, kw.vector);
-				if (similarity >= KEYWORD_THRESHOLD) {
+				if (similarity >= cutValues.keyword) {
 					keywordSimilarities.push({ keyword: kw, similarity });
 				}
 			}
@@ -815,12 +862,10 @@ class EmbeddingsManager {
 		}
 
 		// 2. Search TAG embeddings - find directly similar tags
-		const TAG_THRESHOLD = 0.5; // Minimum similarity for direct tag match
 		const directMatches: Map<string, { entry: TagEmbedding; similarity: number }> = new Map();
 
-		for (const [_key, entry] of this.tagEmbeddings) {
-			const similarity = this.cosineSimilarity(queryEmbedding, entry.vector);
-			if (similarity >= TAG_THRESHOLD) {
+		for (const { entry, similarity } of tagSimilarities) {
+			if (similarity >= cutValues.tag) {
 				directMatches.set(entry.tag, { entry, similarity });
 			}
 		}
