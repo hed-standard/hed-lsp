@@ -466,7 +466,9 @@ connection.onDidChangeConfiguration(async (change) => {
 	if (hasConfigurationCapability) {
 		documentSettings.clear();
 	} else {
-		globalSettings = change.settings.hed || defaultSettings;
+		// A client without `workspace/configuration` pushes its settings, often only some of them, or none
+		// (`settings: null`): the defaults fill in the rest, so a partial section never turns validation off.
+		globalSettings = { ...defaultSettings, ...change.settings?.hed };
 	}
 
 	// A change of the engine in effect starts the fallback notices over.
@@ -487,7 +489,7 @@ connection.onDidChangeConfiguration(async (change) => {
 	// workspace can only lower the privacy risk.
 	if (change.settings?.hed?.enableSemanticSearch !== undefined || hasConfigurationCapability) {
 		try {
-			const settings = hasConfigurationCapability ? await getGlobalSettings() : change.settings.hed;
+			const settings = hasConfigurationCapability ? await getGlobalSettings() : globalSettings;
 			if (settings?.enableSemanticSearch !== undefined) {
 				applySemanticSettings(settings);
 			}
