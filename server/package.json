@@ -13,7 +13,7 @@
 		"daemon": "node out/daemon/main.js",
 		"watch": "tsc -b -w",
 		"test": "tsc -b ../client . && vitest run",
-		"test:watch": "vitest"
+		"test:watch": "tsc -b ../client . && vitest"
 	},
 	"dependencies": {
 		"@huggingface/transformers": "^4.3.2",

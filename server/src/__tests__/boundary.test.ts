@@ -126,8 +126,10 @@ describe.each(rules)('$name boundary', (rule) => {
 
 describe('engine boundary', () => {
 	it('imports transformers.js in the embedding worker only, so the main thread never loads it', () => {
-		const importers = sourceFiles(engineDir).filter((file) =>
-			specifiersIn(fs.readFileSync(file, 'utf-8')).includes('@huggingface/transformers'),
+		const importers = sourceFiles(srcDir).filter(
+			(file) =>
+				!inside(__dirname, file) &&
+				specifiersIn(fs.readFileSync(file, 'utf-8')).some((name) => name.startsWith('@huggingface/transformers')),
 		);
 
 		expect(importers.map((file) => path.basename(file))).toEqual(['embeddingWorker.ts']);
