@@ -166,6 +166,37 @@ describe('stopping a model download', () => {
 		expect(await second).toBe(false);
 	}, 60000);
 
+	it('downloads after a stop before any worker, once downloads are allowed while the first load runs', async () => {
+		// As the language server starts: it stops downloads before anything else, a request then loads the
+		// model from the cache, and the client's settings allow the download before that load has failed.
+		await embeddingsManager.shutdown();
+		embeddingsManager.stopDownloads();
+		expect(currentWorker()).toBeNull();
+		embeddingsManager.setEnabled(true);
+		const before = requests;
+
+		const first = embeddingsManager.initializeModel();
+		allowDownloads();
+		const second = embeddingsManager.initializeModel();
+		await waitUntil(() => requests > before, 'the download');
+
+		embeddingsManager.stopDownloads();
+		expect(await first).toBe(false);
+		expect(await second).toBe(false);
+	}, 60000);
+
+	it('starts no worker for a stop, and downloads nothing in the load that follows it', async () => {
+		await embeddingsManager.shutdown();
+		allowDownloads();
+		embeddingsManager.stopDownloads();
+		expect(currentWorker()).toBeNull();
+		const before = requests;
+
+		expect(await embeddingsManager.initializeModel()).toBe(false);
+
+		expect(requests).toBe(before);
+	}, 60000);
+
 	it('fails the load when the worker stops during it, logs that once, and loads on a new worker after', async () => {
 		const errors: string[] = [];
 		const previous = setLogger({ info: () => {}, error: (message) => errors.push(message) });

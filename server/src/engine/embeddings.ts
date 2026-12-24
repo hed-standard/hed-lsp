@@ -470,6 +470,7 @@ class EmbeddingsManager {
 
 	private async _loadModel(retry = true): Promise<boolean> {
 		const stopsBefore = this.downloadStops;
+		const allowDownload = this.allowDownload;
 		try {
 			log.info('[HED Embeddings] Loading Qwen3-Embedding model...');
 			this.report({
@@ -481,7 +482,6 @@ class EmbeddingsManager {
 			log.info(`[HED Embeddings] Cache directory: ${cacheDir}`);
 
 			// Track download progress
-			const allowDownload = this.allowDownload;
 			let lastProgress = 0;
 			const progressHandler = (data: ProgressData) => {
 				if (data.status === 'progress' && data.progress !== undefined) {
@@ -533,10 +533,11 @@ class EmbeddingsManager {
 				log.info('[HED Embeddings] Model load stopped with the embedding worker');
 				return false;
 			}
-			if (retry && !workerStopped && this.downloadStops !== stopsBefore && this.allowDownload) {
-				// A stop ended this load, and downloads were allowed again before it failed. The caller that
-				// allowed them joined this load, so it starts over instead of failing.
-				log.info('[HED Embeddings] Downloads are allowed again; loading the model again');
+			const couldNotDownload = !allowDownload || this.downloadStops !== stopsBefore;
+			if (retry && !workerStopped && couldNotDownload && this.allowDownload) {
+				// This load was not allowed to download, or was stopped, and downloads were allowed before it
+				// failed. The caller that allowed them joined this load, so it starts over instead of failing.
+				log.info('[HED Embeddings] Downloads are allowed now; loading the model again');
 				return this._loadModel(false);
 			}
 			if (this.downloadsStopped && this.downloadStops !== stopsBefore) {
