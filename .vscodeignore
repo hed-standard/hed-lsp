@@ -25,6 +25,8 @@ tsconfig.json
 # Individual module files in out directories (bundled into single files)
 server/out/*.js
 !server/out/server.js
+# The embedding worker, which the server starts from the file beside its own
+!server/out/embeddingWorker.js
 server/out/__tests__/**
 server/out/eval/**
 server/out/engine/**

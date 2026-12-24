@@ -1,0 +1,149 @@
+/**
+ * The embedding worker: the thread that owns the ONNX pipeline of transformers.js. ONNX Runtime runs
+ * a model synchronously, so inference on the main thread stops its event loop for the length of a
+ * call (300 to 860 ms for one query on a laptop). Here it stops only this thread.
+ *
+ * The main thread (`embeddings.ts`) keeps the tag vectors and every search; only text-to-vector calls
+ * cross the thread. This module imports nothing of the engine, so the main thread never loads
+ * transformers.js, which imports sharp when it loads; a second load of sharp in a second thread is
+ * what the split avoids. It is compiled by tsc to `out/engine/embeddingWorker.js` and bundled by
+ * esbuild to `out/embeddingWorker.js`, beside the module that starts it in each layout.
+ */
+
+import { parentPort } from 'node:worker_threads';
+
+/** How the pipeline is loaded; the fields the main thread used to pass to transformers.js itself. */
+export interface LoadRequest {
+	type: 'load';
+	id: number;
+	modelId: string;
+	dtype: string;
+	cacheDir: string;
+	allowDownload: boolean;
+	/** ONNX Runtime's `intraOpNumThreads`; ONNX Runtime sizes its own pool when unset. */
+	threads?: number;
+	/** transformers.js's `env.remoteHost`; its own default, the Hugging Face Hub, when unset. */
+	remoteHost?: string;
+}
+
+/** Embed one text or a batch of texts. */
+export interface EmbedRequest {
+	type: 'embed';
+	id: number;
+	input: string | string[];
+	pooling: string;
+	normalize: boolean;
+}
+
+/** End every model download in flight, and allow none until the next load allows them. */
+export interface StopDownloadsRequest {
+	type: 'stopDownloads';
+}
+
+export type WorkerRequest = LoadRequest | EmbedRequest | StopDownloadsRequest;
+
+/** An error that crossed the thread, as its name and message. */
+export interface WorkerError {
+	name: string;
+	message: string;
+}
+
+/** The progress transformers.js reports while it loads the model, passed on as it is. */
+export interface ProgressData {
+	status: string;
+	progress?: number;
+	file?: string;
+}
+
+export type WorkerResponse =
+	| { type: 'progress'; id: number; data: ProgressData }
+	| { type: 'loaded'; id: number }
+	/** The output of the pipeline, flat: one text's vector, or a batch's vectors one after another. */
+	| { type: 'embedded'; id: number; data: Float32Array }
+	| { type: 'failed'; id: number; error: WorkerError };
+
+// The types come from transformers.js; the module itself is imported only when a load runs.
+type Transformers = typeof import('@huggingface/transformers');
+type Extractor = (
+	input: string | string[],
+	options: { pooling: string; normalize: boolean },
+) => Promise<{ data: unknown }>;
+
+let transformers: Transformers | null = null;
+let extractor: Extractor | null = null;
+/** Aborted by a stopDownloads request, which ends every model download in flight. */
+let downloads = new AbortController();
+/** transformers.js's own `env.remoteHost`, restored by a load that does not set one. */
+let defaultRemoteHost: string | undefined;
+
+function toWorkerError(error: unknown): WorkerError {
+	if (error instanceof Error) {
+		return { name: error.name, message: error.message };
+	}
+	return { name: 'Error', message: String(error) };
+}
+
+function post(response: WorkerResponse, transfer: ArrayBuffer[] = []): void {
+	parentPort?.postMessage(response, transfer);
+}
+
+async function load(request: LoadRequest): Promise<void> {
+	// Dynamic import of the ES module, as the main thread did before the split.
+	transformers ??= await import('@huggingface/transformers');
+	const { env, pipeline } = transformers;
+	env.cacheDir = request.cacheDir;
+	env.allowRemoteModels = request.allowDownload;
+	defaultRemoteHost ??= env.remoteHost;
+	env.remoteHost = request.remoteHost ?? defaultRemoteHost;
+	// Every model file is fetched through here, so a stopDownloads request can end a download in flight.
+	env.fetch = (input: Parameters<typeof fetch>[0], init?: RequestInit) =>
+		fetch(input, {
+			...init,
+			signal: init?.signal ? AbortSignal.any([init.signal, downloads.signal]) : downloads.signal,
+		});
+	const loaded = await pipeline('feature-extraction', request.modelId, {
+		dtype: request.dtype as never,
+		progress_callback: (data: ProgressData) => post({ type: 'progress', id: request.id, data }),
+		...(request.threads === undefined ? {} : { session_options: { intraOpNumThreads: request.threads } }),
+	});
+	extractor = loaded as unknown as Extractor;
+}
+
+async function embed(request: EmbedRequest): Promise<Float32Array> {
+	if (!extractor) {
+		throw new Error('the embedding model is not loaded');
+	}
+	const output = await extractor(request.input, { pooling: request.pooling, normalize: request.normalize });
+	const data = output.data;
+	if (!(data instanceof Float32Array)) {
+		throw new TypeError('the embedding pipeline did not return a Float32Array');
+	}
+	// A copy owns its buffer, so it can be transferred without moving memory the pipeline still uses.
+	return data.slice();
+}
+
+async function handle(request: WorkerRequest): Promise<void> {
+	if (request.type === 'stopDownloads') {
+		if (transformers) {
+			transformers.env.allowRemoteModels = false;
+		}
+		downloads.abort();
+		downloads = new AbortController();
+		return;
+	}
+	try {
+		if (request.type === 'load') {
+			await load(request);
+			post({ type: 'loaded', id: request.id });
+		} else {
+			const data = await embed(request);
+			post({ type: 'embedded', id: request.id, data }, [data.buffer as ArrayBuffer]);
+		}
+	} catch (error) {
+		post({ type: 'failed', id: request.id, error: toWorkerError(error) });
+	}
+}
+
+parentPort?.on('message', (request: WorkerRequest) => {
+	void handle(request);
+});

@@ -50,8 +50,8 @@ interface Waiter {
 }
 
 /**
- * The semantic slots and the queue behind them. Inference runs on the event loop, so
- * `SEMANTIC_CONCURRENCY` (default 1) bounds how many semantic requests run at once, and
+ * The semantic slots and the queue behind them. Inference runs on one worker thread, which embeds one
+ * text at a time, so `SEMANTIC_CONCURRENCY` (default 1) bounds how many semantic requests run at once, and
  * `SEMANTIC_QUEUE` bounds how many wait for a slot. A request that finds both full is refused with
  * SEMANTIC_BUSY. A waiting request leaves the queue the moment its signal aborts, so the time it
  * spends queued counts toward its timeout, and the next in line is served in order.
@@ -198,12 +198,21 @@ export class SemanticService {
 		void this.attempt();
 	}
 
-	/** Cancel the pending retry, so a closed daemon leaves no timer behind. */
+	/**
+	 * Cancel the pending retry, so a closed daemon leaves no timer behind, and stop the embedding worker
+	 * this service started, which ends the model's thread. A semantic call still in flight fails, and
+	 * its request is answered with the keyword and schema results.
+	 */
 	stop(): void {
 		this.stopped = true;
 		if (this.timer) {
 			clearTimeout(this.timer);
 			this.timer = undefined;
+		}
+		if (this.started) {
+			embeddingsManager.shutdown().catch((error: unknown) => {
+				this.logger?.error('stopping the embedding worker failed', errorDetail(error));
+			});
 		}
 	}
 

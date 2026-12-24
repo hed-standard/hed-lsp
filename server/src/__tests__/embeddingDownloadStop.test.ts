@@ -1,9 +1,9 @@
 /**
  * `stopDownloads` ends a model download in flight. transformers.js fetches the model from
- * `env.remoteHost`; here that is an HTTP stand-in that starts answering every file and never
- * finishes, which is the network condition under test (allowed for network paths). The real
- * embeddings manager and the real transformers.js run; the cache is an empty temporary HOME. No
- * mocks.
+ * `env.remoteHost`, which the `remoteHost` runtime option sets on the embedding worker; here that is
+ * an HTTP stand-in that starts answering every file and never finishes, which is the network
+ * condition under test (allowed for network paths). The real embeddings manager and the real
+ * transformers.js run; the cache is an empty temporary HOME. No mocks.
  */
 
 import * as fs from 'node:fs';
@@ -21,8 +21,6 @@ describe('stopping a model download', () => {
 	let home: string;
 	let server: http.Server;
 	let url: string;
-	let transformers: { env: { remoteHost: string } };
-	let savedRemoteHost: string;
 	let requests = 0;
 	let closed = 0;
 
@@ -41,13 +39,9 @@ describe('stopping a model download', () => {
 		});
 		await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
 		url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
-		transformers = (await import('@huggingface/transformers')) as unknown as typeof transformers;
-		savedRemoteHost = transformers.env.remoteHost;
-		transformers.env.remoteHost = url;
 	}, 60000);
 
 	afterAll(async () => {
-		transformers.env.remoteHost = savedRemoteHost;
 		embeddingsManager.setRuntimeOptions({});
 		embeddingsManager.setEnabled(false);
 		process.env.HOME = savedHome;
@@ -58,7 +52,7 @@ describe('stopping a model download', () => {
 	});
 
 	it('ends the download in flight, fails the load quietly, and allows no new download', async () => {
-		embeddingsManager.setRuntimeOptions({});
+		embeddingsManager.setRuntimeOptions({ remoteHost: url });
 		embeddingsManager.setEnabled(true);
 		const load = embeddingsManager.initializeModel();
 		const deadline = Date.now() + 30000;
