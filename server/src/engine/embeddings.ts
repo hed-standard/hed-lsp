@@ -660,13 +660,21 @@ class EmbeddingsManager {
 	}
 
 	/**
-	 * Generate embedding for a single text.
+	 * Generate embedding for a single text. While embeddings are turned off (`setEnabled(false)`) the
+	 * answer is null, also with the model loaded, and it does not count as a failure.
 	 */
 	async embed(text: string): Promise<number[] | null> {
+		if (!this.config.enabled) {
+			return null;
+		}
 		if (!this.modelLoaded) {
 			const loaded = await this.initializeModel();
 			if (!loaded) {
 				this.embedFailures++;
+				return null;
+			}
+			if (!this.config.enabled) {
+				// Turned off while the model loaded.
 				return null;
 			}
 		}
@@ -706,12 +714,13 @@ class EmbeddingsManager {
 	}
 
 	/**
-	 * Generate embeddings for multiple texts (batch).
+	 * Generate embeddings for multiple texts (batch). Null while embeddings are turned off, as `embed`.
 	 */
 	async embedBatch(texts: string[]): Promise<number[][] | null> {
+		if (!this.config.enabled) return null;
 		if (!this.modelLoaded) {
 			const loaded = await this.initializeModel();
-			if (!loaded) return null;
+			if (!loaded || !this.config.enabled) return null;
 		}
 
 		try {

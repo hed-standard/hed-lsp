@@ -223,6 +223,22 @@ suite('embedding worker thread (model cached)', () => {
 		}
 	}, 120000);
 
+	it('embeds nothing while it is turned off, counts no failure, and keeps the worker and its model', async () => {
+		await loadModel();
+		const expected = await embeddingsManager.embed('red square');
+		const worker = currentWorker();
+		const failures = embeddingsManager.embedFailureCount();
+
+		embeddingsManager.setEnabled(false);
+		expect(await embeddingsManager.embed('red square')).toBeNull();
+		expect(await embeddingsManager.embedBatch(['red square'])).toBeNull();
+		expect(embeddingsManager.embedFailureCount()).toBe(failures);
+		expect(currentWorker()).toBe(worker);
+
+		embeddingsManager.setEnabled(true);
+		expect(await embeddingsManager.embed('red square')).toEqual(expected);
+	}, 120000);
+
 	it('stops the worker on shutdown without an error, and loads again with progress reported across the thread', async () => {
 		await loadModel();
 		const errors: string[] = [];
