@@ -524,37 +524,94 @@ documents.onDidClose((e) => {
 		clearTimeout(timer);
 		validationDebounceTimers.delete(e.document.uri);
 	}
+	clearTimeout(schemaWarmUps.get(e.document.uri)?.timer);
+	schemaWarmUps.delete(e.document.uri);
 });
+
+/**
+ * How long the schema load of a document waits for its first remote validation. It bounds the wait
+ * for a slow engine, and starts the load when validation is off.
+ */
+const REMOTE_WARM_UP_WAIT_MS = 2000;
+
+/** The early schema load of an open document. */
+interface SchemaWarmUp {
+	started: boolean;
+	/** In remote mode, starts the load when no validation has settled in time. */
+	timer?: NodeJS.Timeout;
+}
+
+/** The early schema load of each open document that has had HED content, by URI. */
+const schemaWarmUps = new Map<string, SchemaWarmUp>();
 
 /** Whether a failed schema warm-up was logged, so a failing load is not logged for every open. */
 let warmFailureLogged = false;
 
-/**
- * Load the schema of a HED document as soon as it opens, in local and remote mode alike, so a
- * download it needs runs while the user reads instead of when the first completion asks for it.
- * The load goes through `documentSchema`, so it fills the cache entry completion uses; a schema
- * already loaded, cached on disk, or bundled costs no download.
- */
-documents.onDidOpen((event) => {
-	const uri = event.document.uri.toLowerCase();
-	if ((!uri.endsWith('.json') && !uri.endsWith('.tsv')) || getHedRegions(event.document).length === 0) {
-		return;
+/** Log the first early schema load that failed; completion and validation load the schema again. */
+function noteWarmUpFailure(error: unknown): void {
+	if (!warmFailureLogged) {
+		warmFailureLogged = true;
+		const reason = error instanceof Error ? error.message : String(error);
+		connection.console.log(`[HED] Could not load a document's schema early (${reason}); it loads when it is needed`);
 	}
-	documentSchema(event.document.uri).catch((error: unknown) => {
-		if (!warmFailureLogged) {
-			warmFailureLogged = true;
-			const reason = error instanceof Error ? error.message : String(error);
-			connection.console.log(
-				`[HED] Could not load the schema of an opened document early (${reason}); completion loads it`,
-			);
-		}
-	});
-});
+}
 
 /**
- * Validate on content change with debounce.
+ * Load the schema of a document once, the first time the document has HED content, so that a
+ * download it needs does not wait for the first completion.
+ *
+ * In local mode the load starts at once. In remote mode it waits until the document's first
+ * validation settles, or for REMOTE_WARM_UP_WAIT_MS: parsing a schema holds the event loop, which
+ * would delay the request to the engine and the diagnostics it returns.
+ */
+async function warmUpSchema(document: TextDocument): Promise<void> {
+	const uri = document.uri;
+	try {
+		if (schemaWarmUps.has(uri) || getHedRegions(document).length === 0) {
+			return;
+		}
+		const warmUp: SchemaWarmUp = { started: false };
+		schemaWarmUps.set(uri, warmUp);
+		const settings = await getDocumentSettings(uri);
+		if (engineFor(settings) === undefined) {
+			await startSchemaWarmUp(uri);
+		} else if (!warmUp.started && schemaWarmUps.get(uri) === warmUp) {
+			warmUp.timer = setTimeout(() => startSchemaWarmUp(uri), REMOTE_WARM_UP_WAIT_MS);
+		}
+	} catch (error) {
+		noteWarmUpFailure(error);
+	}
+}
+
+/**
+ * Start the schema load that `warmUpSchema` noted for a document, unless it has started or the
+ * document has closed. The load goes through `documentSchema`, with the configured version set as
+ * validation sets it, so it fills the cache entry that completion uses.
+ */
+async function startSchemaWarmUp(uri: string): Promise<void> {
+	const warmUp = schemaWarmUps.get(uri);
+	if (!warmUp || warmUp.started) {
+		return;
+	}
+	warmUp.started = true;
+	clearTimeout(warmUp.timer);
+	try {
+		const { schemaVersion } = await getDocumentSettings(uri);
+		if (schemaVersion) {
+			schemaManager.setCurrentVersion(schemaVersion);
+		}
+		await documentSchema(uri);
+	} catch (error) {
+		noteWarmUpFailure(error);
+	}
+}
+
+/**
+ * Validate on content change with debounce, and load the schema early. Opening a document also
+ * counts as a content change.
  */
 documents.onDidChangeContent((change) => {
+	void warmUpSchema(change.document);
 	validateDocumentDebounced(change.document);
 });
 
@@ -658,6 +715,9 @@ async function validateDocumentNow(document: TextDocument): Promise<void> {
 		connection.sendDiagnostics({ uri: document.uri, diagnostics: limitedDiagnostics });
 	} catch (error) {
 		connection.console.error(`Validation error: ${error}`);
+	} finally {
+		// In remote mode the schema load waits for this.
+		void startSchemaWarmUp(document.uri);
 	}
 }
 
