@@ -3,6 +3,15 @@
 	"description": "HED Language Server",
 	"version": "0.5.4",
 	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/hed-standard/hed-lsp.git",
+		"directory": "server"
+	},
+	"homepage": "https://github.com/hed-standard/hed-lsp#readme",
+	"engines": {
+		"node": ">=22"
+	},
 	"main": "./out/server.js",
 	"bin": {
 		"hed-lsp-server": "./bin/hed-lsp-server.js",
@@ -12,10 +21,10 @@
 	"files": [
 		"bin/",
 		"out/server.js",
-		"out/embeddingWorker.js",
 		"out/cli.js",
 		"out/engine/**/*.js",
 		"out/daemon/**/*.js",
+		"!out/daemon/loadTest.js",
 		"data/tag-embeddings.compact.json"
 	],
 	"scripts": {
@@ -24,7 +33,7 @@
 		"watch": "tsc -b -w",
 		"test": "tsc -b ../client . && vitest run",
 		"test:watch": "vitest",
-		"prepack": "tsc -b && cd .. && node esbuild.config.mjs --production"
+		"prepack": "node -e \"for (const p of ['out/engine', 'out/daemon', 'tsconfig.tsbuildinfo']) require('node:fs').rmSync(p, { recursive: true, force: true })\" && tsc -b && cd .. && node esbuild.config.mjs --production"
 	},
 	"dependencies": {
 		"@huggingface/transformers": "^4.3.2",

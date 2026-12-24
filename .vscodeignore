@@ -35,6 +35,10 @@ Dockerfile
 # The hedtools deploy files run on the host, not in the extension
 deploy/**
 server/eval/**
+# The command and the page of the npm package
+server/bin/**
+server/README.md
+server/LICENSE
 # transformers.js writes model downloads here when no cache directory is set; never ship them
 server/node_modules/@huggingface/transformers/.cache/**
 client/out/*.js
