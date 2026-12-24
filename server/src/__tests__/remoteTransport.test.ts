@@ -688,8 +688,8 @@ describe('language server in remote mode, against the compiled daemon', () => {
 	}, 120000);
 
 	it('drops the diagnostics of a version that a later edit has replaced', async () => {
-		// The first validation is answered after 1.5 s; the edit's validation at once.
-		const proxy = await startProxy(daemonUrl, (n) => (n === 0 ? 1500 : 0));
+		// The first validation is answered after 3 s; the edit's validation at once.
+		const proxy = await startProxy(daemonUrl, (n) => (n === 0 ? 3000 : 0));
 		const session = startServer();
 		try {
 			await initialize(session);
@@ -707,12 +707,15 @@ describe('language server in remote mode, against the compiled daemon', () => {
 			const invalid = JSON.stringify({ trial_type: { HED: { a: 'Sensory-event, Not-a-real-tag-xyz' } } });
 			const valid = JSON.stringify({ trial_type: { HED: { a: 'Sensory-event, Red' } } });
 			openDocument(session, uri, 'json', invalid);
-			await new Promise((resolve) => setTimeout(resolve, 300));
+			// The schema load at open can hold the first validation back, so wait for its request, not a fixed time.
+			await expect.poll(() => proxy.requests(), { timeout: 30000 }).toBe(1);
 			session.connection.sendNotification('textDocument/didChange', {
 				textDocument: { uri, version: 2 },
 				contentChanges: [{ text: valid }],
 			});
-			await new Promise((resolve) => setTimeout(resolve, 2500));
+			await expect.poll(() => proxy.requests(), { timeout: 30000 }).toBe(2);
+			// Long enough for the slow answer to the first version to arrive.
+			await new Promise((resolve) => setTimeout(resolve, 4000));
 			expect(proxy.requests()).toBe(2);
 			const published = session.published.filter((entry) => entry.uri === uri);
 			expect(published.length).toBeGreaterThanOrEqual(1);
