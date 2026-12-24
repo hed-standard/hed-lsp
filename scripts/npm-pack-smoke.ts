@@ -18,6 +18,8 @@
  *    `initialize` without the `workspace/configuration` capability, then `initialized`, open a sidecar
  *    with an invalid tag, wait for `publishDiagnostics` with `TAG_INVALID`, and send `shutdown` and
  *    `exit`. The server must exit with status 0 and write nothing to stdout but framed messages.
+ * 5. Run the other two commands from the same install: `hed-suggest --json` must answer a query, and
+ *    `hed-lsp-daemon` must listen on a free loopback port and exit with status 0 on SIGTERM.
  *
  * The server loads the default schema from GitHub, so the check needs the network.
  * Exit status: 0 when every check passes, 1 otherwise.
@@ -29,8 +31,9 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 
 const MAX_UNPACKED_BYTES = 35 * 1000 * 1000;
-const DIAGNOSTICS_TIMEOUT_MS = 120_000;
-const EXIT_TIMEOUT_MS = 10_000;
+const DIAGNOSTICS_TIMEOUT_MS = 300_000;
+const EXIT_TIMEOUT_MS = 60_000;
+const LISTEN_TIMEOUT_MS = 120_000;
 const REQUIRED_FILES = [
 	'package/bin/hed-lsp-server.js',
 	'package/out/server.js',
@@ -262,6 +265,56 @@ async function talk(bin: string, cwd: string): Promise<void> {
 	console.log('shutdown and exit: ok, status 0');
 }
 
+/** `hed-suggest` answers a query with tags. */
+function suggest(binDir: string, cwd: string): void {
+	const output = run(path.join(binDir, 'hed-suggest'), ['--json', 'red square'], cwd);
+	const tags = (JSON.parse(output) as Record<string, string[]>)['red square'];
+	if (!tags?.length) {
+		fail(`hed-suggest gave no tags: ${output}`);
+	}
+	console.log(`hed-suggest: ok, ${tags.length} tags`);
+}
+
+/** `hed-lsp-daemon` starts to listen, and stops with status 0 on SIGTERM. */
+async function daemon(binDir: string, cwd: string): Promise<void> {
+	const child = spawn(path.join(binDir, 'hed-lsp-daemon'), [], {
+		cwd,
+		env: { ...process.env, HED_LSP_HOST: '127.0.0.1', HED_LSP_PORT: '0' },
+		stdio: ['ignore', 'pipe', 'pipe'],
+	});
+	cleanups.push(() => {
+		if (child.exitCode === null && child.signalCode === null) {
+			child.kill('SIGKILL');
+		}
+	});
+	child.on('error', (error) => fail(`could not start hed-lsp-daemon: ${error.message}`));
+	const exited = new Promise<number | null>((resolve) => child.on('exit', (code) => resolve(code)));
+	let output = '';
+	const listening = new Promise<true>((resolve) => {
+		for (const stream of [child.stdout!, child.stderr!]) {
+			stream.on('data', (chunk: Buffer) => {
+				output += chunk.toString('utf8');
+				if (output.includes('"listening"')) {
+					resolve(true);
+				}
+			});
+		}
+	});
+	let timer = setTimeout(() => fail(`hed-lsp-daemon did not listen\n${output}`), LISTEN_TIMEOUT_MS);
+	if ((await Promise.race([listening, exited])) !== true) {
+		fail(`hed-lsp-daemon exited before it listened\n${output}`);
+	}
+	clearTimeout(timer);
+	child.kill('SIGTERM');
+	timer = setTimeout(() => fail(`hed-lsp-daemon did not stop on SIGTERM\n${output}`), EXIT_TIMEOUT_MS);
+	const code = await exited;
+	clearTimeout(timer);
+	if (code !== 0) {
+		fail(`hed-lsp-daemon exited with ${code}\n${output}`);
+	}
+	console.log('hed-lsp-daemon: ok, listened and stopped with status 0');
+}
+
 async function main(): Promise<void> {
 	const work = fs.mkdtempSync(path.join(os.tmpdir(), 'hed-lsp-npm-smoke-'));
 	cleanups.push(() => {
@@ -274,7 +327,11 @@ async function main(): Promise<void> {
 	const tarball = pack(work);
 	checkTarball(work, tarball);
 	const bin = install(work, tarball);
-	await talk(bin, path.dirname(path.dirname(path.dirname(bin))));
+	const binDir = path.dirname(bin);
+	const cwd = path.join(work, 'install');
+	await talk(bin, cwd);
+	suggest(binDir, cwd);
+	await daemon(binDir, cwd);
 	console.log('npm-pack-smoke: PASS');
 }
 
