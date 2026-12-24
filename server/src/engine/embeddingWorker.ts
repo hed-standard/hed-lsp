@@ -122,9 +122,10 @@ function post(response: WorkerResponse, transfer: ArrayBuffer[] = []): void {
 
 async function load(request: LoadRequest): Promise<void> {
 	const stopsBefore = stops;
-	// Dynamic import of the ES module, as the main thread did before the split. A stopDownloads request
-	// that is handled while it runs must not be undone below. On Node 20, 22, and 26 the import was seen to
-	// finish before the next message is handled, so this guards an order that Node does not promise.
+	// Dynamic import of the ES module, as the main thread did before the split. In the esbuild bundle on
+	// Node 20, a stopDownloads request is handled while the import runs, and without the check below this
+	// load would turn downloads back on and go on downloading. On Node 22 and 26, and in the output of tsc,
+	// which turns the import into a require, the import was seen to finish before the next message.
 	transformers ??= await import('@huggingface/transformers');
 	const { env, pipeline } = transformers;
 	env.cacheDir = request.cacheDir;

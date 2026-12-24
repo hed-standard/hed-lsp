@@ -124,6 +124,8 @@ describe('stopping a model download', () => {
 		expect(requests).toBe(before);
 	}, 60000);
 
+	// The worker here is the output of tsc, in which the stop never lands inside the import of transformers.js, so
+	// this shows the outcome a caller gets, not the check in the worker that the esbuild bundle needs on Node 20.
 	it('asks for nothing when the stop follows the load at once, on a worker that is still starting', async () => {
 		await embeddingsManager.shutdown();
 		allowDownloads();
