@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
-- The embedding model runs on a worker thread, in the language server, the CLI, and the daemon, so an embedding no longer blocks typing or the daemon's other requests. Suggestions and their scores are unchanged. If the worker stops, the embedding in flight fails, one error is logged, and the next one starts a new worker; in the daemon, a model that cannot be loaded again makes `semantic.state` `unavailable` and is retried in the background. The daemon ends the worker on SIGTERM after the requests in flight have finished.
+- The embedding model runs on a worker thread, in the language server, the CLI, and the daemon, so an embedding no longer blocks typing or the daemon's other requests. Suggestions and their scores are unchanged. If the worker stops, the embedding in flight fails, the stop is logged as one error, and the next embedding starts a new worker. If it stops again before an embedding has succeeded, or the model cannot be loaded again, semantic search turns off; in the daemon, `semantic.state` is then `unavailable`, and the model is loaded again in the background. A process that ends, such as the daemon on SIGTERM, waits for the call of the model in progress.
 
 ## [0.5.4]
 

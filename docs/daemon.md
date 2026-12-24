@@ -439,13 +439,15 @@ Semantic search finds tags by meaning with an embedding model, and it is off by 
 - The daemon owns the model.
   When semantic search is on, the model loads in the background after the server starts listening, so no request waits for the load, and a download of about 600 MB is never part of a request.
   The image sets `MODEL_DOWNLOAD=0`, so a running daemon never downloads; seed the model cache once with a run that allows it.
-- `semantic.state` in health is `disabled`, `loading` (the first warm-up has not finished), `ready`, or `unavailable` (a warm-up failed).
+- `semantic.state` in health is `disabled`, `loading` (the first warm-up has not finished), `ready`, or `unavailable` (a warm-up failed, or the model was lost after it was ready).
   A failed warm-up is retried in the background after 30 seconds, then after 60, doubling up to 15 minutes, and never because a request arrived.
 - Inference runs on one worker thread, so an embedding does not hold the event loop, and requests that do not ask for semantic search are answered while it runs.
   The tag vectors and the search over them stay on the main thread.
-  If the worker stops, the embedding in flight fails, one error is logged, and the next embedding starts a new worker and loads the model again; the daemon never runs inference on the main thread instead.
-  If that load fails, the state becomes `unavailable` and the warm-up is retried as above.
-  On SIGTERM the worker is ended after the requests in flight have finished.
+  If the worker stops, the embedding in flight fails, the stop is logged as one error, and the next embedding starts a new worker and loads the model again; the daemon never runs inference on the main thread instead.
+  If that load fails, or the worker stops again before an embedding has succeeded, the state becomes `unavailable`, the log says that the model was lost after it was ready, and the warm-up is retried as above.
+  On SIGTERM the worker is asked to end after the requests in flight have finished, and it ends between two calls of the model: a thread ended inside one would abort the process.
+  The process exits once the call in progress has returned, which takes at most a few seconds unless the machine is overloaded.
+- The usage telemetry of ONNX Runtime is off: the engine sets `ORT_DISABLE_TELEMETRY=1` before it starts the worker.
 - A request with `semantic: true` always gets its keyword and schema results.
   `semantic.status` in the response is `ok` when the model was ready and the step did not fail, `disabled`, `loading`, or `unavailable`.
   All four are HTTP 200.
