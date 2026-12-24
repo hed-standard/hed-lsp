@@ -91,8 +91,9 @@ function post(response: WorkerResponse, transfer: ArrayBuffer[] = []): void {
 
 async function load(request: LoadRequest): Promise<void> {
 	const stopsBefore = stops;
-	// Dynamic import of the ES module, as the main thread did before the split. A stopDownloads request
-	// can arrive while it runs, and this load must then not turn downloads back on.
+	// Dynamic import of the ES module, as the main thread did before the split. Node 22 and 26 finish it
+	// before they deliver the next message; if a stopDownloads request ever arrives while it runs, this
+	// load must not turn downloads back on.
 	transformers ??= await import('@huggingface/transformers');
 	const { env, pipeline } = transformers;
 	env.cacheDir = request.cacheDir;

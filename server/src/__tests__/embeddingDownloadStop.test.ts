@@ -85,6 +85,8 @@ describe('stopping a model download', () => {
 	}, 60000);
 
 	it('asks for nothing when the stop arrives before the load has reached its first download', async () => {
+		// A new worker, which has to import transformers.js first; the stop arrives during that import.
+		await embeddingsManager.shutdown();
 		embeddingsManager.setRuntimeOptions({ remoteHost: url });
 		embeddingsManager.setEnabled(true);
 		const before = requests;
