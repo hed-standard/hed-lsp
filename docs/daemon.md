@@ -441,15 +441,19 @@ Semantic search finds tags by meaning with an embedding model, and it is off by 
   The image sets `MODEL_DOWNLOAD=0`, so a running daemon never downloads; seed the model cache once with a run that allows it.
 - `semantic.state` in health is `disabled`, `loading` (the first warm-up has not finished), `ready`, or `unavailable` (a warm-up failed).
   A failed warm-up is retried in the background after 30 seconds, then after 60, doubling up to 15 minutes, and never because a request arrived.
+- Inference runs on one worker thread, so an embedding does not hold the event loop, and requests that do not ask for semantic search are answered while it runs.
+  The tag vectors and the search over them stay on the main thread.
+  If the worker stops, the embedding in flight fails, one error is logged, and the next embedding starts a new worker and loads the model again; the daemon never runs inference on the main thread instead.
+  If that load fails, the state becomes `unavailable` and the warm-up is retried as above.
+  On SIGTERM the worker is ended after the requests in flight have finished.
 - A request with `semantic: true` always gets its keyword and schema results.
   `semantic.status` in the response is `ok` when the model was ready and the step did not fail, `disabled`, `loading`, or `unavailable`.
   All four are HTTP 200.
 - The semantic step runs only for a query whose keyword and schema results are fewer than `top` tags.
   A request whose queries all found enough tags without it is `ok` and did not use the model.
-- Inference runs on the main thread, so the daemon runs one semantic request at a time and holds at most `SEMANTIC_QUEUE` others in a queue.
+- The daemon runs one semantic request at a time and holds at most `SEMANTIC_QUEUE` others in a queue.
   A request that finds both full gets 503 `SEMANTIC_BUSY` with `Retry-After: 5`.
-  The daemon yields between queries, so a request that does not ask for semantic search waits for at most one embedding.
-- `ONNX_THREADS` sets the threads of the embedding runtime.
+- `ONNX_THREADS` sets the threads of the embedding runtime inside the worker.
   The default is 1; set it to the number of processors the daemon may use.
 
 ## What is logged and kept
@@ -601,9 +605,8 @@ bun run compile && bun scripts/watch-releases.ts
   Which parts passed their canary is kept in memory only, so after a restart each part outside the allowlist runs its canary again on first use, from the files on disk.
 - Semantic suggestions come from the index built for 8.5.0 with SCORE 2.2.0, LANG 1.2.0, and MOUSE 1.0.0, whichever schema the request names.
   Each match is checked against the requested schema and written with the prefix the request gives its library, but a tag that only a newer library release has can never be a semantic match until the index is rebuilt.
-- Semantic inference runs on the main thread.
-  One embedding holds the event loop for about 20 milliseconds on a fast desktop computer, and an embedding already running always finishes, even when its request has timed out.
-  Moving it to a worker thread is the remedy if non-semantic latency suffers.
+- An embedding already running on the worker thread always finishes, even when its request has timed out, and the next one waits for it.
+  With one processor, the worker and the event loop share it, so semantic load can still slow other requests.
 - Concurrent requests are interleaved: a long batch yields between items, so requests share the thread and each takes longer.
   This is deliberate, because it keeps small requests responsive while a large one runs, and the caps on requests in flight bound the overload.
 - The limits are starting values and have not yet been measured on the public host.
