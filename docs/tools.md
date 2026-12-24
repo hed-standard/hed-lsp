@@ -26,7 +26,8 @@ Or pack the checkout and install the tarball in a directory of your choice, whic
 
 ```bash
 cd server
-npm pack --pack-destination ~/hed-tools   # an existing directory
+mkdir -p ~/hed-tools
+npm pack --pack-destination ~/hed-tools
 cd ~/hed-tools
 npm install ./hed-lsp-server-*.tgz
 node_modules/.bin/hed-lsp-server
@@ -79,8 +80,9 @@ cd server
 
 ```bash
 node out/cli.js "button press"
-# Mouse-button, Press, Push, Press-foot, Push-button
 ```
+
+It prints `Mouse-button, Press, Push, Press-foot, Push-button`.
 
 `bun link --global` in `server/` makes it available as `hed-suggest`.
 It takes one or more queries:
@@ -109,9 +111,16 @@ hed-suggest --json --top 3 "button press" "visual flash"
 The daemon serves the same engine over HTTP, with JSON requests and answers and no application programming interface (API) keys.
 The public instance runs at `https://hedtools.org/hed-lsp`, and it is what the extension uses by default.
 
+This command listens on `http://127.0.0.1:38530`:
+
 ```bash
-node out/daemon/main.js            # listens on http://127.0.0.1:38530
-HED_LSP_SCHEMAS=auto HED_LSP_SEMANTIC=1 node out/daemon/main.js   # every released schema, with semantic search
+node out/daemon/main.js
+```
+
+This one also serves every released schema, with semantic search:
+
+```bash
+HED_LSP_SCHEMAS=auto HED_LSP_SEMANTIC=1 node out/daemon/main.js
 ```
 
 | Endpoint | What it does |

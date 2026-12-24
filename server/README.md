@@ -18,7 +18,8 @@ git clone https://github.com/hed-standard/hed-lsp.git
 cd hed-lsp
 bun install
 cd server
-npm pack --pack-destination ~/hed-tools   # an existing directory
+mkdir -p ~/hed-tools
+npm pack --pack-destination ~/hed-tools
 cd ~/hed-tools
 npm install ./hed-lsp-server-*.tgz
 ```
