@@ -88,7 +88,7 @@ suite('runtime embeddings against the shipped vectors (model cached)', () => {
 		expect(cosine(vector ?? [], stored?.vector ?? [])).toBeGreaterThanOrEqual(0.9);
 	}, 150000);
 
-	it('gives the same vectors with one ONNX thread as with the default threads', async () => {
+	it('gives the same vectors with two ONNX threads as with the default threads', async () => {
 		const built = path.join(__dirname, '..', '..', 'out', 'engine', 'embeddings.js');
 		if (!existsSync(built)) {
 			throw new Error(`${built} is missing; run "bun run compile" before this test`);
@@ -101,11 +101,11 @@ suite('runtime embeddings against the shipped vectors (model cached)', () => {
 			byDefault.push((await embeddingsManager.embed(text)) ?? []);
 		}
 
-		// The thread count is fixed when the model loads, so the one-thread vectors come from a second
-		// process that loads the same cached model with one thread.
+		// The thread count is fixed when the model loads, so the two-thread vectors come from a second
+		// process that loads the same cached model with two threads, which do not spin.
 		const script = `
 			const { embeddingsManager } = require(${JSON.stringify(built)});
-			embeddingsManager.setRuntimeOptions({ threads: 1 });
+			embeddingsManager.setRuntimeOptions({ threads: 2 });
 			embeddingsManager.setEnabled(true);
 			(async () => {
 				if (!(await embeddingsManager.initializeModel())) process.exit(2);
@@ -117,12 +117,12 @@ suite('runtime embeddings against the shipped vectors (model cached)', () => {
 		const result = spawnSync(process.execPath, ['-e', script], { encoding: 'utf-8', timeout: 120000 });
 
 		expect(result.status).toBe(0);
-		const oneThread: number[][] = JSON.parse(result.stdout);
-		expect(oneThread).toHaveLength(texts.length);
+		const twoThreads: number[][] = JSON.parse(result.stdout);
+		expect(twoThreads).toHaveLength(texts.length);
 		for (const [i, vector] of byDefault.entries()) {
 			expect(vector.length).toBeGreaterThan(0);
-			expect(oneThread[i]).toHaveLength(vector.length);
-			const worstDifference = Math.max(...vector.map((value, j) => Math.abs(value - oneThread[i][j])));
+			expect(twoThreads[i]).toHaveLength(vector.length);
+			const worstDifference = Math.max(...vector.map((value, j) => Math.abs(value - twoThreads[i][j])));
 			expect(worstDifference).toBeLessThanOrEqual(1e-5);
 		}
 	}, 150000);

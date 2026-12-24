@@ -227,7 +227,8 @@ const DEFAULT_CONFIG: EmbeddingConfig = {
 export interface RuntimeOptions {
 	/**
 	 * Threads ONNX Runtime uses inside one operator, as a positive integer. When unset, ONNX Runtime
-	 * sizes its own pool from the visible cores.
+	 * sizes its own pool from the visible cores. Setting it also turns off the spinning of these threads,
+	 * inside an inference as well as between two: a thread that waits for work sleeps.
 	 */
 	threads?: number;
 	/** Whether a model that is not cached may be downloaded. Defaults to true. */
