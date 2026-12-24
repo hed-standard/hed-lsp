@@ -10,6 +10,8 @@
 
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import * as http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -33,9 +35,12 @@ interface Session {
 	logs: string[];
 }
 
-function startServer(nodeArgs: string[] = []): Session {
+function startServer(nodeArgs: string[] = [], env: NodeJS.ProcessEnv = {}): Session {
 	requireBuilt(serverEntry);
-	const child = spawn(process.execPath, [...nodeArgs, serverEntry, '--stdio'], { stdio: ['pipe', 'pipe', 'pipe'] });
+	const child = spawn(process.execPath, [...nodeArgs, serverEntry, '--stdio'], {
+		stdio: ['pipe', 'pipe', 'pipe'],
+		env: { ...process.env, ...env },
+	});
 	const connection = createMessageConnection(
 		new StreamMessageReader(child.stdout!),
 		new StreamMessageWriter(child.stdin!),
@@ -46,6 +51,47 @@ function startServer(nodeArgs: string[] = []): Session {
 	});
 	connection.listen();
 	return { child, connection, logs };
+}
+
+/** Initialize as a client with these capabilities. */
+async function initialize(session: Session, capabilities: Record<string, unknown>): Promise<void> {
+	await session.connection.sendRequest('initialize', { processId: null, rootUri: null, capabilities });
+	session.connection.sendNotification('initialized', {});
+}
+
+function openSample(session: Session): void {
+	session.connection.sendNotification('textDocument/didOpen', {
+		textDocument: { uri: sampleUri, languageId: 'json', version: 1, text: sampleText },
+	});
+}
+
+/** Collect the sample's diagnostics; each call of the result waits for a publication after the last one it gave. */
+function watchDiagnostics(session: Session): (after: string) => Promise<{ code?: unknown }[]> {
+	const published: { code?: unknown }[][] = [];
+	let seen = 0;
+	let exited: string | undefined;
+	session.child.once('exit', (code, signal) => {
+		exited = `the server exited with ${code ?? signal}`;
+	});
+	session.connection.onNotification(
+		'textDocument/publishDiagnostics',
+		(params: { uri: string; diagnostics: { code?: unknown }[] }) => {
+			if (params.uri === sampleUri) {
+				published.push(params.diagnostics);
+			}
+		},
+	);
+	return async (after) => {
+		const deadline = Date.now() + 60000;
+		while (published.length <= seen) {
+			if (exited || Date.now() > deadline) {
+				throw new Error(`no diagnostics after ${after}: ${exited ?? 'none within 60 s'}`);
+			}
+			await new Promise((resolve) => setTimeout(resolve, 20));
+		}
+		seen = published.length;
+		return published[seen - 1];
+	};
 }
 
 async function stopServer(session: Session): Promise<number | null> {
@@ -149,46 +195,144 @@ describe('language server over stdio', () => {
 		}
 	}, 150000);
 
-	it('keeps the defaults for the settings that a client without workspace/configuration leaves out', async () => {
+	it('keeps the defaults for the settings that a client leaves out of a push', async () => {
 		const session = startServer();
-		const published: { code?: unknown }[][] = [];
-		session.connection.onNotification(
-			'textDocument/publishDiagnostics',
-			(params: { uri: string; diagnostics: { code?: unknown }[] }) => {
-				if (params.uri === sampleUri) {
-					published.push(params.diagnostics);
-				}
-			},
-		);
-		const nextDiagnostics = async (from: number, after: string) => {
-			await expect
-				.poll(() => published.length, { timeout: 60000, message: `diagnostics after ${after}` })
-				.toBeGreaterThan(from);
-			return published[published.length - 1];
-		};
 		try {
-			await session.connection.sendRequest('initialize', { processId: null, rootUri: null, capabilities: {} });
-			session.connection.sendNotification('initialized', {});
-
+			const next = watchDiagnostics(session);
+			await initialize(session, {});
 			// Only the schema version: `validateOnChange` is left out and must stay on.
 			session.connection.sendNotification('workspace/didChangeConfiguration', {
 				settings: { hed: { schemaVersion: '8.4.0' } },
 			});
-			session.connection.sendNotification('textDocument/didOpen', {
-				textDocument: { uri: sampleUri, languageId: 'json', version: 1, text: sampleText },
-			});
-			const partial = await nextDiagnostics(0, 'a partial section');
-			expect(partial.some((d) => d.code === 'TAG_INVALID')).toBe(true);
-
-			// No settings at all: the handler must not throw, and the open document is validated again.
-			const from = published.length;
-			session.connection.sendNotification('workspace/didChangeConfiguration', { settings: null });
-			const none = await nextDiagnostics(from, 'null settings');
-			expect(none.some((d) => d.code === 'TAG_INVALID')).toBe(true);
-
+			openSample(session);
+			expect((await next('a partial section')).some((d) => d.code === 'TAG_INVALID')).toBe(true);
 			expect(await stopServer(session)).toBe(0);
 		} finally {
 			session.child.kill();
+		}
+	}, 150000);
+
+	it('validates again after a push of null settings', async () => {
+		const session = startServer();
+		try {
+			const next = watchDiagnostics(session);
+			await initialize(session, {});
+			session.connection.sendNotification('workspace/didChangeConfiguration', {
+				settings: { hed: { ...defaultSettings, schemaVersion: '8.4.0' } },
+			});
+			openSample(session);
+			expect((await next('full settings')).some((d) => d.code === 'TAG_INVALID')).toBe(true);
+			session.connection.sendNotification('workspace/didChangeConfiguration', { settings: null });
+			expect((await next('null settings')).some((d) => d.code === 'TAG_INVALID')).toBe(true);
+			expect(await stopServer(session)).toBe(0);
+		} finally {
+			session.child.kill();
+		}
+	}, 150000);
+
+	it.each([
+		['null', null],
+		['only the schema version', { schemaVersion: '8.4.0' }],
+	])(
+		'validates for a client that answers workspace/configuration with %s',
+		async (_name, answer) => {
+			const session = startServer();
+			try {
+				// No handler for client/registerCapability: the refusal must not end the server either.
+				session.connection.onRequest('workspace/configuration', (params: { items: unknown[] }) =>
+					params.items.map(() => answer),
+				);
+				const next = watchDiagnostics(session);
+				await initialize(session, { workspace: { configuration: true } });
+				openSample(session);
+				expect((await next('opening')).some((d) => d.code === 'TAG_INVALID')).toBe(true);
+				expect(await session.connection.sendRequest('hed/engineMode')).toMatchObject({ mode: 'local' });
+				expect(session.logs).toContain('[HED] Semantic search disabled, engine local');
+				expect(await stopServer(session)).toBe(0);
+			} finally {
+				session.child.kill();
+			}
+		},
+		150000,
+	);
+
+	it('goes on when the client fails workspace/configuration, and asks again', async () => {
+		const session = startServer();
+		try {
+			let failing = true;
+			session.connection.onRequest('workspace/configuration', (params: { items: unknown[] }) => {
+				if (failing) {
+					throw new Error('refused by the test client');
+				}
+				return params.items.map(() => ({ schemaVersion: '8.4.0' }));
+			});
+			const next = watchDiagnostics(session);
+			await initialize(session, { workspace: { configuration: true } });
+			openSample(session);
+			await expect
+				.poll(() => session.logs.some((m) => m.startsWith('[HED] Could not get the settings to validate')), {
+					timeout: 60000,
+				})
+				.toBe(true);
+			failing = false;
+			session.connection.sendNotification('textDocument/didChange', {
+				textDocument: { uri: sampleUri, version: 2 },
+				contentChanges: [{ text: sampleText }],
+			});
+			expect((await next('the edit')).some((d) => d.code === 'TAG_INVALID')).toBe(true);
+			expect(await stopServer(session)).toBe(0);
+		} finally {
+			session.child.kill();
+		}
+	}, 150000);
+
+	it('turns semantic search off and stops the download when a later push leaves it out', async () => {
+		// An HTTP stand-in for the model host that starts every file and never finishes it. The preload sends
+		// the server's requests to huggingface.co there and refuses every other one, as offline.
+		const dir = mkdtempSync(path.join(os.tmpdir(), 'hed-lsp-semantic-'));
+		let open = 0;
+		let requests = 0;
+		const host = http.createServer((request, response) => {
+			requests++;
+			open++;
+			request.socket.on('close', () => open--);
+			response.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': '1000000000' });
+			response.write(Buffer.alloc(1024));
+		});
+		await new Promise<void>((resolve) => host.listen(0, '127.0.0.1', () => resolve()));
+		const url = `http://127.0.0.1:${(host.address() as AddressInfo).port}`;
+		const preload = path.join(dir, 'model-host.cjs');
+		writeFileSync(
+			preload,
+			`const real = globalThis.fetch;
+globalThis.fetch = async (input, init) => {
+	const target = String(input?.url ?? input);
+	if (target.startsWith('https://huggingface.co')) return real(target.replace('https://huggingface.co', '${url}'), init);
+	throw new TypeError('fetch failed: refused by the test fixture');
+};
+`,
+		);
+		const session = startServer(['--require', preload], { HOME: dir, USERPROFILE: dir });
+		try {
+			await initialize(session, {});
+			session.connection.sendNotification('workspace/didChangeConfiguration', {
+				settings: { hed: { enableSemanticSearch: true } },
+			});
+			await expect.poll(() => requests, { timeout: 60000 }).toBeGreaterThan(0);
+
+			session.connection.sendNotification('workspace/didChangeConfiguration', {
+				settings: { hed: { schemaVersion: '8.4.0' } },
+			});
+			await expect
+				.poll(() => session.logs, { timeout: 30000 })
+				.toContain('[HED] Semantic search disabled, engine local');
+			await expect.poll(() => open, { timeout: 30000 }).toBe(0);
+			expect(await stopServer(session)).toBe(0);
+		} finally {
+			session.child.kill();
+			host.closeAllConnections();
+			await new Promise<void>((resolve) => host.close(() => resolve()));
+			rmSync(dir, { recursive: true, force: true });
 		}
 	}, 150000);
 

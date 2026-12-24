@@ -50,6 +50,34 @@ export const defaultSettings: HedLspSettings = {
 };
 
 /**
+ * The settings of the `hed` section, with the engine settings that only the server reads: `engine`,
+ * `engineLevels`, which the VS Code extension adds so that a workspace can only lower the
+ * privacy risk (see `effectiveEngineSettings`), and `localSemanticDownloadAllowed`, which the
+ * extension sets from explicit `enableSemanticSearch` configuration so the `true` default never
+ * starts a silent ~600 MB download in local mode.
+ */
+export type ServerSettings = HedLspSettings & {
+	engine?: unknown;
+	engineLevels?: unknown;
+	localSemanticDownloadAllowed?: boolean;
+};
+
+/**
+ * The settings in effect for a `hed` section as a client sent it. The defaults fill in what it leaves
+ * out or gives as null, and a section that is no object counts as empty, so such a client keeps
+ * validation on, the local engine, and semantic search off.
+ */
+export function settingsFrom(section: unknown): ServerSettings {
+	if (typeof section !== 'object' || section === null || Array.isArray(section)) {
+		return { ...defaultSettings };
+	}
+	const given = Object.fromEntries(
+		Object.entries(section).filter(([, value]) => value !== null && value !== undefined),
+	);
+	return { ...defaultSettings, ...given };
+}
+
+/**
  * Utility to convert bounds within a HED string to a document Range.
  * @param region - The HED region containing the string
  * @param bounds - Character bounds within the HED string [start, end]
