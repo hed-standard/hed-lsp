@@ -7,7 +7,8 @@
  */
 
 import { type ChildProcess, spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createMessageConnection, StreamMessageReader, StreamMessageWriter } from 'vscode-languageserver/node';
@@ -34,7 +35,12 @@ describe('the language server console sink', () => {
 		if (!existsSync(serverEntry)) {
 			throw new Error(`${serverEntry} is missing; run "bun run compile" before this test`);
 		}
-		const child: ChildProcess = spawn(process.execPath, [serverEntry, '--stdio'], { stdio: ['pipe', 'pipe', 'pipe'] });
+		// A HOME of its own, so the server reads and writes no file in the user's caches.
+		const home = mkdtempSync(path.join(os.tmpdir(), 'hed-lsp-home-'));
+		const child: ChildProcess = spawn(process.execPath, [serverEntry, '--stdio'], {
+			stdio: ['pipe', 'pipe', 'pipe'],
+			env: { ...process.env, HOME: home, USERPROFILE: home },
+		});
 		const connection = createMessageConnection(
 			new StreamMessageReader(child.stdout!),
 			new StreamMessageWriter(child.stdin!),
@@ -63,6 +69,7 @@ describe('the language server console sink', () => {
 			connection.sendNotification('exit');
 			await exited;
 			connection.dispose();
+			rmSync(home, { recursive: true, force: true });
 		}
 	}, 120000);
 });
