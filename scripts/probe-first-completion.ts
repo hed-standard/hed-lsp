@@ -1,26 +1,29 @@
 #!/usr/bin/env bun
 
 /**
- * Measure the time to the first completion of a fresh language server, twice: once with an empty
- * schema cache and once with the cache the first run filled, so the effect of the disk cache shows.
+ * Measure the time to the first completion of a fresh language server with an empty schema cache and
+ * with a filled one, so the effect of the disk cache shows.
  *
- * Usage: bun scripts/probe-first-completion.ts [--version V] [--mode local|remote] [--delay-ms N] [--offline-filled] [--keep]
+ * Usage: bun scripts/probe-first-completion.ts [--version V] [--engine-url URL] [--delay-ms N] [--repeats N] [--offline-filled] [--keep]
  *
  *   --version V     The HEDVersion of the probe dataset, by default 8.3.0 (bundled, with library releases
  *                   that are not, so its first load downloads them).
- *   --mode M        The engine mode the server is configured with, by default local.
+ *   --engine-url URL  Run the server in remote mode with the engine at URL, which receives the probe's
+ *                   HED string. Without it the server runs in local mode.
  *   --delay-ms N    How long to wait between opening the document and asking for a completion, by
- *                   default 0, which asks at once. A delay shows what the schema load at open saves.
- *   --offline-filled  Run the filled-cache server with every HTTP request refused (through a proxy at a
- *                   closed port, `NODE_USE_ENV_PROXY=1`), as in an outage, to show it needs no download.
+ *                   default 0, which asks at once. A delay shows what the early schema load saves.
+ *   --repeats N     How many pairs of runs to measure, by default 3.
+ *   --offline-filled  Run the filled-cache servers with every fetch refused, as in an outage, to show
+ *                   that they need no download.
  *   --keep          Keep the temporary directory and print its path.
  *
  * Each run spawns `node server/out/server.js --stdio` (compile first) with HOME pointing at a
- * temporary directory, passes `initializationOptions.schemaCacheDir` inside it, opens a sidecar
- * `task-x_events.json` of a dataset whose `dataset_description.json` pins the version, asks for a
- * completion inside its HED string, and prints the time from the open to the answer, and from the
- * spawn to the answer, how many schema loads the server logged as failed, and the files in the cache
- * directory after the run.
+ * temporary directory, passes an `initializationOptions.schemaCacheDir` inside it, opens a sidecar
+ * `task-x_events.json` of a dataset whose `dataset_description.json` pins the version, and asks for a
+ * completion inside its HED string. One discarded run comes first, so that the operating system has
+ * read the server's files before any measured run. Each pair is a run with an empty cache, then one
+ * with the cache that run filled. The probe prints the time from the request to its answer, which
+ * leaves the delay out, and from the spawn to the answer, for each run and as medians.
  */
 
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
@@ -31,22 +34,32 @@ import { pathToFileURL } from 'node:url';
 
 interface Options {
 	version: string;
-	mode: string;
+	engineUrl: string | undefined;
 	delayMs: number;
+	repeats: number;
 	offlineFilled: boolean;
 	keep: boolean;
 }
 
 function parseArgs(argv: string[]): Options {
-	const options: Options = { version: '8.3.0', mode: 'local', delayMs: 0, offlineFilled: false, keep: false };
+	const options: Options = {
+		version: '8.3.0',
+		engineUrl: undefined,
+		delayMs: 0,
+		repeats: 3,
+		offlineFilled: false,
+		keep: false,
+	};
 	for (let i = 0; i < argv.length; i++) {
 		const arg = argv[i];
 		if (arg === '--version') {
 			options.version = argv[++i];
-		} else if (arg === '--mode') {
-			options.mode = argv[++i];
+		} else if (arg === '--engine-url') {
+			options.engineUrl = argv[++i];
 		} else if (arg === '--delay-ms') {
 			options.delayMs = Number(argv[++i]);
+		} else if (arg === '--repeats') {
+			options.repeats = Number(argv[++i]);
 		} else if (arg === '--offline-filled') {
 			options.offlineFilled = true;
 		} else if (arg === '--keep') {
@@ -54,6 +67,9 @@ function parseArgs(argv: string[]): Options {
 		} else {
 			throw new Error(`unknown argument: ${arg}`);
 		}
+	}
+	if (!Number.isInteger(options.repeats) || options.repeats < 1) {
+		throw new Error('--repeats needs a whole number of at least 1');
 	}
 	return options;
 }
@@ -132,31 +148,24 @@ function writeDataset(root: string, version: string): { file: string; text: stri
 }
 
 interface RunResult {
-	openToCompletionMs: number;
-	spawnToCompletionMs: number;
+	requestToAnswerMs: number;
+	spawnToAnswerMs: number;
 	items: number;
 	failedLoads: number;
 	cached: string[];
 }
 
-async function runOnce(root: string, options: Options, offline: boolean): Promise<RunResult> {
+/** Run one server with the schema cache in `cacheDir`; with `preload`, node loads that module first. */
+async function runOnce(root: string, cacheDir: string, options: Options, preload?: string): Promise<RunResult> {
 	const serverModule = path.join(__dirname, '..', 'server', 'out', 'server.js');
-	const cacheDir = path.join(root, 'storage', 'schemas');
 	const home = path.join(root, 'home');
 	fs.mkdirSync(home, { recursive: true });
 	const { file, text, line, character } = writeDataset(root, options.version);
 	const uri = pathToFileURL(file).href;
 
 	const spawnedAt = performance.now();
-	const child = spawn('node', [serverModule, '--stdio'], {
-		env: {
-			...process.env,
-			HOME: home,
-			USERPROFILE: home,
-			...(offline
-				? { NODE_USE_ENV_PROXY: '1', HTTPS_PROXY: 'http://127.0.0.1:9', HTTP_PROXY: 'http://127.0.0.1:9', NO_PROXY: '' }
-				: {}),
-		},
+	const child = spawn('node', [...(preload ? ['--require', preload] : []), serverModule, '--stdio'], {
+		env: { ...process.env, HOME: home, USERPROFILE: home },
 		stdio: ['pipe', 'pipe', 'pipe'],
 	});
 	child.stderr.resume();
@@ -177,15 +186,15 @@ async function runOnce(root: string, options: Options, offline: boolean): Promis
 					validateOnChange: true,
 					debounceMs: 300,
 					enableSemanticSearch: false,
-					engine: { mode: options.mode },
+					engine: options.engineUrl ? { mode: 'remote', url: options.engineUrl } : { mode: 'local' },
 				},
 			},
 		});
-		const openedAt = performance.now();
 		client.notify('textDocument/didOpen', { textDocument: { uri, languageId: 'json', version: 1, text } });
 		if (options.delayMs > 0) {
 			await new Promise((resolve) => setTimeout(resolve, options.delayMs));
 		}
+		const askedAt = performance.now();
 		const answer = await client.request('textDocument/completion', {
 			textDocument: { uri },
 			position: { line, character },
@@ -195,8 +204,8 @@ async function runOnce(root: string, options: Options, offline: boolean): Promis
 		client.notify('exit', null);
 		const items = Array.isArray(answer.result) ? answer.result : (answer.result?.items ?? []);
 		return {
-			openToCompletionMs: Math.round(answeredAt - openedAt),
-			spawnToCompletionMs: Math.round(answeredAt - spawnedAt),
+			requestToAnswerMs: Math.round(answeredAt - askedAt),
+			spawnToAnswerMs: Math.round(answeredAt - spawnedAt),
 			items: items.length,
 			failedLoads: client.logs.filter((entry) => /could not load/i.test(entry)).length,
 			cached: fs.existsSync(cacheDir) ? fs.readdirSync(cacheDir).sort() : [],
@@ -206,22 +215,45 @@ async function runOnce(root: string, options: Options, offline: boolean): Promis
 	}
 }
 
+function median(values: number[]): number {
+	const sorted = [...values].sort((a, b) => a - b);
+	const middle = Math.floor(sorted.length / 2);
+	return sorted.length % 2 ? sorted[middle] : Math.round((sorted[middle - 1] + sorted[middle]) / 2);
+}
+
+function report(label: string, results: RunResult[]): void {
+	const requests = results.map((result) => result.requestToAnswerMs);
+	const spawns = results.map((result) => result.spawnToAnswerMs);
+	console.log(
+		`${label}: request to answer median ${median(requests)} ms (${requests.join(', ')}); spawn to answer median ${median(spawns)} ms (${spawns.join(', ')})`,
+	);
+	console.log(
+		`  items ${results.map((result) => result.items).join(', ')}; failed schema loads ${results.map((result) => result.failedLoads).join(', ')}; cached: ${results[0].cached.join(' ') || 'none'}`,
+	);
+}
+
 async function main(): Promise<void> {
 	const options = parseArgs(process.argv.slice(2));
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hed-lsp-probe-'));
 	try {
-		console.log(
-			`HEDVersion ${options.version}, mode ${options.mode}, completion asked ${options.delayMs} ms after the open`,
+		const refuseFetch = path.join(root, 'refuse-fetch.cjs');
+		fs.writeFileSync(
+			refuseFetch,
+			"globalThis.fetch = async (url) => { throw new TypeError('fetch failed: refused by the probe for ' + url); };\n",
 		);
-		for (const [label, offline] of [
-			['empty cache', false],
-			[options.offlineFilled ? 'filled cache, every request refused' : 'filled cache', options.offlineFilled],
-		] as const) {
-			const result = await runOnce(root, options, offline);
-			console.log(
-				`${label}: open to first completion ${result.openToCompletionMs} ms, spawn to first completion ${result.spawnToCompletionMs} ms, ${result.items} items, ${result.failedLoads} failed schema loads; cached: ${result.cached.join(' ') || 'none'}`,
-			);
+		const cacheDir = (name: string) => path.join(root, 'storage', name);
+		console.log(
+			`HEDVersion ${options.version}, ${options.engineUrl ? `remote mode (${options.engineUrl})` : 'local mode'}, completion asked ${options.delayMs} ms after the open`,
+		);
+		await runOnce(root, cacheDir('discarded'), options);
+		const empty: RunResult[] = [];
+		const filled: RunResult[] = [];
+		for (let i = 0; i < options.repeats; i++) {
+			empty.push(await runOnce(root, cacheDir(`pair-${i}`), options));
+			filled.push(await runOnce(root, cacheDir(`pair-${i}`), options, options.offlineFilled ? refuseFetch : undefined));
 		}
+		report('empty cache', empty);
+		report(options.offlineFilled ? 'filled cache, every fetch refused' : 'filled cache', filled);
 	} finally {
 		if (options.keep) {
 			console.log(`kept ${root}`);
