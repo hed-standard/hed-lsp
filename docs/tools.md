@@ -64,7 +64,8 @@ For example, to use the public engine:
 
 In `remote` mode the HED strings you edit are sent to that engine; see [engine modes](engine-modes.md).
 `"enableSemanticSearch": true` in local mode downloads the embedding model, about 600 MB, on first use.
-The server does not read `initializationOptions`.
+The server keeps the schema files it downloads in `~/.cache/hed-lsp/schemas`,
+or in the directory given in `initializationOptions.schemaCacheDir`, the only initialization option it reads.
 
 ## Build
 
