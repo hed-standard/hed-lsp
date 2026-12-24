@@ -15,6 +15,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { DTYPE, MODEL_ID, modelCacheDir, NORMALIZE, POOLING } from '../engine/embeddingConfig.js';
 import { embeddingsManager, type ProgressCallback } from '../engine/embeddings.js';
 import { setLogger } from '../engine/log.js';
+import { suggestBatch } from '../engine/suggestionEngine.js';
 import { stopWorkerOnEveryEmbed } from './workerFaults.js';
 
 const serverDir = path.join(__dirname, '..', '..');
@@ -217,6 +218,28 @@ suite('embedding worker thread (model cached)', () => {
 			expect(loads()).toBe(2);
 			expect(errors).toHaveLength(3);
 			expect(errors.at(-1)).toContain('stopped again, so semantic search is off');
+		} finally {
+			restore();
+			setLogger(previous);
+		}
+	}, 120000);
+
+	it('gives up on a worker that keeps stopping also for requests made while it is turned off', async () => {
+		await loadModel();
+		// An embed that succeeds starts the count of the stops anew.
+		expect(await embeddingsManager.embed('red square')).toHaveLength(1024);
+		embeddingsManager.setEnabled(false);
+		const lines: string[] = [];
+		const previous = setLogger({ info: (line) => lines.push(line), error: (line) => lines.push(line) });
+		const queries = Array.from({ length: 6 }, (_, i) => `xyzzy nonsense ${i}`);
+		const restore = stopWorkerOnEveryEmbed();
+		try {
+			await suggestBatch(queries, { schema: '8.4.0', semantic: true });
+
+			// The model was loaded; the first stop loads it once more, and the second gives it up.
+			expect(lines.filter((line) => line.includes('Loading Qwen3-Embedding model'))).toHaveLength(1);
+			expect(lines.filter((line) => line.includes('The embedding worker stopped'))).toHaveLength(2);
+			expect(embeddingsManager.isAvailable(true)).toBe(false);
 		} finally {
 			restore();
 			setLogger(previous);

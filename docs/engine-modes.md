@@ -99,6 +99,7 @@ The lines never contain HED strings or queries.
 `hed.enableSemanticSearch` is on by default in the VS Code extension, and the public engine at `hedtools.org` runs with semantic search enabled.
 A language server client that sends no settings keeps `enableSemanticSearch` off (`defaultSettings.enableSemanticSearch` is `false`), so headless clients in local mode do not download the local model.
 For such a client, `hed/suggest` with `semantic: true` uses the model only if it is already cached; to let the server download it, send `enableSemanticSearch: true`.
+Such a request does not turn semantic search on: completion, hover, and Quick Fixes go on following the setting.
 
 | `hed.enableSemanticSearch` on | Completion | `TAG_INVALID` Quick Fixes | `hed/suggest` |
 |---|---|---|---|

@@ -78,7 +78,7 @@ const STARTING: typeof WORKER_STATE.starting = 0;
 const RUNNING: typeof WORKER_STATE.running = 1;
 const REFUSED: typeof WORKER_STATE.refused = 3;
 
-/** Worker stops without a successful embed between them, after which the manager turns itself off. */
+/** Worker stops without a successful embed between them, after which the model is given up on. */
 const MAX_WORKER_STOPS = 2;
 
 /**
@@ -210,7 +210,7 @@ export interface EmbeddingConfig {
 	modelId: string;
 	/** Data type for model (fp32, fp16, q8, uint8) */
 	dtype: 'fp32' | 'fp16' | 'q8' | 'uint8';
-	/** Whether embeddings are enabled */
+	/** Whether the settings turn embeddings on; a call made `onRequest` works without it. */
 	enabled: boolean;
 }
 
@@ -273,6 +273,13 @@ class EmbeddingsManager {
 	/** Calls to the worker that have not been answered, by request id. */
 	private readonly pending = new Map<number, PendingCall>();
 	private nextRequestId = 0;
+	/**
+	 * Whether the model is given up on, after a load that failed or a worker that kept stopping. Unlike
+	 * the setting (`config.enabled`), it holds for every caller, until `setEnabled(true)` or a load succeeds.
+	 */
+	private failed = false;
+	/** Whether a caller of the running load asked `onRequest`, so its outcome matters with the setting off. */
+	private loadRequested = false;
 	/** Times the worker stopped by itself since the last embed that succeeded. */
 	private workerStops = 0;
 	/** How many times `stopDownloads` was called, so a load can tell that one happened while it ran. */
@@ -424,7 +431,8 @@ class EmbeddingsManager {
 	 * The worker stopped without being asked: it threw outside a call, or its thread ended. Every call in
 	 * flight fails with the reason, the stop is logged once, and the next embed starts a new worker.
 	 * A worker that stops again before any embed succeeded would load the model anew for every embed, so
-	 * the manager then turns itself off, as after a load that fails, until `setEnabled` turns it on.
+	 * the manager then turns itself off, as after a load that fails, until `setEnabled` turns it on or
+	 * a load on request succeeds.
 	 * There is no fallback to inference on this thread. A worker stopped on purpose is no longer
 	 * `this.worker`, so its exit is ignored, and so is the exit that follows an error.
 	 */
@@ -438,7 +446,7 @@ class EmbeddingsManager {
 		if (this.workerStops < MAX_WORKER_STOPS) {
 			log.error('[HED Embeddings] The embedding worker stopped:', reason);
 		} else {
-			this.config.enabled = false;
+			this.failed = true;
 			log.error('[HED Embeddings] The embedding worker stopped again, so semantic search is off:', reason);
 			this.report({ status: 'error', message: 'Semantic search is off: the embedding model keeps stopping' });
 		}
@@ -486,21 +494,26 @@ class EmbeddingsManager {
 	/**
 	 * Initialize the embedding model.
 	 * Downloads on first use, then cached by transformers.js
+	 *
+	 * `onRequest` is for a caller that was asked for semantic results by name: it loads the model also
+	 * while the setting is off, which it does not change, and tries again after a load that failed.
 	 */
-	async initializeModel(): Promise<boolean> {
-		if (!this.config.enabled) {
+	async initializeModel(onRequest = false): Promise<boolean> {
+		if (!onRequest && !this.usable(false)) {
 			log.info('[HED Embeddings] Embeddings disabled in config');
 			return false;
 		}
 
 		if (this.modelLoaded) return true;
 
+		this.loadRequested ||= onRequest;
 		// Prevent multiple simultaneous loads
 		if (this.loading) return this.loading;
 
 		this.loading = this._loadModel();
 		const result = await this.loading;
 		this.loading = null;
+		this.loadRequested = false;
 		return result;
 	}
 
@@ -556,10 +569,11 @@ class EmbeddingsManager {
 			);
 
 			this.modelLoaded = true;
+			this.failed = false;
 			log.info('[HED Embeddings] Model loaded successfully');
 			// Semantic search can be turned off while a cached model loads; the model then stays unused.
 			this.report(
-				this.config.enabled
+				this.config.enabled || this.loadRequested
 					? { status: 'ready', message: 'Semantic search ready' }
 					: { status: 'stopped', message: 'Semantic search is off' },
 			);
@@ -590,7 +604,7 @@ class EmbeddingsManager {
 			}
 			if (!workerStopped) {
 				log.error('[HED Embeddings] Failed to load model:', error);
-				if (!this.config.enabled) {
+				if (!this.config.enabled && !this.loadRequested) {
 					// Semantic search was turned off while the model loaded, so its failure concerns no one.
 					this.report({ status: 'stopped', message: 'Semantic search is off' });
 					return false;
@@ -600,7 +614,7 @@ class EmbeddingsManager {
 				status: 'error',
 				message: `Failed to load model: ${error}`,
 			});
-			this.config.enabled = false;
+			this.failed = true;
 			return false;
 		}
 	}
@@ -673,19 +687,20 @@ class EmbeddingsManager {
 
 	/**
 	 * Generate embedding for a single text. While embeddings are turned off (`setEnabled(false)`) the
-	 * answer is null, also with the model loaded, and it does not count as a failure.
+	 * answer is null, also with the model loaded, and it does not count as a failure. With `onRequest`
+	 * the setting does not matter; a model that is given up on answers null either way.
 	 */
-	async embed(text: string): Promise<number[] | null> {
-		if (!this.config.enabled) {
+	async embed(text: string, onRequest = false): Promise<number[] | null> {
+		if (!this.usable(onRequest)) {
 			return null;
 		}
 		if (!this.modelLoaded) {
-			const loaded = await this.initializeModel();
+			const loaded = await this.initializeModel(onRequest);
 			if (!loaded) {
 				this.embedFailures++;
 				return null;
 			}
-			if (!this.config.enabled) {
+			if (!this.usable(onRequest)) {
 				// Turned off while the model loaded.
 				return null;
 			}
@@ -729,10 +744,10 @@ class EmbeddingsManager {
 	 * Generate embeddings for multiple texts (batch). Null while embeddings are turned off, as `embed`.
 	 */
 	async embedBatch(texts: string[]): Promise<number[][] | null> {
-		if (!this.config.enabled) return null;
+		if (!this.usable(false)) return null;
 		if (!this.modelLoaded) {
 			const loaded = await this.initializeModel();
-			if (!loaded || !this.config.enabled) return null;
+			if (!loaded || !this.usable(false)) return null;
 		}
 
 		try {
@@ -809,13 +824,14 @@ class EmbeddingsManager {
 	 * - Tag search finds "bird" close to "Animal" directly
 	 * - Animal gets evidence from both sources → high confidence
 	 *
-	 * `cut` chooses which similarities count as evidence; see `SimilarityCut`.
+	 * `cut` chooses which similarities count as evidence; see `SimilarityCut`. `onRequest` as in `embed`.
 	 */
 	async findSimilar(
 		query: string,
 		topK: number = 10,
 		format: QueryFormat = DEFAULT_QUERY_FORMAT,
 		cut: SimilarityCut = 'absolute',
+		onRequest = false,
 	): Promise<SemanticMatch[]> {
 		// Try to load pre-computed embeddings first
 		await this.loadEmbeddings();
@@ -833,7 +849,7 @@ class EmbeddingsManager {
 		}
 
 		// Generate query embedding for semantic search (lowercase)
-		const queryEmbedding = await this.embed(formatQuery(query.toLowerCase(), format));
+		const queryEmbedding = await this.embed(formatQuery(query.toLowerCase(), format), onRequest);
 		if (!queryEmbedding) {
 			return [];
 		}
@@ -954,11 +970,16 @@ class EmbeddingsManager {
 		}));
 	}
 
+	/** Whether the model may be used: the setting is on, or it is asked for, and it is not given up on. */
+	private usable(onRequest: boolean): boolean {
+		return !this.failed && (this.config.enabled || onRequest);
+	}
+
 	/**
-	 * Check if embeddings are available.
+	 * Check if embeddings are available, with `onRequest` also while the setting is off.
 	 */
-	isAvailable(): boolean {
-		return this.config.enabled && (this.modelLoaded || this.embeddingsLoaded);
+	isAvailable(onRequest = false): boolean {
+		return this.usable(onRequest) && (this.modelLoaded || this.embeddingsLoaded);
 	}
 
 	/**
@@ -983,10 +1004,14 @@ class EmbeddingsManager {
 	}
 
 	/**
-	 * Enable or disable embeddings.
+	 * Turn embeddings on or off, as the settings say. Turning them on also gives a model that was given
+	 * up on another try. Off, only a call made `onRequest` uses the model.
 	 */
 	setEnabled(enabled: boolean): void {
 		this.config.enabled = enabled;
+		if (enabled) {
+			this.failed = false;
+		}
 	}
 
 	/**

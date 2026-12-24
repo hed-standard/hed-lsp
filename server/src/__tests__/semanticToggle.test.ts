@@ -101,7 +101,54 @@ async function complete({ connection }: Session, word: string): Promise<string[]
 	return (Array.isArray(list) ? list : list.items).map((item) => `${item.label} (${item.detail})`);
 }
 
+/** Ask for suggestions by name, with or without semantic results. */
+async function suggest({ connection }: Session, word: string, semantic: boolean): Promise<string[]> {
+	const answer = await connection.sendRequest<Record<string, string[]>>('hed/suggest', {
+		queries: [word],
+		schema: BUNDLED,
+		top: 10,
+		semantic,
+	});
+	return answer[word];
+}
+
+const fromModel = (items: string[]): string[] => items.filter((item) => item.includes('% similar to'));
+
 describe.skipIf(!embeddingsManager.isModelCacheComplete())('semantic search turned off (model cached)', () => {
+	it('answers a request for semantic suggestions from the model, and completion still without it', async () => {
+		session = await start();
+		session.push({ ...LOCAL, enableSemanticSearch: false });
+		const before = await complete(session, 'doorbell');
+		const keywords = await suggest(session, 'doorbell', false);
+
+		const semantic = await suggest(session, 'doorbell', true);
+
+		expect(keywords).not.toContain('Sound');
+		expect(semantic).toContain('Sound');
+		expect(fromModel(await complete(session, 'doorbell'))).toEqual([]);
+		expect(await complete(session, 'doorbell')).toEqual(before);
+	}, 120000);
+
+	it.each([
+		['on', 'off', false, true],
+		['off', 'on', true, false],
+	])(
+		'answers two such requests with a change from %s to %s between them, and completion follows the change',
+		async (_from, _to, last, first) => {
+			session = await start();
+			session.push({ ...LOCAL, enableSemanticSearch: first });
+			// Sent without waiting, so the model still loads for the first when the change arrives.
+			const one = suggest(session, 'doorbell', true);
+			session.push({ ...LOCAL, enableSemanticSearch: last });
+			const two = suggest(session, 'doorbell', true);
+
+			expect(await one).toContain('Sound');
+			expect(await two).toEqual(await one);
+			expect(fromModel(await complete(session, 'doorbell')).length > 0).toBe(last);
+		},
+		120000,
+	);
+
 	it('leaves the loaded model unused while it is off, and uses it again when it is on', async () => {
 		session = await start();
 		session.push(LOCAL);
