@@ -4,9 +4,10 @@
  * Pack the hed-lsp-server npm package, install the tarball into an empty directory as `npx` would, and
  * check that its `hed-lsp-server` command answers the Language Server Protocol over stdio.
  *
- * Usage: bun scripts/npm-pack-smoke.ts [--keep]
+ * Usage: bun scripts/npm-pack-smoke.ts [--keep] [--bin COMMAND]
  *
  *   --keep   Leave the temporary directory (tarball and install) in place and print its path.
+ *   --bin    Only run step 4, against this command, instead of packing and installing.
  *
  * Steps:
  * 1. `npm pack` in server/; its `prepack` script compiles and bundles server/out/server.js.
@@ -21,7 +22,8 @@
  * 5. Run the other two commands from the same install: `hed-suggest --json` must answer a query, and
  *    `hed-lsp-daemon` must listen on a free loopback port and exit with status 0 on SIGTERM.
  *
- * The server loads the default schema from GitHub, so the check needs the network.
+ * The check needs the network for `npm install`. The server fetches the default schema from GitHub and
+ * falls back to the bundled one, so step 4 passes without it.
  * Exit status: 0 when every check passes, 1 otherwise.
  */
 
@@ -31,17 +33,30 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 
 const MAX_UNPACKED_BYTES = 35 * 1000 * 1000;
+const RUN_TIMEOUT_MS = 300_000;
+const REQUEST_TIMEOUT_MS = 60_000;
 const DIAGNOSTICS_TIMEOUT_MS = 300_000;
 const EXIT_TIMEOUT_MS = 60_000;
 const LISTEN_TIMEOUT_MS = 120_000;
 const REQUIRED_FILES = [
+	'package/README.md',
+	'package/LICENSE',
 	'package/bin/hed-lsp-server.js',
 	'package/out/server.js',
 	'package/out/cli.js',
 	'package/out/daemon/main.js',
 	'package/data/tag-embeddings.compact.json',
 ];
-const FORBIDDEN = [/__tests__/, /\.test\.js$/, /\.map$/, /\.vsix$/, /node_modules\//, /tag-embeddings\.json$/, /\.ts$/];
+const FORBIDDEN = [
+	/__tests__/,
+	/\.test\.js$/,
+	/\.map$/,
+	/\.vsix$/,
+	/node_modules\//,
+	/tag-embeddings\.json$/,
+	/loadTest/,
+	/\.ts$/,
+];
 
 const repo = path.resolve(import.meta.dirname, '..');
 const keep = process.argv.includes('--keep');
@@ -53,16 +68,36 @@ process.on('exit', () => {
 	}
 });
 
+// A signal ends the process through `exit`, so the cleanups run then too.
+process.on('SIGINT', () => process.exit(130));
+process.on('SIGTERM', () => process.exit(143));
+
+/** What the server under test wrote, for the message of a failure: its stderr and its log messages. */
+const serverOutput = { stderr: '', logs: [] as string[] };
+
 function fail(message: string): never {
 	console.error(`npm-pack-smoke: FAIL: ${message}`);
+	if (serverOutput.stderr) {
+		console.error(`server stderr:\n${serverOutput.stderr}`);
+	}
+	if (serverOutput.logs.length > 0) {
+		console.error(`server log messages:\n${serverOutput.logs.join('\n')}`);
+	}
 	process.exit(1);
 }
 
 /** Run a command to completion, failing the check when it does not exit with status 0. */
 function run(command: string, args: string[], cwd: string): string {
-	const result = spawnSync(command, args, { cwd, encoding: 'utf8' });
-	if (result.status !== 0) {
-		fail(`${command} ${args.join(' ')} exited with ${result.status}\n${result.stdout}\n${result.stderr}`);
+	const result = spawnSync(command, args, {
+		cwd,
+		encoding: 'utf8',
+		timeout: RUN_TIMEOUT_MS,
+		killSignal: 'SIGKILL',
+		maxBuffer: 64 * 1024 * 1024,
+	});
+	if (result.error || result.status !== 0) {
+		const outcome = `status ${result.status}, signal ${result.signal}, error ${result.error?.message ?? 'none'}`;
+		fail(`${command} ${args.join(' ')}: ${outcome}\n${result.stdout}\n${result.stderr}`);
 	}
 	return result.stdout;
 }
@@ -170,6 +205,9 @@ class Client {
 			// A request from the server, such as client/registerCapability: answer it as a plain client would.
 			this.write({ id: message.id, result: null });
 		}
+		if (message.method === 'window/logMessage') {
+			serverOutput.logs.push(String(message.params?.message));
+		}
 		for (const listener of this.listeners) {
 			listener(message);
 		}
@@ -183,7 +221,14 @@ class Client {
 	request(method: string, params: unknown): Promise<Message> {
 		const id = this.nextId++;
 		return new Promise((resolve) => {
-			this.pending.set(id, resolve);
+			const timer = setTimeout(
+				() => fail(`no answer to ${method} within ${REQUEST_TIMEOUT_MS / 1000} s`),
+				REQUEST_TIMEOUT_MS,
+			);
+			this.pending.set(id, (message) => {
+				clearTimeout(timer);
+				resolve(message);
+			});
 			this.write({ id, method, params });
 		});
 	}
@@ -208,16 +253,29 @@ class Client {
 
 async function talk(bin: string, cwd: string): Promise<void> {
 	const child = spawn(bin, [], { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
-	let stderr = '';
 	child.stderr!.on('data', (chunk: Buffer) => {
-		stderr += chunk.toString('utf8');
+		serverOutput.stderr += chunk.toString('utf8');
+	});
+	// A write to a server that is gone; the exit handler below reports why it went.
+	child.stdin!.on('error', (error) => {
+		serverOutput.stderr += `(stdin: ${error.message})\n`;
 	});
 	cleanups.push(() => {
 		if (child.exitCode === null && child.signalCode === null) {
-			child.kill();
+			child.kill('SIGKILL');
 		}
 	});
-	const exited = new Promise<number | null>((resolve) => child.on('exit', (code) => resolve(code)));
+	let exitSent = false;
+	const exited = new Promise<number | null>((resolve) =>
+		child.on('exit', (code, signal) => {
+			if (exitSent) {
+				resolve(code);
+			} else {
+				// A moment for the last of stderr, which can arrive after the exit.
+				setTimeout(() => fail(`the server ended before it was asked to: code ${code}, signal ${signal}`), 200);
+			}
+		}),
+	);
 	child.on('error', (error) => fail(`could not start ${bin}: ${error.message}`));
 	const client = new Client(child);
 
@@ -255,12 +313,13 @@ async function talk(bin: string, cwd: string): Promise<void> {
 	if (shutdown.error) {
 		fail(`shutdown answered ${JSON.stringify(shutdown.error)}`);
 	}
+	exitSent = true;
 	client.notify('exit', null);
 	const timer = setTimeout(() => fail(`the server did not exit within ${EXIT_TIMEOUT_MS / 1000} s`), EXIT_TIMEOUT_MS);
 	const code = await exited;
 	clearTimeout(timer);
 	if (code !== 0) {
-		fail(`the server exited with ${code}\n${stderr}`);
+		fail(`the server exited with ${code}`);
 	}
 	console.log('shutdown and exit: ok, status 0');
 }
@@ -324,6 +383,16 @@ async function main(): Promise<void> {
 			fs.rmSync(work, { recursive: true, force: true });
 		}
 	});
+	const binFlag = process.argv.indexOf('--bin');
+	if (binFlag >= 0) {
+		const command = process.argv[binFlag + 1];
+		if (!command) {
+			fail('--bin needs a command');
+		}
+		await talk(path.resolve(command), work);
+		console.log('npm-pack-smoke: PASS (language server only)');
+		return;
+	}
 	const tarball = pack(work);
 	checkTarball(work, tarball);
 	const bin = install(work, tarball);
