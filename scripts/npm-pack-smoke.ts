@@ -10,9 +10,9 @@
  *   --bin    Only run step 4, against this command, instead of packing and installing.
  *
  * Steps:
- * 1. `npm pack` in server/; its `prepack` script compiles and bundles server/out/server.js.
+ * 1. `npm pack` in server/; its `prepack` script compiles and bundles server/out/server.js and its worker.
  * 2. Check the tarball: its size and file count are printed, it stays under 35 MB unpacked, carries the
- *    bundle, the bin, and the compact embeddings, and carries no tests, source maps, `.vsix`,
+ *    bundle, the embedding worker, the bin, and the compact embeddings, and carries no tests, source maps, `.vsix`,
  *    `node_modules`, or the full `tag-embeddings.json`.
  * 3. `npm install <tarball>` into a fresh directory, the one place this script uses npm to install.
  * 4. Start `node_modules/.bin/hed-lsp-server` with no arguments, as a generic client would, send
