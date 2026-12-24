@@ -121,11 +121,13 @@ function post(response: WorkerResponse, transfer: ArrayBuffer[] = []): void {
 }
 
 /**
- * The session options for a set number of threads. ONNX Runtime's own threads spin by default while they
- * wait for work, between two embeddings too, and under a CPU quota, such as a container's, that time is
- * taken from the main thread and the model. Without spinning they sleep; the vectors are the same.
+ * The session options for a set number of threads. By default ONNX Runtime's own threads spin before they
+ * sleep when they have no work, for a time that depends on the CPU: under 20 ms on an Apple laptop, and
+ * 0.36 to 0.38 s on an Intel i9-13900K, longer than most pauses between two embeddings. Under a CPU quota,
+ * such as a container's, that time is taken from the main thread and the model. With these options they
+ * sleep at once; the vectors are the same.
  */
-function sessionOptions(threads: number) {
+export function sessionOptions(threads: number) {
 	return { intraOpNumThreads: threads, extra: { 'session.intra_op.allow_spinning': '0' } };
 }
 

@@ -457,7 +457,7 @@ Semantic search finds tags by meaning with an embedding model, and it is off by 
   A request that finds both full gets 503 `SEMANTIC_BUSY` with `Retry-After: 5`.
 - `ONNX_THREADS` sets the threads of the embedding runtime inside the worker.
   The default is 1; set it to the number of processors the daemon may use.
-  These threads sleep between two pieces of work instead of spinning, so that they do not use up a CPU quota.
+  With more than 1, the threads sleep while they wait for work instead of spinning, so that they do not use up a CPU quota.
 
 ## What is logged and kept
 
