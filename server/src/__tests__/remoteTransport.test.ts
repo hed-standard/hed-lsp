@@ -53,12 +53,14 @@ interface Session {
  * `workspace/configuration` for the `hed` section with it, as VS Code does; the session must then
  * initialize with the configuration capability.
  */
-function startServer(options: { home?: string; configuration?: () => Record<string, unknown> } = {}): Session {
+function startServer(
+	options: { home?: string; nodeArgs?: string[]; configuration?: () => Record<string, unknown> } = {},
+): Session {
 	if (!fs.existsSync(serverEntry)) {
 		throw new Error(`${serverEntry} is missing; run "bun run compile" first`);
 	}
 	const home = options.home ?? fs.mkdtempSync(path.join(os.tmpdir(), 'hed-lsp-home-'));
-	const child = spawn(process.execPath, [serverEntry, '--stdio'], {
+	const child = spawn(process.execPath, [...(options.nodeArgs ?? []), serverEntry, '--stdio'], {
 		stdio: ['pipe', 'pipe', 'pipe'],
 		env: { PATH: process.env.PATH, HOME: home, USERPROFILE: home },
 	});
@@ -687,8 +689,34 @@ describe('language server in remote mode, against the compiled daemon', () => {
 		}
 	}, 120000);
 
-	it('loads the local schema of an opened document only after its first remote diagnostics', async () => {
-		const session = startServer();
+	// The retries are for an engine that a loaded machine keeps from answering before the load's fallback
+	// timer; a load that holds the diagnostics back does so in every attempt.
+	it('starts the local schema load of an opened document only once its remote diagnostics are written', {
+		timeout: 60000,
+		retry: 2,
+	}, async () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hed-lsp-order-'));
+		const trace = path.join(dir, 'trace.txt');
+		const preload = path.join(dir, 'record-order.cjs');
+		// Records, inside the server, each lookup of the dataset description, which is how both a remote
+		// request and a schema load begin, and each write of diagnostics. Both still run as they are.
+		fs.writeFileSync(
+			preload,
+			`const fs = require('node:fs');
+const note = (event) => fs.appendFileSync(${JSON.stringify(trace)}, event + '\\n');
+const { existsSync } = fs;
+fs.existsSync = (file) => {
+	if (String(file).endsWith('dataset_description.json')) note('lookup');
+	return existsSync(file);
+};
+const write = process.stdout.write.bind(process.stdout);
+process.stdout.write = (chunk, ...rest) => {
+	if (String(chunk).includes('textDocument/publishDiagnostics')) note('diagnostics');
+	return write(chunk, ...rest);
+};
+`,
+		);
+		const session = startServer({ nodeArgs: ['--require', preload] });
 		try {
 			await initialize(session);
 			session.connection.sendNotification('workspace/didChangeConfiguration', {
@@ -701,12 +729,6 @@ describe('language server in remote mode, against the compiled daemon', () => {
 					},
 				},
 			});
-			const loads = () => session.logs.filter((line) => line.startsWith('[HED] Loading schema:'));
-			// The server sends its log lines and diagnostics in one stream, so their order here is its order.
-			let loadsAtDiagnostics: string[] | undefined;
-			session.connection.onNotification('textDocument/publishDiagnostics', () => {
-				loadsAtDiagnostics ??= loads();
-			});
 			openDocument(
 				session,
 				'file:///no-such-dataset/warm_events.json',
@@ -714,13 +736,18 @@ describe('language server in remote mode, against the compiled daemon', () => {
 				JSON.stringify({ trial_type: { HED: { a: 'Sensory-event, Red' } } }),
 			);
 
-			await expect.poll(loads, { timeout: 30000 }).toEqual([`[HED] Loading schema: ${BUNDLED_WITH_LIBRARIES}`]);
-			expect(loadsAtDiagnostics).toEqual([]);
+			await expect
+				.poll(() => session.logs.filter((line) => line.startsWith('[HED] Loading schema:')), { timeout: 15000 })
+				.toEqual([`[HED] Loading schema: ${BUNDLED_WITH_LIBRARIES}`]);
+			const events = fs.readFileSync(trace, 'utf-8').trim().split('\n');
+			// One lookup reads several directories, so repeats count once.
+			expect(events.filter((event, i) => event !== events[i - 1])).toEqual(['lookup', 'diagnostics', 'lookup']);
 			expect(session.fallbacks).toEqual([]);
 		} finally {
 			await stopServer(session);
+			fs.rmSync(dir, { recursive: true, force: true });
 		}
-	}, 60000);
+	});
 
 	it('drops the diagnostics of a version that a later edit has replaced', async () => {
 		// The first validation is answered after 1.5 s; the edit's validation at once.
