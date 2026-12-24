@@ -47,14 +47,19 @@ Press F12 on `Def/Name` to jump to its `Definition/Name`.
 
 ### Use with other editors and agents
 
-Any Language Server Protocol client, such as Neovim, Helix, or the language server plugins of Claude Code and GitHub Copilot CLI, can run the server from npm over stdio:
+Any Language Server Protocol client, such as Neovim, Helix, or the language server plugins of Claude Code and GitHub Copilot CLI, can run the server over stdio with Node.js 22 or later.
+The `hed-lsp-server` package is not published on npm yet, so run it from a checkout, built with [Bun](https://bun.sh):
 
 ```bash
-npx -y hed-lsp-server
+git clone https://github.com/hed-standard/hed-lsp.git
+cd hed-lsp
+bun install
+bun run compile
+node server/bin/hed-lsp-server.js
 ```
 
 Without settings from the client it uses the local engine, so no HED string leaves your computer.
-[Use with other editors and agents](docs/tools.md#use-with-other-editors-and-agents) shows how a client chooses the public engine.
+[Use with other editors and agents](docs/tools.md#use-with-other-editors-and-agents) shows how to install it from a packed tarball and how a client chooses the public engine.
 
 ## Get started
 

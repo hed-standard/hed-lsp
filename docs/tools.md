@@ -5,28 +5,50 @@ This page is for scripts and servers; the extension does not need any of it.
 The Hierarchical Event Descriptors (HED) engine behind the extension also runs without an editor:
 as `hed-suggest`, a command that suggests tags,
 and as a Hypertext Transfer Protocol (HTTP) daemon that checks strings and suggests tags for other programs.
-Both need [Bun](https://bun.sh) to build and Node.js 20 or later to run.
+Both need [Bun](https://bun.sh) to build and Node.js 22 or later to run.
 
 ## Use with other editors and agents
 
 The language server also runs on its own, for any Language Server Protocol (LSP) client,
 such as Neovim, Helix, or the language server plugins of Claude Code and GitHub Copilot CLI.
-It comes from npm as `hed-lsp-server` and needs Node.js 20 or later:
+It needs Node.js 22 or later.
+The `hed-lsp-server` package is not published on npm yet, so run the server from a checkout:
 
 ```bash
-npx -y hed-lsp-server
+git clone https://github.com/hed-standard/hed-lsp.git
+cd hed-lsp
+bun install
+bun run compile
+node server/bin/hed-lsp-server.js
 ```
+
+Or pack the checkout and install the tarball in a directory of your choice, which also gives you `hed-suggest` and `hed-lsp-daemon`:
+
+```bash
+cd server
+npm pack --pack-destination ~/hed-tools   # an existing directory
+cd ~/hed-tools
+npm install ./hed-lsp-server-*.tgz
+node_modules/.bin/hed-lsp-server
+```
+
+Install the package before you configure a client, because the first install is large and a client may give up waiting:
+`onnxruntime-node`, which only semantic search uses, takes about 287 MB,
+and on Linux x64 its install script also downloads CUDA libraries.
+Set `ONNXRUNTIME_NODE_INSTALL=skip` during the install to leave them out;
+semantic search runs on the processor and does not use them.
 
 The command speaks LSP over stdio; `--node-ipc`, `--socket=PORT`, or `--pipe=NAME` chooses another transport.
 Point the client at it for events sidecars (`.json`) and events files (`.tsv`):
 it checks `HED` values, and offers completion, hover, Go to Definition, and Quick Fixes.
 
-A client that does not answer the `workspace/configuration` request gets the defaults:
+A client that sends no settings gets the defaults:
 the local engine with semantic search off, so no HED string leaves the computer;
 only the schemas are downloaded from GitHub.
-Such a client can choose otherwise by sending `workspace/didChangeConfiguration` with a `hed` section,
-whose keys are the extension's settings without the `hed.` prefix;
-a key it leaves out keeps its default.
+A client chooses otherwise with a `hed` section, in its answer to the `workspace/configuration` request
+or, if it does not support that request, by sending `workspace/didChangeConfiguration`.
+Its keys are the extension's settings without the `hed.` prefix;
+a key it leaves out or sends as null has its default, also when an earlier push set it.
 For example, to use the public engine:
 
 ```json
