@@ -78,8 +78,7 @@ type AutoSettings = Pick<
 
 /** A static registry needs only the allowlist; an auto one needs every setting of auto mode. */
 export type RegistryConfig =
-	| (BaseRegistryConfig & { schemaSource?: 'static' })
-	| (BaseRegistryConfig & { schemaSource: 'auto' } & AutoSettings);
+	(BaseRegistryConfig & { schemaSource?: 'static' }) | (BaseRegistryConfig & { schemaSource: 'auto' } & AutoSettings);
 
 /** Specs refused when they loaded, kept so they are not loaded again; the oldest goes past this many. */
 const MAX_REFUSED_SPECS = 256;

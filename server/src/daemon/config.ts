@@ -187,9 +187,7 @@ export function schemaSpecTooLong(value: unknown): boolean {
 
 /** A schema spec read from a string or an array of strings. */
 export type ParsedSpec =
-	| { kind: 'blank' }
-	| { kind: 'spec'; text: string; key: string }
-	| { kind: 'invalid'; reason: 'type' | 'duplicate' };
+	{ kind: 'blank' } | { kind: 'spec'; text: string; key: string } | { kind: 'invalid'; reason: 'type' | 'duplicate' };
 
 /**
  * Read a schema spec the way the engine does, plus the checks the daemon needs. A string or an
