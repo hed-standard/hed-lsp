@@ -71,7 +71,7 @@ The extension's status bar indicator, which always shows the engine in use (from
 
 Inside a remote answer, a string the engine did not validate in full is validated locally: a string longer than the 4096 characters the daemon accepts, an item that failed on its own, or an item whose issues the daemon cut to its output limits.
 A suggestion query that is blank or longer than 512 characters, or that failed on its own, is answered locally too.
-The local engine answers suggestions in remote mode with keywords and the schema only, because the embedding model is never loaded in remote mode.
+The local engine answers suggestions in remote mode with keywords and the schema only, because the embedding model is never downloaded in remote mode, and this fallback does not use it.
 
 ## Limits and caching
 
@@ -99,6 +99,7 @@ The lines never contain HED strings or queries.
 `hed.enableSemanticSearch` is on by default in the VS Code extension, and the public engine at `hedtools.org` runs with semantic search enabled.
 A language server client that sends no settings keeps `enableSemanticSearch` off (`defaultSettings.enableSemanticSearch` is `false`), so headless clients in local mode do not download the local model.
 For such a client, `hed/suggest` with `semantic: true` uses the model only if it is already cached; to let the server download it, send `enableSemanticSearch: true`.
+Such a request does not turn semantic search on: completion, hover, and Quick Fixes go on following the setting.
 
 | `hed.enableSemanticSearch` on | Completion | `TAG_INVALID` Quick Fixes | `hed/suggest` |
 |---|---|---|---|

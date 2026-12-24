@@ -22,6 +22,7 @@ import {
 	TransportKind,
 } from 'vscode-languageclient/node';
 import { engineIndicator, type IndicatorState } from './engineIndicator.js';
+import { type ModelProgress, modelProgressView } from './modelProgress.js';
 import { semanticConsent } from './semanticConsent.js';
 
 let client: LanguageClient;
@@ -136,15 +137,6 @@ function localSemanticDownloadAllowed(scopeUri: string | undefined): boolean {
 		promptShown: false,
 		isLocal: true,
 	}).localDownloadAllowed;
-}
-
-/**
- * Progress update from the server.
- */
-interface ModelProgress {
-	status: 'downloading' | 'loading' | 'ready' | 'error';
-	message: string;
-	progress?: number;
 }
 
 /**
@@ -270,7 +262,8 @@ export function activate(context: ExtensionContext) {
 				showEngine();
 			}
 			if (event.affectsConfiguration('hed.engine.mode')) {
-				// In remote mode the server stops a model download, so its progress is no longer shown.
+				// In remote mode the server stops a model download, so its progress is no longer shown. A late
+				// message about it shows nothing either (`modelProgressView`).
 				isLocalEngine().then((local) => {
 					if (!local) {
 						statusBarItem.hide();
@@ -296,37 +289,32 @@ function handleEngineFallback(fallback: EngineFallback): void {
 	renderEngine();
 }
 
+/** Hides the progress item a while after the model is ready. */
+let hideProgressTimer: NodeJS.Timeout | undefined;
+
 /**
- * Handle model download progress updates from the server.
+ * Handle model load progress updates from the server, by the settings as they are now.
  */
 function handleModelProgress(progress: ModelProgress): void {
-	switch (progress.status) {
-		case 'downloading':
-			statusBarItem.text = `$(sync~spin) HED: ${progress.message}`;
-			statusBarItem.tooltip = 'Downloading semantic search model...';
-			statusBarItem.show();
-			break;
-		case 'loading':
-			statusBarItem.text = '$(sync~spin) HED: Loading model...';
-			statusBarItem.tooltip = progress.message;
-			statusBarItem.show();
-			break;
-		case 'ready':
-			statusBarItem.text = '$(check) HED: Semantic search ready';
-			statusBarItem.tooltip = 'Semantic search is ready to use';
-			statusBarItem.show();
-			// Hide after 5 seconds
-			setTimeout(() => {
-				statusBarItem.hide();
-			}, 5000);
-			window.showInformationMessage('HED semantic search model loaded successfully!');
-			break;
-		case 'error':
-			statusBarItem.text = '$(error) HED: Model error';
-			statusBarItem.tooltip = progress.message;
-			statusBarItem.show();
-			window.showErrorMessage(`HED semantic search error: ${progress.message}`);
-			break;
+	const view = modelProgressView(progress, {
+		semanticSearch: workspace.getConfiguration('hed').get<boolean>('enableSemanticSearch') === true,
+		downloadAllowed: indicator.engine?.mode !== 'remote' && localSemanticDownloadAllowed(undefined),
+	});
+	clearTimeout(hideProgressTimer);
+	if (!view) {
+		statusBarItem.hide();
+		return;
+	}
+	statusBarItem.text = view.text;
+	statusBarItem.tooltip = view.tooltip;
+	statusBarItem.show();
+	if (view.hideAfterMs !== undefined) {
+		hideProgressTimer = setTimeout(() => statusBarItem.hide(), view.hideAfterMs);
+	}
+	if (view.popup?.severity === 'info') {
+		window.showInformationMessage(view.popup.message);
+	} else if (view.popup) {
+		window.showErrorMessage(view.popup.message);
 	}
 }
 

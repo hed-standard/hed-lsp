@@ -24,12 +24,12 @@ For a computer without access to an extension registry:
 
 1. Download the `.vsix` file for your platform from the latest
    [GitHub release](https://github.com/hed-standard/hed-lsp/releases/latest),
-   for example `hed-lsp-darwin-arm64-0.5.4.vsix` for an Apple silicon Mac.
+   for example `hed-lsp-darwin-arm64-0.5.5.vsix` for an Apple silicon Mac.
 2. In VS Code, open the Extensions view, select **...** at its top, and choose **Install from VSIX...**.
    Or run:
 
    ```bash
-   code --install-extension hed-lsp-darwin-arm64-0.5.4.vsix
+   code --install-extension hed-lsp-darwin-arm64-0.5.5.vsix
    ```
 
 | Your computer | File |

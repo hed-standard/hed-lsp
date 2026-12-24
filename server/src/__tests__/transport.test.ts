@@ -325,6 +325,10 @@ globalThis.fetch = async (input, init) => {
 `,
 		);
 		const session = startServer(['--require', preload], { HOME: dir, USERPROFILE: dir });
+		const statuses: string[] = [];
+		session.connection.onNotification('hed/modelProgress', (update: { status: string }) => {
+			statuses.push(update.status);
+		});
 		try {
 			await initialize(session, {});
 			session.connection.sendNotification('workspace/didChangeConfiguration', {
@@ -339,6 +343,8 @@ globalThis.fetch = async (input, init) => {
 				.poll(() => session.logs, { timeout: 30000 })
 				.toContain('[HED] Semantic search disabled, engine local');
 			await expect.poll(() => open, { timeout: 30000 }).toBe(0);
+			// The last word on the load, so a client can take its progress down.
+			await expect.poll(() => statuses.at(-1), { timeout: 30000 }).toBe('stopped');
 			expect(await stopServer(session)).toBe(0);
 		} finally {
 			session.child.kill();
