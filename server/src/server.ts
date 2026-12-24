@@ -377,8 +377,16 @@ connection.onInitialize((params: InitializeParams): InitializeResult => {
 	// Keep fetched schema files on disk, so a schema loaded in an earlier session needs no download.
 	// Only the released schema files hed-validator fetches are cached; every other request, the remote
 	// engine's included, passes through untouched.
-	const { dir } = persistLanguageServerDownloads(params.initializationOptions, (line) => connection.console.log(line));
-	connection.console.log(`[HED] Schema files are kept in ${dir}`);
+	try {
+		const { dir } = persistLanguageServerDownloads(params.initializationOptions, (line) =>
+			connection.console.log(line),
+		);
+		connection.console.log(`[HED] Schema files are kept in ${dir}`);
+	} catch (error) {
+		// os.homedir() throws when the system knows no home directory; the server works without the cache.
+		const reason = error instanceof Error ? error.message : String(error);
+		connection.console.log(`[HED] Schema files are not kept on disk (${reason})`);
+	}
 
 	const result: InitializeResult = {
 		capabilities: {
