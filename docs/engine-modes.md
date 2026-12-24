@@ -71,7 +71,7 @@ The extension's status bar indicator, which always shows the engine in use (from
 
 Inside a remote answer, a string the engine did not validate in full is validated locally: a string longer than the 4096 characters the daemon accepts, an item that failed on its own, or an item whose issues the daemon cut to its output limits.
 A suggestion query that is blank or longer than 512 characters, or that failed on its own, is answered locally too.
-The local engine answers suggestions in remote mode with keywords and the schema only, because the embedding model is never loaded in remote mode.
+The local engine answers suggestions in remote mode with keywords and the schema only, because the embedding model is never downloaded in remote mode, and this fallback does not use it.
 
 ## Limits and caching
 
