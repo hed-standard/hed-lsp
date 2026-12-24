@@ -1,6 +1,11 @@
 {
   "date": "2026-12-23",
   "harnessCommand": "node server/out/eval/evalSemantic.js --split dev --configs E0 --cut relative",
+  "harnessRule": {
+    "keyword": "p95",
+    "tag": "p95 + 0.04",
+    "scoring": "cosine"
+  },
   "harness": {
     "split": "dev",
     "k": 10,

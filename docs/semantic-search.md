@@ -329,14 +329,19 @@ The gate was fixed before any tuning.
 Semantic precision@5 (expected tags among the first five, always divided by 5) had to rise by at least 5.0 points with an interval above 0.
 Semantic recall@10, end-to-end recall@10, and end-to-end mean reciprocal rank (MRR) each had to keep the lower bound of their interval at or above -1.0 point.
 
-Two families of rules were swept over saved dev scores, with two parameters each, one for the keyword cut and one for the tag cut:
+Two families of rules were swept over saved dev scores, with two parameters each, one for the keyword cut and one for the tag cut.
+The scoring was varied as well: each family was tried with the combined score computed from the cosine similarities, as in production, and from the excess over the cut.
+The best rule of each family was:
 
 | Family | Best rule for precision@5 | Precision@5, points (95% CI) |
 |--------|---------------------------|------------------------------|
 | z-score | keywords 1.5 and tags 2.6 standard deviations above the mean | +4.2 [2.3, 6.3] |
 | Margin above a percentile | keywords 0.03 below and tags 0.035 above the 95th percentile, scored by the excess over the cut | +4.6 [2.7, 6.9] |
 
-The harness keeps one rule of the second family, which lies on a plateau of the sweep instead of at a single high point: keywords above the 95th percentile, and tags 0.04 above it.
+Both fall short of the 5.0 points, so the best rule of the whole sweep, at +4.6 [2.7, 6.9], also failed.
+The sweep ran in a script that is not in the repository, so its figures cannot be reproduced from here; the harness figures below can.
+
+The harness keeps one rule of the second family, which lies on a plateau of the sweep instead of at a single high point: keywords above the 95th percentile, and tags 0.04 above it, with the cosine scoring.
 
 ```bash
 node server/out/eval/evalSemantic.js --split dev --configs E0 --cut relative
@@ -348,6 +353,9 @@ node server/out/eval/evalSemantic.js --split dev --configs E0 --cut relative
 | Semantic recall@10 | 16.3% | 24.3% | +8.0 [3.5, 13.1] |
 | End-to-end recall@10 | 50.7% | 51.3% | +0.6 [-0.4, 1.9] |
 | End-to-end MRR | 0.646 | 0.646 | 0.0 [-0.3, 0.4] |
+| End-to-end precision@5 | 17.9% | 17.3% | -0.6 (no interval computed) |
+
+What users would see did not get more precise: the end-to-end list, which puts keyword and schema matches first, has slightly lower precision@5 with the relative cut.
 
 **Verdict:** no rule cleared the gate, so production keeps the fixed thresholds, and the test split was not read.
 The gains come from better order, not from shorter lists: the rules with the best precision still return ten matches for nearly every query, and `arm` still gets `Animal`, `Move`, and `Sweet`.
