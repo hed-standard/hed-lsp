@@ -576,7 +576,10 @@ class EmbeddingsManager {
 				log.info('[HED Embeddings] Downloads are allowed now; loading the model again');
 				return this._loadModel(false);
 			}
-			if (this.downloadsStopped && this.downloadStops !== stopsBefore) {
+			// A stop ends only a load that could download. One that reads a cached model goes on, so its
+			// failure is a failure, also when a stop was asked for while it ran.
+			const canceled = allowDownload || /abort/i.test(`${(error as Error)?.name} ${error}`);
+			if (this.downloadsStopped && this.downloadStops !== stopsBefore && canceled) {
 				// The caller stopped the download on purpose; that is not an error to show.
 				log.info('[HED Embeddings] Model download stopped');
 				return false;
