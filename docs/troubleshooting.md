@@ -11,7 +11,7 @@
 ## The first check takes several seconds
 
 Newer schemas, such as HED 8.5.0 and the current library schemas, are downloaded from GitHub
-the first time they are needed, starting when you open a HED file.
+the first time they are needed, usually soon after you open a HED file.
 Each downloaded schema is kept in the `schemas` folder of the extension's global storage,
 so later sessions load it without the network; the output log names the folder at startup.
 
@@ -26,7 +26,7 @@ so later sessions load it without the network; the output log names the folder a
 The public engine could not answer, because you are offline, the engine is busy, or it was too slow.
 Your computer checked the annotations instead, and the tooltip says why.
 It goes back to the public engine on its own.
-Offline, only the schemas included with the extension are available;
+Offline, only the schemas included with the extension or downloaded before are available;
 see [Working offline](engines_and_semantic_search.md#working-offline).
 
 ## I get no suggestions by meaning
