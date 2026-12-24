@@ -689,17 +689,14 @@ describe('language server in remote mode, against the compiled daemon', () => {
 		}
 	}, 120000);
 
-	// The retries are for an engine that a loaded machine keeps from answering before the load's fallback
-	// timer; a load that holds the diagnostics back does so in every attempt.
-	it('starts the local schema load of an opened document only once its remote diagnostics are written', {
-		timeout: 60000,
-		retry: 2,
-	}, async () => {
+	it('starts the local schema load of an opened document once its first remote diagnostics are written', async () => {
 		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hed-lsp-order-'));
 		const trace = path.join(dir, 'trace.txt');
 		const preload = path.join(dir, 'record-order.cjs');
 		// Records, inside the server, each lookup of the dataset description, which is how both a remote
 		// request and a schema load begin, and each write of diagnostics. Both still run as they are.
+		// The load's 2 s fallback timer is noted and put off to 10 minutes, so on a machine of any speed
+		// only the end of the first validation can start the load.
 		fs.writeFileSync(
 			preload,
 			`const fs = require('node:fs');
@@ -713,6 +710,12 @@ const write = process.stdout.write.bind(process.stdout);
 process.stdout.write = (chunk, ...rest) => {
 	if (String(chunk).includes('textDocument/publishDiagnostics')) note('diagnostics');
 	return write(chunk, ...rest);
+};
+const { setTimeout } = globalThis;
+globalThis.setTimeout = (callback, delay, ...rest) => {
+	if (delay !== 2000) return setTimeout(callback, delay, ...rest);
+	note('fallback timer set');
+	return setTimeout(callback, 600000, ...rest);
 };
 `,
 		);
@@ -741,13 +744,18 @@ process.stdout.write = (chunk, ...rest) => {
 				.toEqual([`[HED] Loading schema: ${BUNDLED_WITH_LIBRARIES}`]);
 			const events = fs.readFileSync(trace, 'utf-8').trim().split('\n');
 			// One lookup reads several directories, so repeats count once.
-			expect(events.filter((event, i) => event !== events[i - 1])).toEqual(['lookup', 'diagnostics', 'lookup']);
+			expect(events.filter((event, i) => event !== events[i - 1])).toEqual([
+				'fallback timer set',
+				'lookup',
+				'diagnostics',
+				'lookup',
+			]);
 			expect(session.fallbacks).toEqual([]);
 		} finally {
 			await stopServer(session);
 			fs.rmSync(dir, { recursive: true, force: true });
 		}
-	});
+	}, 60000);
 
 	it('drops the diagnostics of a version that a later edit has replaced', async () => {
 		// The first validation is answered after 1.5 s; the edit's validation at once.
