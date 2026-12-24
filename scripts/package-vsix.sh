@@ -107,6 +107,7 @@ check_vsix() {
 	local mods="$root/extension/server/node_modules" spec file
 	local expect=(
 		extension/server/out/server.js
+		extension/server/out/embeddingWorker.js
 		extension/client/out/extension.js
 		extension/server/node_modules/@huggingface/transformers/dist/transformers.node.mjs
 		extension/server/node_modules/@huggingface/jinja/package.json

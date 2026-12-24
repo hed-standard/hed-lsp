@@ -79,12 +79,13 @@ graph TB
         H --> I[embeddings.ts]
         H --> J[schemaManager.ts]
         I --> K[anchorKeywords.ts]
+        I -.->|worker thread| W[embeddingWorker.ts]
     end
 
     subgraph "External"
         G --> L[hed-validator]
         J --> L
-        I --> M[transformers.js]
+        W --> M[transformers.js]
     end
 
     A --> H
@@ -226,6 +227,7 @@ hed-lsp/
 │   │   │   ├── suggestionEngine.ts # Suggestion cascade
 │   │   │   ├── schemaManager.ts # Schema loading
 │   │   │   ├── embeddings.ts # Semantic search
+│   │   │   ├── embeddingWorker.ts # Runs the embedding model on its own thread
 │   │   │   └── log.ts      # Engine logging (stderr by default)
 │   │   ├── server.ts       # LSP connection & routing
 │   │   ├── daemon/         # HTTP adapter: v1 API, limits, entry point, load harness

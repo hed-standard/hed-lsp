@@ -1,11 +1,11 @@
 /**
- * Vitest setup file - provides minimal browser globals for transformers.js compatibility.
- * The embeddings module uses @huggingface/transformers which checks for navigator.
+ * Vitest setup file. The ESM build of hed-validator, which Vitest loads, reads `navigator` when it is
+ * imported, and Node has that global only from version 21, so on Node 20 it is provided here. The
+ * CommonJS build, which the compiled engine loads, does not need it.
  */
 
-// Provide minimal navigator mock for environment detection
 if (typeof globalThis.navigator === 'undefined') {
-	// @ts-expect-error - minimal mock for transformers.js environment detection
+	// @ts-expect-error - only what the environment check reads
 	globalThis.navigator = {
 		userAgent: 'node',
 	};

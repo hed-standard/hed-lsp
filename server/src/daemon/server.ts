@@ -1294,6 +1294,8 @@ export function createDaemon(config: DaemonConfig, options: DaemonOptions = {}):
 			}),
 		]);
 		clearTimeout(waitTimer);
+		// The embedding worker ends last, so the semantic requests that finished in the grace had their model.
+		await semantic.close();
 		undoDownloads();
 		setLogger(previousSink);
 	}

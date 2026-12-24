@@ -21,6 +21,7 @@
 	"files": [
 		"bin/",
 		"out/server.js",
+		"out/embeddingWorker.js",
 		"out/cli.js",
 		"out/engine/**/*.js",
 		"out/daemon/**/*.js",
@@ -32,7 +33,7 @@
 		"daemon": "node out/daemon/main.js",
 		"watch": "tsc -b -w",
 		"test": "tsc -b ../client . && vitest run",
-		"test:watch": "vitest",
+		"test:watch": "tsc -b ../client . && vitest",
 		"prepack": "node -e \"for (const p of ['out/engine', 'out/daemon', 'tsconfig.tsbuildinfo']) require('node:fs').rmSync(p, { recursive: true, force: true })\" && tsc -b && cd .. && node esbuild.config.mjs --production"
 	},
 	"dependencies": {

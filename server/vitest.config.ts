@@ -15,7 +15,7 @@ export default defineConfig({
 		// stays near 250 MB, and the peak of a whole run fell from 2.9 GB to 1.6 GB in a 3.8 GB container. Node
 		// reads the bundle as ESM by detecting its syntax, in Node 20.19+ and 22.7+.
 		server: { deps: { external: [/node_modules\/hed-validator\//] } },
-		// Provide minimal browser globals for transformers.js compatibility
+		// Provides `navigator`, which that bundle reads, on Node 20
 		setupFiles: ['./src/__tests__/setup.ts'],
 	},
 });

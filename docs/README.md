@@ -94,6 +94,7 @@ graph TB
 | `validation.ts` | HED string validation, free of language-server types |
 | `schemaManager.ts` | Schema loading and caching |
 | `embeddings.ts` | Semantic search with dual-embedding |
+| `embeddingWorker.ts` | The worker thread that runs the embedding model |
 | `suggestionEngine.ts` | Suggestion cascade shared by the server, CLI, and eval tooling |
 | `log.ts` | Engine logger, stderr by default |
 

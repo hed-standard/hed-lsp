@@ -313,7 +313,7 @@ function readTrustedProxies(env: Env): string[] {
  * Semantic calls at once. The daemon tells which semantic step failed by watching the engine's
  * failure counter around each `findSuggestions` call, and a failure of another call running at the
  * same time would be counted there too. That attribution is exact for one call at a time, so one is
- * the only accepted value until inference runs on a worker thread.
+ * the only accepted value. More would not be faster: one worker thread runs one embedding at a time.
  */
 function readSemanticConcurrency(env: Env): number {
 	const raw = read(env, 'SEMANTIC_CONCURRENCY');
@@ -324,7 +324,7 @@ function readSemanticConcurrency(env: Env): number {
 	if (!/^\d+$/.test(text) || Number(text) !== 1) {
 		return fail(
 			'SEMANTIC_CONCURRENCY',
-			`must be 1, got "${raw}": the daemon runs one semantic call at a time until a worker thread exists, ` +
+			`must be 1, got "${raw}": the daemon runs one semantic call at a time, ` +
 				'because a failed semantic step is attributed by the engine failure counter, which is exact for one call only',
 		);
 	}

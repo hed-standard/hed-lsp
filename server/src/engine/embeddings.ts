@@ -2,12 +2,15 @@
  * HED Tag Embeddings Module
  * Provides semantic similarity search using Qwen3-Embedding-0.6B.
  *
- * Uses @huggingface/transformers to run the model locally.
+ * Uses @huggingface/transformers to run the model locally, on a worker thread (`embeddingWorker.ts`),
+ * so inference never blocks the event loop of the language server or the daemon. This thread keeps
+ * the tag vectors, the keyword index, and every search; only text-to-vector calls cross to the worker.
  * Model is downloaded on first use and cached.
  */
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { Worker } from 'node:worker_threads';
 import { ANCHOR_KEYWORDS } from './anchorKeywords.js';
 import { dataDir, EMBEDDING_FILES } from './dataPath.js';
 import {
@@ -20,22 +23,94 @@ import {
 	POOLING,
 	type QueryFormat,
 } from './embeddingConfig.js';
+import type {
+	ProgressData,
+	WORKER_STATE,
+	WorkerData,
+	WorkerError,
+	WorkerRequest,
+	WorkerResponse,
+} from './embeddingWorker.js';
 import { lookupOwn } from './keywordLookup.js';
 import { log } from './log.js';
 
-// Dynamic import for transformers.js (ES module)
-let pipeline: any = null;
-let extractor: any = null;
 /**
  * The files of the model in the cache that the feature-extraction pipeline loads: the
  * configuration, the tokenizer, and the weights of the quantization in use.
  */
 const MODEL_CACHE_FILES = ['config.json', 'tokenizer.json', 'tokenizer_config.json', `onnx/model_${DTYPE}.onnx`];
 
-/** The settings object of transformers.js, once it has been imported. */
-let transformersEnv: { allowRemoteModels: boolean } | null = null;
-/** Aborted by `stopDownloads`, which ends every model download in flight. */
-let downloads = new AbortController();
+/** The file name of the compiled embedding worker. */
+export const EMBEDDING_WORKER_FILE = 'embeddingWorker.js';
+
+/**
+ * Find the compiled embedding worker, given the directory of the calling module. The compiled output
+ * (out/engine/embeddings.js) and the esbuild bundle (out/server.js) both have it beside them, which
+ * is the first candidate. The source layout (src/engine, where the tests run the TypeScript) has no
+ * JavaScript worker, so the second candidate is the compiled one in out/engine; the test script
+ * compiles before it runs. When neither exists, the first candidate is returned, and starting the
+ * worker fails with an error that names it.
+ */
+export function resolveWorkerPath(startDir: string): string {
+	const candidates = [
+		path.join(startDir, EMBEDDING_WORKER_FILE),
+		path.join(startDir, '..', '..', 'out', 'engine', EMBEDDING_WORKER_FILE),
+	];
+	return candidates.find((file) => fs.existsSync(file)) ?? candidates[0];
+}
+
+/**
+ * How long `shutdown` waits for the worker to end. The worker ends between two native calls, and the
+ * longest one, creating the model's session, takes seconds.
+ */
+export const WORKER_CLOSE_WAIT_MS = 5_000;
+
+/**
+ * How long the exit of the process waits for a native call that is still running; see `holdExit`. A
+ * call on an overloaded machine was seen to take over 30 seconds, and giving up on one aborts the
+ * process, so this is far longer than any call. It only keeps a thread that died without a word, such
+ * as one out of memory, from holding the exit for ever.
+ */
+const EXIT_WAIT_MS = 600_000;
+
+/** The states of the worker, as `WORKER_STATE` in embeddingWorker.ts, which this thread must not load. */
+const STARTING: typeof WORKER_STATE.starting = 0;
+const RUNNING: typeof WORKER_STATE.running = 1;
+const REFUSED: typeof WORKER_STATE.refused = 3;
+
+/** Worker stops without a successful embed between them, after which the manager turns itself off. */
+const MAX_WORKER_STOPS = 2;
+
+/**
+ * The rejection of the calls in flight when the worker stops: on purpose (`shutdown`, `deleteCache`), or
+ * by itself, which `onWorkerStopped` has already logged. Neither is logged again for the call.
+ */
+class WorkerStopped extends Error {
+	constructor(
+		message: string,
+		readonly onPurpose: boolean,
+	) {
+		super(message);
+		this.name = 'WorkerStopped';
+	}
+}
+
+/** An error the worker reported, rebuilt with its name, so a check of the name or the text still works. */
+function fromWorkerError(error: WorkerError): Error {
+	const rebuilt = new Error(error.message);
+	rebuilt.name = error.name;
+	return rebuilt;
+}
+
+/** A call to the worker that has not been answered. */
+interface PendingCall {
+	resolve: (response: WorkerResponse) => void;
+	reject: (error: Error) => void;
+	onProgress?: (data: ProgressData) => void;
+}
+
+/** A request to the worker before it is given an id. */
+type Unnumbered<T> = T extends { id: number } ? Omit<T, 'id'> : never;
 
 /** The similarity `findSimilar` gives a match from the exact keyword index; every other match scores below it. */
 export const EXACT_KEYWORD_SIMILARITY = 0.95;
@@ -121,6 +196,12 @@ export interface RuntimeOptions {
 	threads?: number;
 	/** Whether a model that is not cached may be downloaded. Defaults to true. */
 	allowDownload?: boolean;
+	/**
+	 * The host model files are downloaded from, as transformers.js's `env.remoteHost`, such as a mirror
+	 * of the Hugging Face Hub. When unset, transformers.js uses its default, the Hub. transformers.js runs
+	 * on the worker thread, so its settings can only be changed through these options.
+	 */
+	remoteHost?: string;
 }
 
 /**
@@ -148,8 +229,18 @@ class EmbeddingsManager {
 	private progressCallback: ProgressCallback | null = null;
 	private threads: number | undefined = undefined;
 	private allowDownload = true;
+	private remoteHost: string | undefined = undefined;
 	/** Set by `stopDownloads` until downloads are allowed again by `setRuntimeOptions`. */
 	private downloadsStopped = false;
+	/** The thread that runs the model, started by the first load; null until then and after it stops. */
+	private worker: Worker | null = null;
+	/** Calls to the worker that have not been answered, by request id. */
+	private readonly pending = new Map<number, PendingCall>();
+	private nextRequestId = 0;
+	/** Times the worker stopped by itself since the last embed that succeeded. */
+	private workerStops = 0;
+	/** How many times `stopDownloads` was called, so a load can tell that one happened while it ran. */
+	private downloadStops = 0;
 
 	/**
 	 * Set how the model is loaded. The options apply the next time the model loads; a model that is
@@ -158,12 +249,13 @@ class EmbeddingsManager {
 	 * positive integer.
 	 */
 	setRuntimeOptions(options: RuntimeOptions): void {
-		const { threads, allowDownload = true } = options;
+		const { threads, allowDownload = true, remoteHost } = options;
 		if (threads !== undefined && (!Number.isInteger(threads) || threads < 1)) {
 			throw new RangeError(`threads must be a positive integer, got ${threads}`);
 		}
 		this.threads = threads;
 		this.allowDownload = allowDownload;
+		this.remoteHost = remoteHost;
 		this.downloadsStopped = !allowDownload && this.downloadsStopped;
 	}
 
@@ -176,11 +268,162 @@ class EmbeddingsManager {
 	stopDownloads(): void {
 		this.allowDownload = false;
 		this.downloadsStopped = true;
-		if (transformersEnv) {
-			transformersEnv.allowRemoteModels = false;
+		this.downloadStops++;
+		this.worker?.postMessage({ type: 'stopDownloads' } satisfies WorkerRequest);
+	}
+
+	/**
+	 * Stop the worker thread, and with it the model. Calls in flight fail now; the next embed starts a
+	 * new worker and loads the model again. The daemon calls this when it shuts down. An idle worker
+	 * never keeps a process alive, so a process that simply exits does not need it.
+	 *
+	 * The worker is asked to end, never terminated: see `CloseRequest`. It ends once its native call in
+	 * progress returns. The wait for that is bounded by `waitMs`; a worker that is still busy then ends
+	 * by itself later, or at the exit of the process, which waits for it (`holdExit`). Resolves whether
+	 * the worker has ended.
+	 */
+	async shutdown(waitMs: number = WORKER_CLOSE_WAIT_MS): Promise<boolean> {
+		const worker = this.worker;
+		if (!worker) {
+			return true;
 		}
-		downloads.abort();
-		downloads = new AbortController();
+		this.worker = null;
+		this.modelLoaded = false;
+		// The timer below keeps the process alive for the wait, and nothing does after it.
+		worker.unref();
+		const ended = new Promise<boolean>((resolve) => {
+			const timer = setTimeout(() => resolve(false), waitMs);
+			worker.once('exit', () => {
+				clearTimeout(timer);
+				resolve(true);
+			});
+		});
+		worker.postMessage({ type: 'close' } satisfies WorkerRequest);
+		this.rejectPending(new WorkerStopped('the embedding worker was stopped', true));
+		return ended;
+	}
+
+	/**
+	 * Keep the exit of the process from ending a worker inside a native call. Node ends the threads of a
+	 * process that exits, by `process.exit` or because nothing is left to do, and ending this one while
+	 * ONNX Runtime loads or runs the model aborts the process with SIGABRT (see `CloseRequest`). So the
+	 * `exit` event asks the worker to end and blocks until it is past its last native call.
+	 */
+	private holdExit(worker: Worker, state: Int32Array): void {
+		const onProcessExit = (): void => {
+			// A thread that has not started yet has no native call to wait for, and now never makes one.
+			if (Atomics.compareExchange(state, 0, STARTING, REFUSED) === STARTING) {
+				return;
+			}
+			worker.postMessage({ type: 'close' } satisfies WorkerRequest);
+			// Returns at once when the worker has ended, because the cell no longer says it runs.
+			Atomics.wait(state, 0, RUNNING, EXIT_WAIT_MS);
+		};
+		process.on('exit', onProcessExit);
+		worker.once('exit', () => process.off('exit', onProcessExit));
+	}
+
+	/** Start the worker thread. It is unreferenced while it has no call to answer. */
+	private startWorker(): Worker {
+		// ONNX Runtime sends usage telemetry to Microsoft unless this is set. transformers.js sets it, but
+		// on a worker that changes only the worker's copy of the environment, which native code does not
+		// read, so it is set here. Without it the runtime calls home, and its upload thread can abort the
+		// process at exit (`recursive_mutex lock failed`).
+		process.env.ORT_DISABLE_TELEMETRY = '1';
+		const state = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT);
+		const worker = new Worker(resolveWorkerPath(__dirname), { workerData: { state } satisfies WorkerData });
+		this.holdExit(worker, new Int32Array(state));
+		worker.unref();
+		worker.on('message', (response: WorkerResponse) => this.onWorkerMessage(response));
+		worker.on('error', (error) =>
+			this.onWorkerStopped(worker, error instanceof Error ? error : new Error(String(error))),
+		);
+		worker.on('exit', (code) =>
+			this.onWorkerStopped(worker, new Error(`the embedding worker exited with code ${code}`)),
+		);
+		return worker;
+	}
+
+	/**
+	 * Send a request to the worker, starting it if none runs, and resolve with its answer. A `failed`
+	 * answer rejects with the error the worker reported. The worker is referenced while any call is in
+	 * flight, so a process waiting for an answer stays alive until it comes.
+	 */
+	private call(request: Unnumbered<WorkerRequest>, onProgress?: (data: ProgressData) => void): Promise<WorkerResponse> {
+		if (!this.worker) {
+			this.worker = this.startWorker();
+		}
+		const worker = this.worker;
+		const id = ++this.nextRequestId;
+		if (this.pending.size === 0) {
+			worker.ref();
+		}
+		return new Promise((resolve, reject) => {
+			this.pending.set(id, { resolve, reject, onProgress });
+			worker.postMessage({ ...request, id } as WorkerRequest);
+		});
+	}
+
+	private onWorkerMessage(response: WorkerResponse): void {
+		const call = this.pending.get(response.id);
+		if (!call) {
+			return;
+		}
+		if (response.type === 'progress') {
+			call.onProgress?.(response.data);
+			return;
+		}
+		this.pending.delete(response.id);
+		if (this.pending.size === 0) {
+			this.worker?.unref();
+		}
+		if (response.type === 'failed') {
+			call.reject(fromWorkerError(response.error));
+		} else {
+			call.resolve(response);
+		}
+	}
+
+	/**
+	 * The worker stopped without being asked: it threw outside a call, or its thread ended. Every call in
+	 * flight fails with the reason, the stop is logged once, and the next embed starts a new worker.
+	 * A worker that stops again before any embed succeeded would load the model anew for every embed, so
+	 * the manager then turns itself off, as after a load that fails, until `setEnabled` turns it on.
+	 * There is no fallback to inference on this thread. A worker stopped on purpose is no longer
+	 * `this.worker`, so its exit is ignored, and so is the exit that follows an error.
+	 */
+	private onWorkerStopped(worker: Worker, reason: Error): void {
+		if (this.worker !== worker) {
+			return;
+		}
+		this.worker = null;
+		this.modelLoaded = false;
+		this.workerStops++;
+		if (this.workerStops < MAX_WORKER_STOPS) {
+			log.error('[HED Embeddings] The embedding worker stopped:', reason);
+		} else {
+			this.config.enabled = false;
+			log.error('[HED Embeddings] The embedding worker stopped again, so semantic search is off:', reason);
+			this.report({ status: 'error', message: 'Semantic search is off: the embedding model keeps stopping' });
+		}
+		this.rejectPending(new WorkerStopped(`the embedding worker stopped: ${reason.message}`, false));
+	}
+
+	/** Report progress to the callback. One that throws, such as on a closed connection, fails no load. */
+	private report(update: Parameters<ProgressCallback>[0]): void {
+		try {
+			this.progressCallback?.(update);
+		} catch (error) {
+			log.error('[HED Embeddings] The progress callback failed:', error);
+		}
+	}
+
+	private rejectPending(reason: Error): void {
+		const calls = [...this.pending.values()];
+		this.pending.clear();
+		for (const call of calls) {
+			call.reject(reason);
+		}
 	}
 
 	/** Whether a load of the model is running, which may be downloading it. */
@@ -225,80 +468,87 @@ class EmbeddingsManager {
 		return result;
 	}
 
-	private async _loadModel(): Promise<boolean> {
+	private async _loadModel(retry = true): Promise<boolean> {
+		const stopsBefore = this.downloadStops;
+		const allowDownload = this.allowDownload;
 		try {
 			log.info('[HED Embeddings] Loading Qwen3-Embedding model...');
-			this.progressCallback?.({
+			this.report({
 				status: 'loading',
 				message: 'Initializing semantic search model...',
 			});
 
-			// Dynamic import of ES module
-			const transformers = await import('@huggingface/transformers');
-			pipeline = transformers.pipeline;
-
-			// Configure cache directory to avoid duplicates
-			// Use ~/.cache/huggingface/hub as the single cache location
 			const cacheDir = this.getCacheDir();
-			if (transformers.env) {
-				transformersEnv = transformers.env;
-				transformers.env.cacheDir = cacheDir;
-				transformers.env.allowRemoteModels = this.allowDownload;
-				// Every model file is fetched through here, so `stopDownloads` can end a download in flight.
-				transformers.env.fetch = (input: Parameters<typeof fetch>[0], init?: RequestInit) =>
-					fetch(input, {
-						...init,
-						signal: init?.signal ? AbortSignal.any([init.signal, downloads.signal]) : downloads.signal,
-					});
-				log.info(`[HED Embeddings] Cache directory: ${cacheDir}`);
-			}
+			log.info(`[HED Embeddings] Cache directory: ${cacheDir}`);
 
 			// Track download progress
-			const allowDownload = this.allowDownload;
 			let lastProgress = 0;
-			const progressHandler = (data: { status: string; progress?: number; file?: string }) => {
+			const progressHandler = (data: ProgressData) => {
 				if (data.status === 'progress' && data.progress !== undefined) {
 					const progress = Math.round(data.progress);
 					if (progress !== lastProgress && progress % 5 === 0) {
 						lastProgress = progress;
 						// transformers.js reports reading a cached file the same way as downloading one; with
 						// downloads off every file comes from the cache, so that progress is loading.
-						this.progressCallback?.({
+						this.report({
 							status: allowDownload ? 'downloading' : 'loading',
 							message: `${allowDownload ? 'Downloading' : 'Loading cached'} model: ${progress}%`,
 							progress,
 						});
 					}
 				} else if (data.status === 'done') {
-					this.progressCallback?.({
+					this.report({
 						status: 'loading',
 						message: 'Loading model into memory...',
 					});
 				}
 			};
 
-			// Create the feature extraction pipeline with progress callback
-			extractor = await pipeline('feature-extraction', this.config.modelId, {
-				dtype: this.config.dtype,
-				progress_callback: progressHandler,
-				...(this.threads === undefined ? {} : { session_options: { intraOpNumThreads: this.threads } }),
-			});
+			// The worker imports transformers.js and creates the feature extraction pipeline; it sends the
+			// progress of the load back as it goes.
+			await this.call(
+				{
+					type: 'load',
+					modelId: this.config.modelId,
+					dtype: this.config.dtype,
+					cacheDir,
+					allowDownload,
+					threads: this.threads,
+					remoteHost: this.remoteHost,
+				},
+				progressHandler,
+			);
 
 			this.modelLoaded = true;
 			log.info('[HED Embeddings] Model loaded successfully');
-			this.progressCallback?.({
+			this.report({
 				status: 'ready',
 				message: 'Semantic search ready',
 			});
 			return true;
 		} catch (error) {
-			if (this.downloadsStopped && /abort/i.test(`${(error as Error)?.name} ${error}`)) {
+			const workerStopped = error instanceof WorkerStopped;
+			if (workerStopped && error.onPurpose) {
+				// The worker was stopped on purpose, by a shutdown or a cache deletion; that is not a failure.
+				log.info('[HED Embeddings] Model load stopped with the embedding worker');
+				return false;
+			}
+			const couldNotDownload = !allowDownload || this.downloadStops !== stopsBefore;
+			if (retry && !workerStopped && couldNotDownload && this.allowDownload) {
+				// This load was not allowed to download, or was stopped, and downloads were allowed before it
+				// failed. The caller that allowed them joined this load, so it starts over instead of failing.
+				log.info('[HED Embeddings] Downloads are allowed now; loading the model again');
+				return this._loadModel(false);
+			}
+			if (this.downloadsStopped && this.downloadStops !== stopsBefore) {
 				// The caller stopped the download on purpose; that is not an error to show.
 				log.info('[HED Embeddings] Model download stopped');
 				return false;
 			}
-			log.error('[HED Embeddings] Failed to load model:', error);
-			this.progressCallback?.({
+			if (!workerStopped) {
+				log.error('[HED Embeddings] Failed to load model:', error);
+			}
+			this.report({
 				status: 'error',
 				message: `Failed to load model: ${error}`,
 			});
@@ -386,19 +636,29 @@ class EmbeddingsManager {
 		}
 
 		try {
-			const output = await extractor(text, {
-				pooling: POOLING,
-				normalize: NORMALIZE,
-			});
+			const data = await this.embedOnWorker(text);
 
 			// Convert to regular array
-			const embedding = Array.from(output.data as Float32Array);
+			const embedding = Array.from(data);
 			return embedding.slice(0, this.dimensions);
 		} catch (error) {
 			this.embedFailures++;
-			log.error('[HED Embeddings] Embedding failed:', error);
+			// The stop of the worker is logged once, where it is noticed.
+			if (!(error instanceof WorkerStopped)) {
+				log.error('[HED Embeddings] Embedding failed:', error);
+			}
 			return null;
 		}
+	}
+
+	/** Run the pipeline on the worker and return its flat output. */
+	private async embedOnWorker(input: string | string[]): Promise<Float32Array> {
+		const response = await this.call({ type: 'embed', input, pooling: POOLING, normalize: NORMALIZE });
+		if (response.type !== 'embedded') {
+			throw new Error(`the embedding worker answered an embed with ${response.type}`);
+		}
+		this.workerStops = 0;
+		return response.data;
 	}
 
 	/**
@@ -419,13 +679,8 @@ class EmbeddingsManager {
 		}
 
 		try {
-			const output = await extractor(texts, {
-				pooling: POOLING,
-				normalize: NORMALIZE,
-			});
-
 			// Convert to array of arrays
-			const data = Array.from(output.data as Float32Array);
+			const data = Array.from(await this.embedOnWorker(texts));
 			const embeddings: number[][] = [];
 
 			for (let i = 0; i < texts.length; i++) {
@@ -435,7 +690,9 @@ class EmbeddingsManager {
 
 			return embeddings;
 		} catch (error) {
-			log.error('[HED Embeddings] Batch embedding failed:', error);
+			if (!(error instanceof WorkerStopped)) {
+				log.error('[HED Embeddings] Batch embedding failed:', error);
+			}
 			return null;
 		}
 	}
@@ -685,8 +942,8 @@ class EmbeddingsManager {
 			if (fs.existsSync(modelDir)) {
 				fs.rmSync(modelDir, { recursive: true, force: true });
 				log.info(`[HED Embeddings] Deleted cache: ${modelDir}`);
-				this.modelLoaded = false;
-				extractor = null;
+				// The worker holds the deleted model; the next load starts a new one.
+				await this.shutdown();
 				return true;
 			}
 			log.info('[HED Embeddings] No cache to delete');

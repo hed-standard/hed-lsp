@@ -354,16 +354,19 @@ globalThis.fetch = async (input, init) => {
 	])(
 		'never asks for the model for a client that %s',
 		async (_name, capabilities) => {
-			// A preload that records every address the server fetches and refuses it, as offline.
+			// A preload that records every address the server fetches and refuses it, as offline. Node runs a
+			// preload in each worker thread too, and the model is fetched in one, so every line names its thread.
 			const dir = mkdtempSync(path.join(os.tmpdir(), 'hed-lsp-no-download-'));
 			const record = path.join(dir, 'fetched.txt');
 			const preload = path.join(dir, 'record-fetch.cjs');
 			writeFileSync(record, '');
 			writeFileSync(
 				preload,
-				`globalThis.fetch = async (input) => {
-	const target = String(input?.url ?? input);
-	require('node:fs').appendFileSync(${JSON.stringify(record)}, target + '\\n');
+				`const thread = require('node:worker_threads').isMainThread ? 'main' : 'worker';
+const note = (text) => require('node:fs').appendFileSync(${JSON.stringify(record)}, thread + ' ' + text + '\\n');
+note('starts');
+globalThis.fetch = async (input) => {
+	note(String(input?.url ?? input));
 	throw new TypeError('fetch failed: refused by the test fixture');
 };
 `,
@@ -385,10 +388,22 @@ globalThis.fetch = async (input, init) => {
 				})) as Record<string, string[]>;
 				// Keywords and the schema still answer.
 				expect(answer['red square'].length).toBeGreaterThan(0);
-				const fetched = readFileSync(record, 'utf-8').split('\n').filter(Boolean);
-				// The schema was asked for, so the record works.
-				expect(fetched.length).toBeGreaterThan(0);
-				expect(fetched.filter((target) => target.includes('huggingface'))).toEqual([]);
+				const recorded = (): string[] => readFileSync(record, 'utf-8').split('\n').filter(Boolean);
+				// The schema was asked for on the main thread, and the request started the embedding worker with
+				// the preload in it, so the record works in both.
+				expect(recorded().filter((line) => line.startsWith('main http')).length).toBeGreaterThan(0);
+				expect(recorded()).toContain('worker starts');
+				expect(recorded().filter((line) => line.includes('huggingface'))).toEqual([]);
+
+				if (!('workspace' in capabilities)) {
+					// Once the settings allow it, the worker does ask for the model, and the record shows it.
+					session.connection.sendNotification('workspace/didChangeConfiguration', {
+						settings: { hed: { enableSemanticSearch: true } },
+					});
+					await expect
+						.poll(() => recorded().some((line) => line.startsWith('worker https://huggingface.co')), { timeout: 60000 })
+						.toBe(true);
+				}
 				expect(await stopServer(session)).toBe(0);
 			} finally {
 				session.child.kill();
