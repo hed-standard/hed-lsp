@@ -6,9 +6,9 @@
  * cache, and it offers no hook to read a file from elsewhere: its specification type, which can name
  * a local path, is not exported. The only seam is the global `fetch` it calls, so this module wraps
  * that function. A request for a released schema file (`HED8.5.0.xml`, `HED_lang_1.2.0.xml`) is
- * answered from the cache directory when the file is there; otherwise it is fetched with a timeout
- * and, when the answer is a complete schema document, written to the directory before it is
- * returned. A released file never changes, so the cache is read first and never revalidated, which
+ * answered from the cache directory when a complete schema document is there; otherwise, a damaged
+ * file included, it is fetched with a timeout and, when the answer is a complete schema document,
+ * written to the directory before it is returned. A released file never changes, so the cache is read first and never revalidated, which
  * also means a GitHub outage does not stop a schema that was fetched once from loading. Every other
  * request, the `Latest` and prerelease files included, passes through to the wrapped fetch untouched.
  *
@@ -123,7 +123,11 @@ async function cachedFetch(
 	}
 	const file = path.join(state.options.dir, name);
 	try {
-		return new Response(fs.readFileSync(file, 'utf-8'), { status: 200 });
+		const cached = fs.readFileSync(file, 'utf-8');
+		if (isCompleteSchema(cached)) {
+			return new Response(cached, { status: 200 });
+		}
+		// Damaged (empty, truncated, or not a schema): fetch it, and the write below replaces the file.
 	} catch {
 		// Not cached yet: fetch it.
 	}
