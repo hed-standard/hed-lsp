@@ -239,6 +239,8 @@ class EmbeddingsManager {
 	private nextRequestId = 0;
 	/** Times the worker stopped by itself since the last embed that succeeded. */
 	private workerStops = 0;
+	/** How many times `stopDownloads` was called, so a load can tell that one happened while it ran. */
+	private downloadStops = 0;
 
 	/**
 	 * Set how the model is loaded. The options apply the next time the model loads; a model that is
@@ -266,6 +268,7 @@ class EmbeddingsManager {
 	stopDownloads(): void {
 		this.allowDownload = false;
 		this.downloadsStopped = true;
+		this.downloadStops++;
 		this.worker?.postMessage({ type: 'stopDownloads' } satisfies WorkerRequest);
 	}
 
@@ -401,12 +404,18 @@ class EmbeddingsManager {
 		} else {
 			this.config.enabled = false;
 			log.error('[HED Embeddings] The embedding worker stopped again, so semantic search is off:', reason);
-			this.progressCallback?.({
-				status: 'error',
-				message: 'Semantic search is off: the embedding model keeps stopping',
-			});
+			this.report({ status: 'error', message: 'Semantic search is off: the embedding model keeps stopping' });
 		}
 		this.rejectPending(new WorkerStopped(`the embedding worker stopped: ${reason.message}`, false));
+	}
+
+	/** Report progress to the callback. One that throws, such as on a closed connection, fails no load. */
+	private report(update: Parameters<ProgressCallback>[0]): void {
+		try {
+			this.progressCallback?.(update);
+		} catch (error) {
+			log.error('[HED Embeddings] The progress callback failed:', error);
+		}
 	}
 
 	private rejectPending(reason: Error): void {
@@ -459,10 +468,11 @@ class EmbeddingsManager {
 		return result;
 	}
 
-	private async _loadModel(): Promise<boolean> {
+	private async _loadModel(retry = true): Promise<boolean> {
+		const stopsBefore = this.downloadStops;
 		try {
 			log.info('[HED Embeddings] Loading Qwen3-Embedding model...');
-			this.progressCallback?.({
+			this.report({
 				status: 'loading',
 				message: 'Initializing semantic search model...',
 			});
@@ -480,14 +490,14 @@ class EmbeddingsManager {
 						lastProgress = progress;
 						// transformers.js reports reading a cached file the same way as downloading one; with
 						// downloads off every file comes from the cache, so that progress is loading.
-						this.progressCallback?.({
+						this.report({
 							status: allowDownload ? 'downloading' : 'loading',
 							message: `${allowDownload ? 'Downloading' : 'Loading cached'} model: ${progress}%`,
 							progress,
 						});
 					}
 				} else if (data.status === 'done') {
-					this.progressCallback?.({
+					this.report({
 						status: 'loading',
 						message: 'Loading model into memory...',
 					});
@@ -511,7 +521,7 @@ class EmbeddingsManager {
 
 			this.modelLoaded = true;
 			log.info('[HED Embeddings] Model loaded successfully');
-			this.progressCallback?.({
+			this.report({
 				status: 'ready',
 				message: 'Semantic search ready',
 			});
@@ -523,7 +533,13 @@ class EmbeddingsManager {
 				log.info('[HED Embeddings] Model load stopped with the embedding worker');
 				return false;
 			}
-			if (this.downloadsStopped && /abort/i.test(`${(error as Error)?.name} ${error}`)) {
+			if (retry && !workerStopped && this.downloadStops !== stopsBefore && this.allowDownload) {
+				// A stop ended this load, and downloads were allowed again before it failed. The caller that
+				// allowed them joined this load, so it starts over instead of failing.
+				log.info('[HED Embeddings] Downloads are allowed again; loading the model again');
+				return this._loadModel(false);
+			}
+			if (this.downloadsStopped && this.downloadStops !== stopsBefore) {
 				// The caller stopped the download on purpose; that is not an error to show.
 				log.info('[HED Embeddings] Model download stopped');
 				return false;
@@ -531,7 +547,7 @@ class EmbeddingsManager {
 			if (!workerStopped) {
 				log.error('[HED Embeddings] Failed to load model:', error);
 			}
-			this.progressCallback?.({
+			this.report({
 				status: 'error',
 				message: `Failed to load model: ${error}`,
 			});
