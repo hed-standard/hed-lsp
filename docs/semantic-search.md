@@ -195,6 +195,9 @@ const combinedScore = directSimilarity;
 | Exact match score | 0.95 | Score for deterministic matches |
 | Semantic cap | 0.94 | Maximum semantic match score |
 
+The keyword and tag thresholds are fixed, while the level of the similarities changes with the query: a short word such as `arm` scores about 0.8 against many unrelated tags, so its matches are close to arbitrary.
+A cut computed for each query was tried and did not clear its gate; see [the experiment](#pre-registered-experiment-relative-similarity-cut).
+
 ## Embedding Model
 
 - **Model**: Qwen3-Embedding-0.6B, `neuromechanist/Qwen3-Embedding-0.6B-ONNX-Q8` at `uint8`. The file is byte-identical to `onnx-community/Qwen3-Embedding-0.6B-ONNX` at `q8` (same SHA-256), so the shipped vectors and runtime queries use the same weights. Settings live in `server/src/engine/embeddingConfig.ts`.
@@ -318,6 +321,39 @@ An earlier run on schema 8.4.0 (before the extension cleanup and the regeneratio
 **Confound 1, thresholds:** the similarity thresholds (0.6 for keyword votes, 0.5 for direct tag matches) were calibrated on raw queries. Instruction formats shift the similarity scale down, so most candidates fall below the thresholds. This experiment therefore measures the instructions together with the fixed thresholds. A fair comparison needs per-format thresholds calibrated on dev, which is a separate pre-registered experiment.
 
 **Confound 2, batch composition:** the stored document vectors come from padded batches of 32, while runtime queries are embedded one at a time. A single-text embedding of a tag name differs from its stored vector by cosine 0.94 to 0.97 on sampled tags. Re-embedding the first 32 tags as a padded batch reproduces the stored vectors exactly, so the stored values depend on batch composition. Regenerating the index for schema 8.5.0 added 14 tags, which regrouped the batches: 1,962 of the 1,994 previously shipped tag vectors moved (mean cosine 0.950 to the old vector). The instruction comparison therefore also depends on how the documents were batched. Embedding each document alone would remove this dependence; that change is not made here.
+
+### Pre-registered experiment: relative similarity cut
+
+The fixed thresholds were compared with cuts computed from the query's own similarities to all tags, on the dev split (96 pairs), the raw query format, and 2000 paired bootstrap resamples.
+The gate was fixed before any tuning.
+Semantic precision@5 (expected tags among the first five, always divided by 5) had to rise by at least 5.0 points with an interval above 0.
+Semantic recall@10, end-to-end recall@10, and end-to-end mean reciprocal rank (MRR) each had to keep the lower bound of their interval at or above -1.0 point.
+
+Two families of rules were swept over saved dev scores, with two parameters each, one for the keyword cut and one for the tag cut:
+
+| Family | Best rule for precision@5 | Precision@5, points (95% CI) |
+|--------|---------------------------|------------------------------|
+| z-score | keywords 1.5 and tags 2.6 standard deviations above the mean | +4.2 [2.3, 6.3] |
+| Margin above a percentile | keywords 0.03 below and tags 0.035 above the 95th percentile, scored by the excess over the cut | +4.6 [2.7, 6.9] |
+
+The harness keeps one rule of the second family, which lies on a plateau of the sweep instead of at a single high point: keywords above the 95th percentile, and tags 0.04 above it.
+
+```bash
+node server/out/eval/evalSemantic.js --split dev --configs E0 --cut relative
+```
+
+| Metric | Absolute | Relative | Difference, points (95% CI) |
+|--------|----------|----------|-----------------------------|
+| Semantic precision@5 | 6.5% | 10.6% | +4.2 [2.3, 6.3] |
+| Semantic recall@10 | 16.3% | 24.3% | +8.0 [3.5, 13.1] |
+| End-to-end recall@10 | 50.7% | 51.3% | +0.6 [-0.4, 1.9] |
+| End-to-end MRR | 0.646 | 0.646 | 0.0 [-0.3, 0.4] |
+
+**Verdict:** no rule cleared the gate, so production keeps the fixed thresholds, and the test split was not read.
+The gains come from better order, not from shorter lists: the rules with the best precision still return ten matches for nearly every query, and `arm` still gets `Animal`, `Move`, and `Sweet`.
+The rules that remove those from `arm` raise precision@5 by at most 2.7 points, and what they leave is no better (`Action`, `Race`, `Angle`, `Star`, `Road`).
+The best values were picked from thousands of settings on the same 96 pairs, so they are optimistic.
+The harness output and the best rules are in the file of 2026-12-23 in `server/eval/results/`.
 
 ## Future Improvements
 
