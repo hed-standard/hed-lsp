@@ -201,28 +201,29 @@ suite('semantic suggest (model cached)', () => {
 	}, 60000);
 
 	it('answers 503 TIMEOUT for a semantic request that runs past the timeout, then frees the slot for the next', async () => {
-		await withSemanticDaemon(
-			{ HED_LSP_REQUEST_TIMEOUT_MS: '150', HED_LSP_HEADERS_TIMEOUT_MS: '1000' },
-			async (extra) => {
-				const startedAt = Date.now();
+		const ask = (url: string, queries: string[]): ReturnType<typeof postJson> =>
+			postJson(url, '/v1/suggest', { queries, schema: BUNDLED, semantic: true });
+		// The timeout follows the speed of the machine: about five embeddings, one of which may be in flight when
+		// the next request comes, so that request needs two, and far fewer than the 50 of the slow batch.
+		await ask(daemon.url, ONE);
+		const embedStartedAt = performance.now();
+		expect((await ask(daemon.url, ONE)).status).toBe(200);
+		const embedMs = performance.now() - embedStartedAt;
+		const timeoutMs = Math.max(150, Math.ceil(5 * embedMs));
 
-				const timedOut = await postJson(extra.url, '/v1/suggest', { queries: SLOW, schema: BUNDLED, semantic: true });
-				// The timer now runs while the worker embeds, so on a slow machine a single query, which first waits for
-				// the embedding in flight, can run past 150 ms too; only that answer is asked again.
-				const askOne = (): ReturnType<typeof postJson> =>
-					postJson(extra.url, '/v1/suggest', { queries: ONE, schema: BUNDLED, semantic: true });
-				let next = await askOne();
-				while (next.json.error?.code === 'TIMEOUT' && Date.now() - startedAt < 5000) {
-					next = await askOne();
-				}
+		await withSemanticDaemon(
+			{ HED_LSP_REQUEST_TIMEOUT_MS: String(timeoutMs), HED_LSP_HEADERS_TIMEOUT_MS: String(Math.max(1000, timeoutMs)) },
+			async (extra) => {
+				const timedOut = await ask(extra.url, SLOW);
+				const next = await ask(extra.url, ONE);
 
 				expect(timedOut.status).toBe(503);
 				expect(timedOut.json.error.code).toBe('TIMEOUT');
 				expect(timedOut.headers['retry-after']).toBe('1');
-				// The first batch stopped between queries, so the second was served long before 50 queries finished.
+				// The first batch stopped between queries. Had it run on, it would hold the slot for the rest of its 50
+				// queries, and this request, asked once, would time out as well.
 				expect(next.status, next.text).toBe(200);
 				expect(next.json.semantic).toEqual({ requested: true, status: 'ok' });
-				expect(Date.now() - startedAt).toBeLessThan(5000);
 			},
 		);
 	}, 60000);
