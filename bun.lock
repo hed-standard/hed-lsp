@@ -14,7 +14,7 @@
     },
     "client": {
       "name": "hed-lsp-client",
-      "version": "0.5.4",
+      "version": "0.5.5",
       "dependencies": {
         "vscode-languageclient": "^12.0.0",
       },
@@ -25,8 +25,9 @@
     },
     "server": {
       "name": "hed-lsp-server",
-      "version": "0.5.4",
+      "version": "0.5.5",
       "bin": {
+        "hed-lsp-server": "./bin/hed-lsp-server.js",
         "hed-suggest": "./out/cli.js",
         "hed-lsp-daemon": "./out/daemon/main.js",
       },

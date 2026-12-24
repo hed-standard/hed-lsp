@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.5]
+
 ### Added
 - The `hed-lsp-server` npm package gets a `hed-lsp-server` command that starts the language server over stdio for any Language Server Protocol client, such as Neovim, Helix, or the language server plugins of Claude Code and GitHub Copilot CLI. The package needs Node.js 22 and is not published on npm yet; [Use with other editors and agents](docs/tools.md#use-with-other-editors-and-agents) shows how to run it from a checkout or a packed tarball. Without settings from the client it uses the local engine with semantic search off. The package carries the same server bundle as the extension, the `hed-suggest` and `hed-lsp-daemon` commands, and the compact embeddings; `scripts/npm-pack-smoke.ts` packs it, installs it, and checks that it answers over stdio.
 - The semantic eval harness reports precision@5, and `--cut relative` compares a similarity cut computed for each query with the fixed thresholds. The relative cut did not clear its pre-registered gate, so suggestions are unchanged; see [the results](docs/semantic-search.md#pre-registered-experiment-relative-similarity-cut).
