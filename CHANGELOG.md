@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - A client without `workspace/configuration` that pushed only some `hed` settings with `workspace/didChangeConfiguration` turned validation off, and one that pushed `settings: null` made the handler throw. The settings it leaves out now keep their defaults, and semantic search that an earlier push turned on goes off again and its download stops.
 - A client with `workspace/configuration` that answered `null` for the `hed` section ended the server when a document was opened, and one that answered with only some settings turned validation off. The defaults now fill in the rest. A client that fails the request, or that refuses to register for configuration changes, no longer ends the server.
+- `hed/suggest` with `semantic: true` downloaded the embedding model for a client that never turned semantic search on. The language server now downloads it only when the client's settings have `enableSemanticSearch: true` in local mode; without that, the request uses a model that is already cached, and otherwise answers with keywords and the schema.
+- Turning `hed.enableSemanticSearch` off in VS Code hides the progress of the model download that it stops.
 
 ## [0.5.4]
 
