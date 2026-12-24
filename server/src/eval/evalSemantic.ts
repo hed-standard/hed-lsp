@@ -136,7 +136,7 @@ async function runConfig(config: string, pairs: readonly EvalPair[]): Promise<Co
 	const endToEnd: RankScore[] = [];
 	const failuresBefore = embeddingsManager.embedFailureCount();
 	for (const pair of pairs) {
-		const matches = await embeddingsManager.findSimilar(pair.query, K, format);
+		const matches = await embeddingsManager.findSimilar(pair.query, K, format, 'absolute');
 		semantic.push(
 			scoreRanking(
 				pair.expected,
