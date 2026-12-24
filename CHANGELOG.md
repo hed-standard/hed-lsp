@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A client with `workspace/configuration` that answered `null` for the `hed` section ended the server when a document was opened, and one that answered with only some settings turned validation off. The defaults now fill in the rest. A client that fails the request, or that refuses to register for configuration changes, no longer ends the server.
 - `hed/suggest` with `semantic: true` downloaded the embedding model for a client that never turned semantic search on. The language server now downloads it only when the client's settings have `enableSemanticSearch: true` in local mode; without that, the request uses a model that is already cached, and otherwise answers with keywords and the schema.
 - Turning `hed.enableSemanticSearch` off in VS Code hides the progress of the model download that it stops.
+- The language server keeps each released schema file it downloads from GitHub on disk, in the extension's global storage, or in `~/.cache/hed-lsp/schemas` for a client that passes no `initializationOptions.schemaCacheDir`, so a schema loaded in an earlier session needs no download in a new session, and loads during a GitHub outage. A damaged file is downloaded again. A fetch times out after 60 seconds, and a file that cannot be written is logged once and never fails the load.
+- The schema that completion uses for a document loads early, once the document has HED content, instead of at the first completion: at once in local mode, where validation already loaded the document's schema shortly after the open, and in remote mode after the document's first validation has settled, or after 2 seconds, so that parsing it does not delay the first diagnostics.
 
 ## [0.5.4]
 

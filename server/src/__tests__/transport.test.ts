@@ -5,7 +5,9 @@
  * configured to the bundled 8.4.0, to which it adds the current library releases; those are fetched
  * from GitHub, and offline the bundled library schemas stand in, so these tests run offline too. The
  * CLI uses the default 8.5.0, which falls back to the bundled 8.4.0 when offline, so its
- * assertions are structural. No mocks.
+ * assertions are structural. Each server keeps the schema files it fetches in a temporary directory
+ * of its own, named in `initializationOptions.schemaCacheDir`, so no test reads a file another run
+ * left in the user's cache. No mocks.
  */
 
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
@@ -33,6 +35,8 @@ interface Session {
 	child: ChildProcess;
 	connection: ReturnType<typeof createMessageConnection>;
 	logs: string[];
+	/** The schema cache directory to pass in `initializationOptions`; removed when the server exits. */
+	schemaCacheDir: string;
 }
 
 function startServer(nodeArgs: string[] = [], env: NodeJS.ProcessEnv = {}): Session {
@@ -50,7 +54,9 @@ function startServer(nodeArgs: string[] = [], env: NodeJS.ProcessEnv = {}): Sess
 		logs.push(params.message);
 	});
 	connection.listen();
-	return { child, connection, logs };
+	const schemaCacheDir = mkdtempSync(path.join(os.tmpdir(), 'hed-lsp-transport-schemas-'));
+	child.once('exit', () => rmSync(schemaCacheDir, { recursive: true, force: true }));
+	return { child, connection, logs, schemaCacheDir };
 }
 
 /** Initialize as a client with these capabilities. */
@@ -118,6 +124,7 @@ describe('language server over stdio', () => {
 				processId: null,
 				rootUri: null,
 				capabilities: {},
+				initializationOptions: { schemaCacheDir: session.schemaCacheDir },
 			})) as { capabilities: Record<string, unknown> };
 			expect(init.capabilities.hoverProvider).toBe(true);
 			expect(init.capabilities.completionProvider).toBeDefined();
@@ -397,7 +404,12 @@ globalThis.fetch = async (input, init) => {
 		);
 		const session = startServer(['--require', preload]);
 		try {
-			await session.connection.sendRequest('initialize', { processId: null, rootUri: null, capabilities: {} });
+			await session.connection.sendRequest('initialize', {
+				processId: null,
+				rootUri: null,
+				capabilities: {},
+				initializationOptions: { schemaCacheDir: session.schemaCacheDir },
+			});
 			session.connection.sendNotification('initialized', {});
 
 			for (const schemaVersion of [undefined, '8.4.0']) {

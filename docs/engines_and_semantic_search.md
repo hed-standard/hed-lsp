@@ -33,8 +33,8 @@ so choose between them for privacy, not for speed.
 
 :::{tip}
 The slowest moment is usually the **first check after VS Code starts**, in a dataset that uses HED 8.5.0 or a current library schema.
-These newer schemas are downloaded from GitHub each time the extension starts, which can take several seconds on a slow connection.
-Later checks in the same session are fast.
+These newer schemas are downloaded from GitHub the first time they are needed, which can take several seconds on a slow connection.
+Each one is downloaded once and kept on your computer, so later sessions need no download.
 :::
 
 ## Use the public engine (default)
@@ -128,9 +128,10 @@ Suggestions then come from tag names and the keyword list only, and nothing is d
 
 Without a network, the extension checks your annotations on your computer, in either mode,
 and the status bar shows `(local fallback)` in remote mode.
-Only the schemas included with the extension are available offline: HED 8.4.0 and older, SCORE 2.1.0, and LANG 1.1.0.
-A dataset without a `HEDVersion` is checked with 8.4.0 instead of 8.5.0;
-a dataset that names a newer schema, such as `["8.5.0", "sc:score_2.2.0"]`, cannot be checked until you are online.
+The schemas available offline are those included with the extension (HED 8.4.0 and older, SCORE 2.1.0, and LANG 1.1.0)
+and those it has downloaded before.
+If 8.5.0 is not among them, a dataset without a `HEDVersion` is checked with 8.4.0 instead;
+a dataset that names a schema you do not have yet, such as `["8.5.0", "sc:score_2.2.0"]`, cannot be checked until you are online.
 
 ## Where suggestions come from
 
