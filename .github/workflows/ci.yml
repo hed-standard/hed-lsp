@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # Its CUDA download from Microsoft can time out and fail an install; the CPU library is in the package.
+  ONNXRUNTIME_NODE_INSTALL: skip
+
 jobs:
   lint:
     name: Lint & Format (Biome)
@@ -72,6 +76,15 @@ jobs:
 
       - name: Run tests
         run: cd server && bun run test
+
+      # Packs hed-lsp-server, installs the tarball with npm into a temporary directory, and checks that
+      # its commands run and that hed-lsp-server answers the language server protocol over stdio. The
+      # network is needed for npm install; the schema falls back to the bundled one without it. The
+      # package needs Node 22.
+      - name: Smoke test the npm package
+        if: matrix.node-version == 22
+        timeout-minutes: 15
+        run: bun scripts/npm-pack-smoke.ts
 
   package:
     name: Package Extension

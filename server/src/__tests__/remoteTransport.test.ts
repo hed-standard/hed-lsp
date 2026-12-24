@@ -474,12 +474,14 @@ describe('language server in remote mode, against the compiled daemon', () => {
 			}
 			await configure(session, undefined, {}, []);
 			await configure(session, undefined, {}, []);
+			// The defaults at startup, then each change of the state.
+			const disabledLocal = '[HED] Semantic search disabled, engine local';
+			const states = () => session.logs.filter((line) => line.startsWith('[HED] Semantic search '));
 			const deadline = Date.now() + 10000;
-			while (!session.logs.includes('[HED] Semantic search disabled, engine local') && Date.now() < deadline) {
+			while (states().length < 3 && Date.now() < deadline) {
 				await new Promise((resolve) => setTimeout(resolve, 20));
 			}
-			expect(session.logs.filter((line) => line === disabledRemote)).toHaveLength(1);
-			expect(session.logs.filter((line) => line === '[HED] Semantic search disabled, engine local')).toHaveLength(1);
+			expect(states()).toEqual([disabledLocal, disabledRemote, disabledLocal]);
 
 			// A local validation loads its schema; the line is information, not an error.
 			const from = session.published.length;

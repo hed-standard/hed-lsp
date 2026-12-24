@@ -86,7 +86,7 @@ and run **Developer: Reload Window** from the Command Palette.
 ## Run your own engine
 
 A lab can run the engine on its own server and keep annotations inside its network.
-It needs [Bun](https://bun.sh) and Node.js 20 or later:
+It needs [Bun](https://bun.sh) and Node.js 22 or later:
 
 ```bash
 git clone https://github.com/hed-standard/hed-lsp.git

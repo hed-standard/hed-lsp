@@ -52,7 +52,7 @@ import {
 } from './remoteEngine.js';
 import { provideSemanticTokens, semanticTokensLegend } from './semanticTokens.js';
 import { isTsvDocument, parseTsvForHedStrings } from './tsvParser.js';
-import { defaultSettings, type HedLspSettings, type HedRegion } from './types.js';
+import { type HedRegion, type ServerSettings, settingsFrom } from './types.js';
 
 /**
  * Get HED regions from a document (JSON or TSV).
@@ -77,6 +77,10 @@ setLogger({
 	error: (message, detail) => console.error(lineText(message, detail)),
 });
 
+// Download no model until a client's settings allow it (`applySemanticSettings`): a request can arrive
+// before the settings do, and a client may never send any or fail to answer for them.
+embeddingsManager.stopDownloads();
+
 // Create a document manager
 const documents = new TextDocuments(TextDocument);
 
@@ -84,21 +88,8 @@ const documents = new TextDocuments(TextDocument);
 let hasConfigurationCapability = false;
 let hasWorkspaceFolderCapability = false;
 
-/**
- * The settings of the `hed` section, with the engine settings that only the server reads: `engine`,
- * `engineLevels`, which the VS Code extension adds so that a workspace can only lower the
- * privacy risk (see `effectiveEngineSettings`), and `localSemanticDownloadAllowed`, which the
- * extension sets from explicit `enableSemanticSearch` configuration so the `true` default never
- * starts a silent ~600 MB download in local mode.
- */
-type ServerSettings = HedLspSettings & {
-	engine?: unknown;
-	engineLevels?: unknown;
-	localSemanticDownloadAllowed?: boolean;
-};
-
 // Settings
-let globalSettings: ServerSettings = defaultSettings;
+let globalSettings: ServerSettings = settingsFrom(undefined);
 const documentSettings = new Map<string, Thenable<ServerSettings>>();
 
 /** The client of the configured remote engine, replaced when the URL changes. */
@@ -271,12 +262,13 @@ async function getGlobalSettings(): Promise<ServerSettings> {
 	if (!hasConfigurationCapability) {
 		return globalSettings;
 	}
-	return (await connection.workspace.getConfiguration('hed')) ?? defaultSettings;
+	return settingsFrom(await connection.workspace.getConfiguration('hed'));
 }
 
 /**
  * Apply `hed.enableSemanticSearch` to the local embedding model, which completion uses when loaded.
- * - Off: the local model is not used, and completion does not query the remote engine for semantic matches.
+ * - Off: the local model is not used, a download in flight is stopped, and completion does not query the
+ *   remote engine for semantic matches.
  * - On, local engine, download allowed (`localSemanticDownloadAllowed !== false`): the local model is
  *   used, and downloaded (about 600 MB) if it is not cached.
  * - On, remote engine (or local engine with `localSemanticDownloadAllowed === false`), model loaded
@@ -289,12 +281,12 @@ async function getGlobalSettings(): Promise<ServerSettings> {
  * In remote mode `TAG_INVALID` Quick Fixes and `hed/suggest` ask the remote engine for semantic
  * results when `hed.enableSemanticSearch` is on.
  */
-function applySemanticSettings(settings: Partial<ServerSettings>): void {
+function applySemanticSettings(settings: ServerSettings): void {
 	const mode = effectiveEngineSettings(settings).mode;
 	const downloadAllowed = mode === 'local' && settings.localSemanticDownloadAllowed !== false;
-	if (!downloadAllowed) {
-		// Remote mode, and local mode without explicit download consent, download nothing:
-		// a download that local mode started is stopped, even one in flight.
+	if (!downloadAllowed || settings.enableSemanticSearch !== true) {
+		// Remote mode, local mode without explicit download consent, and semantic search turned off
+		// download nothing: a download that local mode started is stopped, even one in flight.
 		embeddingsManager.stopDownloads();
 	}
 	if (settings.enableSemanticSearch !== true) {
@@ -421,7 +413,11 @@ connection.onInitialize((params: InitializeParams): InitializeResult => {
  */
 connection.onInitialized(async () => {
 	if (hasConfigurationCapability) {
-		connection.client.register(DidChangeConfigurationNotification.type, undefined);
+		// A client may support `workspace/configuration` and refuse this registration; the server goes on
+		// without the change notifications.
+		connection.client.register(DidChangeConfigurationNotification.type, undefined).catch((error: unknown) => {
+			connection.console.log(`[HED] The client did not register for configuration changes: ${error}`);
+		});
 	}
 
 	// Set up progress callback for model download notifications
@@ -430,16 +426,12 @@ connection.onInitialized(async () => {
 		connection.console.log(`[HED] Model progress: ${progress.status} - ${progress.message}`);
 	});
 
-	// Apply the initial semantic search setting; in local mode an enabled setting starts the download
-	if (hasConfigurationCapability) {
-		try {
-			const config = await getGlobalSettings();
-			if (config?.enableSemanticSearch !== undefined) {
-				applySemanticSettings(config);
-			}
-		} catch (_error) {
-			connection.console.log('[HED] Could not get initial configuration');
-		}
+	// Apply the initial semantic search setting; in local mode an enabled setting starts the download.
+	// A client without the configuration capability starts with the defaults, which are off.
+	try {
+		applySemanticSettings(hasConfigurationCapability ? await getGlobalSettings() : globalSettings);
+	} catch (_error) {
+		connection.console.log('[HED] Could not get initial configuration');
 	}
 
 	if (hasWorkspaceFolderCapability) {
@@ -463,11 +455,15 @@ function getDocumentSettings(resource: string): Thenable<ServerSettings> {
 
 	let result = documentSettings.get(resource);
 	if (!result) {
-		result = connection.workspace.getConfiguration({
-			scopeUri: resource,
-			section: 'hed',
+		const pulled = connection.workspace.getConfiguration({ scopeUri: resource, section: 'hed' }).then(settingsFrom);
+		documentSettings.set(resource, pulled);
+		// A failed request is not kept, so the next use asks the client again. Each caller handles the failure.
+		pulled.then(undefined, () => {
+			if (documentSettings.get(resource) === pulled) {
+				documentSettings.delete(resource);
+			}
 		});
-		documentSettings.set(resource, result);
+		result = pulled;
 	}
 	return result;
 }
@@ -480,7 +476,8 @@ connection.onDidChangeConfiguration(async (change) => {
 	if (hasConfigurationCapability) {
 		documentSettings.clear();
 	} else {
-		globalSettings = change.settings.hed || defaultSettings;
+		// A client without `workspace/configuration` pushes its settings.
+		globalSettings = settingsFrom(change.settings?.hed);
 	}
 
 	// A change of the engine in effect starts the fallback notices over.
@@ -490,24 +487,25 @@ connection.onDidChangeConfiguration(async (change) => {
 		connection.console.log('[HED] Could not get the configuration');
 	}
 
-	// Update schema version if changed
-	const newVersion = change.settings?.hed?.schemaVersion;
+	// Update the schema version. A client that pushes its settings gets the default for one it leaves
+	// out; one that answers `workspace/configuration` may push none, which changes nothing.
+	const newVersion = hasConfigurationCapability ? change.settings?.hed?.schemaVersion : globalSettings.schemaVersion;
 	if (newVersion) {
-		schemaManager.setCurrentVersion(newVersion);
+		try {
+			schemaManager.setCurrentVersion(newVersion);
+		} catch (error) {
+			connection.console.error(`[HED] Could not use the schema version of the settings: ${error}`);
+		}
 	}
 
 	// Update the semantic search setting. With the configuration capability the settings are pulled
 	// again, because the pushed values are the merged ones and lack `engineLevels`, by which a
-	// workspace can only lower the privacy risk.
-	if (change.settings?.hed?.enableSemanticSearch !== undefined || hasConfigurationCapability) {
-		try {
-			const settings = hasConfigurationCapability ? await getGlobalSettings() : change.settings.hed;
-			if (settings?.enableSemanticSearch !== undefined) {
-				applySemanticSettings(settings);
-			}
-		} catch (_error) {
-			connection.console.log('[HED] Could not get the configuration');
-		}
+	// workspace can only lower the privacy risk. A setting that is left out is off, also when an
+	// earlier push turned it on.
+	try {
+		applySemanticSettings(hasConfigurationCapability ? await getGlobalSettings() : globalSettings);
+	} catch (_error) {
+		connection.console.log('[HED] Could not get the configuration');
 	}
 
 	// Revalidate all open documents
@@ -623,7 +621,8 @@ documents.onDidSave((change) => {
 });
 
 /**
- * Validate a document with debouncing.
+ * Validate a document with debouncing. Callers do not wait for it, so a failure is logged here: an
+ * unhandled rejection would end the server.
  */
 async function validateDocumentDebounced(document: TextDocument): Promise<void> {
 	const uri = document.uri;
@@ -635,7 +634,13 @@ async function validateDocumentDebounced(document: TextDocument): Promise<void> 
 	}
 
 	// Get settings for debounce time
-	const settings = await getDocumentSettings(uri);
+	let settings: ServerSettings;
+	try {
+		settings = await getDocumentSettings(uri);
+	} catch (error) {
+		connection.console.error(`[HED] Could not get the settings to validate a document: ${error}`);
+		return;
+	}
 
 	if (!settings.validateOnChange) {
 		return;

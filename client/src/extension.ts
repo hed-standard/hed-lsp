@@ -278,6 +278,10 @@ export function activate(context: ExtensionContext) {
 				});
 				promptForSemanticSearch(context);
 			}
+			if (event.affectsConfiguration('hed.enableSemanticSearch') && !localSemanticDownloadAllowed(undefined)) {
+				// The server stops a model download when semantic search is no longer turned on, by the same rule.
+				statusBarItem.hide();
+			}
 		}),
 	);
 }
