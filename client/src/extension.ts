@@ -200,6 +200,8 @@ export function activate(context: ExtensionContext) {
 				workspace.createFileSystemWatcher('**/*_events.tsv'),
 			],
 		},
+		// The server keeps the schema files it downloads here, so later sessions load them without GitHub
+		initializationOptions: { schemaCacheDir: path.join(context.globalStorageUri.fsPath, 'schemas') },
 		// Output channel for debug messages
 		outputChannelName: 'HED Language Server',
 		middleware: {
@@ -275,6 +277,10 @@ export function activate(context: ExtensionContext) {
 					}
 				});
 				promptForSemanticSearch(context);
+			}
+			if (event.affectsConfiguration('hed.enableSemanticSearch') && !localSemanticDownloadAllowed(undefined)) {
+				// The server stops a model download when semantic search is no longer turned on, by the same rule.
+				statusBarItem.hide();
 			}
 		}),
 	);

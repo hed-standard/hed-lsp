@@ -10,7 +10,12 @@ import * as path from 'node:path';
 import type { Schema, Schemas } from 'hed-validator';
 import { buildSchemasFromVersion } from 'hed-validator';
 import { log } from './log.js';
-import { installSchemaFileCache, removeCachedPart } from './schemaFileCache.js';
+import {
+	installSchemaFileCache,
+	LANGUAGE_SERVER_SCHEMA_TIMEOUT_MS,
+	languageServerSchemaCacheDir,
+	removeCachedPart,
+} from './schemaFileCache.js';
 import { DEFAULT_HED_SCHEMA, FALLBACK_HED_SCHEMA } from './schemaVersion.js';
 import type { HedTag, HedTagAttributes } from './types.js';
 
@@ -205,8 +210,8 @@ export class SchemaManager {
 	/**
 	 * Route the schema files that hed-validator fetches from GitHub through a disk cache in `dir`, so
 	 * a file fetched once loads again without the network (see schemaFileCache.ts). Returns the
-	 * function that undoes it. Only the daemon calls this; the language server and the CLI fetch as
-	 * hed-validator does.
+	 * function that undoes it. The daemon and the language server (through
+	 * `persistLanguageServerDownloads`) call this; the CLI fetches as hed-validator does.
 	 */
 	persistDownloads(dir: string, options: { timeoutMs: number; onWriteError?: (message: string) => void }): () => void {
 		return installSchemaFileCache({ dir, ...options });
@@ -741,3 +746,28 @@ export class SchemaManager {
 
 // Export singleton instance
 export const schemaManager = new SchemaManager();
+
+/**
+ * Keep the schema files the language server fetches on disk, so a schema loaded in one session
+ * loads in the next without GitHub. The directory comes from the client's initialization options
+ * (see `languageServerSchemaCacheDir`); the first file that cannot be written is logged with `log`,
+ * later ones are not, and a failed write never fails the load. Returns the directory and the
+ * function that undoes the install.
+ */
+export function persistLanguageServerDownloads(
+	initializationOptions: unknown,
+	log: (message: string) => void,
+): { dir: string; undo: () => void } {
+	const dir = languageServerSchemaCacheDir(initializationOptions);
+	let writeErrorLogged = false;
+	const undo = schemaManager.persistDownloads(dir, {
+		timeoutMs: LANGUAGE_SERVER_SCHEMA_TIMEOUT_MS,
+		onWriteError: (message) => {
+			if (!writeErrorLogged) {
+				writeErrorLogged = true;
+				log(`[HED] Schema file not kept on disk in ${dir}: ${message}; later write failures are not logged`);
+			}
+		},
+	});
+	return { dir, undo };
+}

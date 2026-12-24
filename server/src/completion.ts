@@ -76,7 +76,9 @@ export async function documentSchema(uri: string): Promise<DocumentSchema> {
 		} catch (error) {
 			failedSchemaLoads.set(version, Date.now());
 			const reason = error instanceof Error ? error.message : String(error);
-			console.log(`[HED] Completion could not load ${version} (${reason}); using the default schema for 60 seconds`);
+			console.log(
+				`[HED] Could not load document schema ${version} (${reason}); using the default schema for 60 seconds`,
+			);
 		}
 	}
 	return { schemas: await schemaManager.getSchema(), version: undefined };
