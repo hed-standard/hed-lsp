@@ -149,6 +149,49 @@ describe('language server over stdio', () => {
 		}
 	}, 150000);
 
+	it('keeps the defaults for the settings that a client without workspace/configuration leaves out', async () => {
+		const session = startServer();
+		const published: { code?: unknown }[][] = [];
+		session.connection.onNotification(
+			'textDocument/publishDiagnostics',
+			(params: { uri: string; diagnostics: { code?: unknown }[] }) => {
+				if (params.uri === sampleUri) {
+					published.push(params.diagnostics);
+				}
+			},
+		);
+		const nextDiagnostics = async (from: number, after: string) => {
+			await expect
+				.poll(() => published.length, { timeout: 60000, message: `diagnostics after ${after}` })
+				.toBeGreaterThan(from);
+			return published[published.length - 1];
+		};
+		try {
+			await session.connection.sendRequest('initialize', { processId: null, rootUri: null, capabilities: {} });
+			session.connection.sendNotification('initialized', {});
+
+			// Only the schema version: `validateOnChange` is left out and must stay on.
+			session.connection.sendNotification('workspace/didChangeConfiguration', {
+				settings: { hed: { schemaVersion: '8.4.0' } },
+			});
+			session.connection.sendNotification('textDocument/didOpen', {
+				textDocument: { uri: sampleUri, languageId: 'json', version: 1, text: sampleText },
+			});
+			const partial = await nextDiagnostics(0, 'a partial section');
+			expect(partial.some((d) => d.code === 'TAG_INVALID')).toBe(true);
+
+			// No settings at all: the handler must not throw, and the open document is validated again.
+			const from = published.length;
+			session.connection.sendNotification('workspace/didChangeConfiguration', { settings: null });
+			const none = await nextDiagnostics(from, 'null settings');
+			expect(none.some((d) => d.code === 'TAG_INVALID')).toBe(true);
+
+			expect(await stopServer(session)).toBe(0);
+		} finally {
+			session.child.kill();
+		}
+	}, 150000);
+
 	it('serves hed/suggest without a schema on the bundled libraries when the network refuses', async () => {
 		// An HTTP fixture that refuses every request, loaded into the server process before it starts, so
 		// the fetch of 8.5.0 and the current library releases fails as it does offline.
