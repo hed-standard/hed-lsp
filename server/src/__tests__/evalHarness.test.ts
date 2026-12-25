@@ -8,7 +8,7 @@ import type { QueryFormat } from '../engine/embeddingConfig.js';
 import { schemaManager } from '../engine/schemaManager.js';
 import { DEFAULT_HED_SCHEMA } from '../engine/schemaVersion.js';
 import { expectedTags } from '../eval/buildEvalSet.js';
-import { type ConfigRun, report } from '../eval/evalSemantic.js';
+import { type ConfigRun, compareCuts, report } from '../eval/evalSemantic.js';
 import { loadEvalSet } from '../eval/evalSet.js';
 import { bootstrapMeanDifference, type RankScore } from '../eval/metrics.js';
 
@@ -47,7 +47,7 @@ describe('committed eval set structure', () => {
 });
 
 function scores(recall: number, hit: number): RankScore[] {
-	return Array.from({ length: 10 }, () => ({ hit, recall, reciprocalRank: hit }));
+	return Array.from({ length: 10 }, () => ({ hit, recall, reciprocalRank: hit, precisionAt5: 0 }));
 }
 
 function run(config: string, format: QueryFormat, recall: number, hit: number): ConfigRun {
@@ -90,6 +90,52 @@ describe('report gates', () => {
 		expect(baseline?.gate).toBeNull();
 		expect(baseline?.recallVsBaseline).toBeNull();
 		expect(baseline?.hitVsBaseline).toBeNull();
+	});
+});
+
+describe('gate of the relative cut', () => {
+	/** A run in which every query scores the same, so each interval is a point at the difference. */
+	function cutRun(precisionAt5: number, semanticRecall: number, endToEndRecall: number, mrr: number): ConfigRun {
+		const all = (score: RankScore): RankScore[] => Array.from({ length: 10 }, () => score);
+		return {
+			config: 'E0',
+			format: 'raw',
+			semantic: all({ hit: 1, recall: semanticRecall, reciprocalRank: 1, precisionAt5 }),
+			endToEnd: all({ hit: 1, recall: endToEndRecall, reciprocalRank: mrr, precisionAt5: 0 }),
+		};
+	}
+	const absolute = cutRun(0.2, 0.5, 0.5, 0.5);
+
+	it('passes when precision rises enough and nothing else drops', () => {
+		expect(compareCuts('dev', absolute, cutRun(0.4, 0.5, 0.5, 0.5)).devGate).toEqual({
+			precisionRaised: true,
+			nonInferior: true,
+			passed: true,
+		});
+	});
+
+	it('fails when precision rises by less than 5 points', () => {
+		expect(compareCuts('dev', absolute, cutRun(0.24, 0.6, 0.6, 0.6)).devGate).toEqual({
+			precisionRaised: false,
+			nonInferior: true,
+			passed: false,
+		});
+	});
+
+	it.each([
+		['semantic recall', cutRun(0.4, 0.48, 0.5, 0.5)],
+		['end-to-end recall', cutRun(0.4, 0.5, 0.48, 0.5)],
+		['end-to-end MRR', cutRun(0.4, 0.5, 0.5, 0.48)],
+	])('fails when %s drops by more than 1 point', (_name, relative) => {
+		expect(compareCuts('dev', absolute, relative).devGate).toEqual({
+			precisionRaised: true,
+			nonInferior: false,
+			passed: false,
+		});
+	});
+
+	it('gives no verdict on the test split', () => {
+		expect(compareCuts('test', absolute, cutRun(0.4, 0.5, 0.5, 0.5)).devGate).toBeNull();
 	});
 });
 

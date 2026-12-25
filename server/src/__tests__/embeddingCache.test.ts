@@ -14,14 +14,14 @@ import { MODEL_ID } from '../engine/embeddingConfig.js';
 import { embeddingsManager } from '../engine/embeddings.js';
 
 describe('embed failures without a model', () => {
-	it('counts an embed that cannot start because embeddings are disabled', async () => {
+	it('does not count an embed while embeddings are turned off, which is a setting and not a failure', async () => {
 		embeddingsManager.setEnabled(false);
 		const before = embeddingsManager.embedFailureCount();
 
 		const result = await embeddingsManager.embed('event');
 
 		expect(result).toBeNull();
-		expect(embeddingsManager.embedFailureCount()).toBe(before + 1);
+		expect(embeddingsManager.embedFailureCount()).toBe(before);
 	});
 });
 
@@ -59,7 +59,7 @@ describe('runtime options', () => {
 		expect(() => embeddingsManager.setRuntimeOptions({})).not.toThrow();
 	});
 
-	it('fails the load and returns false when downloads are off and the cache is empty', () => {
+	it('fails the load, returns false, and counts an embed that fails, when downloads are off and the cache is empty', () => {
 		const built = path.join(__dirname, '..', '..', 'out', 'engine', 'embeddings.js');
 		if (!existsSync(built)) {
 			throw new Error(`${built} is missing; run "bun run compile" before this test`);
@@ -72,8 +72,12 @@ describe('runtime options', () => {
 			embeddingsManager.setRuntimeOptions({ allowDownload: false });
 			embeddingsManager.setEnabled(true);
 			const cached = embeddingsManager.isModelCached();
-			embeddingsManager.initializeModel().then((loaded) => {
-				process.stdout.write(JSON.stringify({ cached, loaded, enabled: embeddingsManager.isAvailable() }));
+			embeddingsManager.initializeModel().then(async (loaded) => {
+				const enabled = embeddingsManager.isAvailable();
+				embeddingsManager.setEnabled(true);
+				const embedded = await embeddingsManager.embed('event');
+				const failures = embeddingsManager.embedFailureCount();
+				process.stdout.write(JSON.stringify({ cached, loaded, enabled, embedded, failures }));
 			});
 		`;
 		try {
@@ -84,7 +88,13 @@ describe('runtime options', () => {
 			});
 
 			expect(result.status).toBe(0);
-			expect(JSON.parse(result.stdout)).toEqual({ cached: false, loaded: false, enabled: false });
+			expect(JSON.parse(result.stdout)).toEqual({
+				cached: false,
+				loaded: false,
+				enabled: false,
+				embedded: null,
+				failures: 1,
+			});
 			// The failure comes from the download switch, not from a network error.
 			expect(result.stderr).toContain('[HED Embeddings] Failed to load model');
 			expect(result.stderr).toContain('allowRemoteModels=false');

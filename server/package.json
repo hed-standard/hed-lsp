@@ -1,19 +1,40 @@
 {
 	"name": "hed-lsp-server",
 	"description": "HED Language Server",
-	"version": "0.5.4",
+	"version": "0.5.5",
 	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/hed-standard/hed-lsp.git",
+		"directory": "server"
+	},
+	"homepage": "https://github.com/hed-standard/hed-lsp#readme",
+	"engines": {
+		"node": ">=22"
+	},
 	"main": "./out/server.js",
 	"bin": {
+		"hed-lsp-server": "./bin/hed-lsp-server.js",
 		"hed-suggest": "./out/cli.js",
 		"hed-lsp-daemon": "./out/daemon/main.js"
 	},
+	"files": [
+		"bin/",
+		"out/server.js",
+		"out/embeddingWorker.js",
+		"out/cli.js",
+		"out/engine/**/*.js",
+		"out/daemon/**/*.js",
+		"!out/daemon/loadTest.js",
+		"data/tag-embeddings.compact.json"
+	],
 	"scripts": {
 		"compile": "tsc -b",
 		"daemon": "node out/daemon/main.js",
 		"watch": "tsc -b -w",
 		"test": "tsc -b ../client . && vitest run",
-		"test:watch": "vitest"
+		"test:watch": "tsc -b ../client . && vitest",
+		"prepack": "node -e \"for (const p of ['out/engine', 'out/daemon', 'tsconfig.tsbuildinfo']) require('node:fs').rmSync(p, { recursive: true, force: true })\" && tsc -b && cd .. && node esbuild.config.mjs --production"
 	},
 	"dependencies": {
 		"@huggingface/transformers": "^4.3.2",
@@ -22,7 +43,7 @@
 		"vscode-languageserver-textdocument": "^1.0.16"
 	},
 	"devDependencies": {
-		"@types/node": "^26.6.11",
+		"@types/node": "^26.6.12",
 		"vitest": "^5.1.2"
 	}
 }

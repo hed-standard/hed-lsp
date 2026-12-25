@@ -9,18 +9,24 @@ export interface RankScore {
 	recall: number;
 	/** 1 / rank of the first expected tag in the top k, else 0. */
 	reciprocalRank: number;
+	/** Expected tags in the first five, divided by 5 even when fewer are returned, so a short list gains nothing. */
+	precisionAt5: number;
 }
+
+const PRECISION_DEPTH = 5;
 
 /** Scores one query's ranked suggestions against its expected tags. */
 export function scoreRanking(expected: readonly string[], ranked: readonly string[], k: number): RankScore {
 	const expectedSet = new Set(expected);
 	const top = ranked.slice(0, k);
 	const found = new Set(top.filter((tag) => expectedSet.has(tag)));
+	const foundInFive = new Set(ranked.slice(0, PRECISION_DEPTH).filter((tag) => expectedSet.has(tag)));
 	const firstHit = top.findIndex((tag) => expectedSet.has(tag));
 	return {
 		hit: found.size > 0 ? 1 : 0,
 		recall: expectedSet.size === 0 ? 0 : found.size / expectedSet.size,
 		reciprocalRank: firstHit === -1 ? 0 : 1 / (firstHit + 1),
+		precisionAt5: foundInFive.size / PRECISION_DEPTH,
 	};
 }
 

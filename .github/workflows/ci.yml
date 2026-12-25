@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # Its CUDA download from Microsoft can time out and fail an install; the CPU library is in the package.
+  ONNXRUNTIME_NODE_INSTALL: skip
+
 jobs:
   lint:
     name: Lint & Format (Biome)
@@ -73,6 +77,15 @@ jobs:
       - name: Run tests
         run: cd server && bun run test
 
+      # Packs hed-lsp-server, installs the tarball with npm into a temporary directory, and checks that
+      # its commands run and that hed-lsp-server answers the language server protocol over stdio. The
+      # network is needed for npm install; the schema falls back to the bundled one without it. The
+      # package needs Node 22.
+      - name: Smoke test the npm package
+        if: matrix.node-version == 22
+        timeout-minutes: 15
+        run: bun scripts/npm-pack-smoke.ts
+
   package:
     name: Package Extension
     runs-on: ubuntu-latest
@@ -84,7 +97,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 20
+          node-version: 22
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -94,7 +107,7 @@ jobs:
       - run: bun run compile
 
       - name: Package extension
-        run: bunx --package @vscode/vsce vsce package --no-dependencies
+        run: bunx --package @vscode/vsce@4.1.1 vsce package --no-dependencies
 
       - name: Upload VSIX artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
