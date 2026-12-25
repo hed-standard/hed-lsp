@@ -352,7 +352,7 @@ describe('loadConfig failures', () => {
 
 			expect(error.variable).toBe('HED_LSP_SEMANTIC_CONCURRENCY');
 			expect(error.message).toContain('HED_LSP_SEMANTIC_CONCURRENCY');
-			expect(error.message).toContain('one semantic call at a time until a worker thread exists');
+			expect(error.message).toContain('one semantic call at a time, because a failed semantic step is attributed');
 		},
 	);
 

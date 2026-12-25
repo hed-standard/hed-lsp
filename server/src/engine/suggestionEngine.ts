@@ -22,6 +22,11 @@ export interface SuggestionOptions {
 	semantic: boolean;
 	/** How the query is wrapped before embedding; defaults to the raw query. */
 	queryFormat?: QueryFormat;
+	/**
+	 * Whether the semantic step was asked for by name, so it may use the model while the embeddings are
+	 * turned off by the settings. `suggestBatch` sets it; other callers follow the settings.
+	 */
+	onRequest?: boolean;
 }
 
 /**
@@ -240,14 +245,20 @@ export async function findSuggestions(
 		// Needed and asked for: it stays failed unless the step runs to completion.
 		semanticStep = 'failed';
 		try {
-			if (schemas && embeddingsManager.isAvailable()) {
+			if (schemas && embeddingsManager.isAvailable(opts.onRequest)) {
 				// findSimilar reports a failed embedding by returning no matches, which looks like an empty
 				// answer, so a rise in the manager's failure count across the call is how a failure is told
 				// apart. A failure of another semantic call running at the same time is counted here too, so a
 				// caller that needs exact attribution runs one semantic call at a time, as the daemon does
 				// by default.
 				const failuresBefore = embeddingsManager.embedFailureCount();
-				const semanticResults = await embeddingsManager.findSimilar(normalizedQuery, opts.top, opts.queryFormat);
+				const semanticResults = await embeddingsManager.findSimilar(
+					normalizedQuery,
+					opts.top,
+					opts.queryFormat,
+					'absolute',
+					opts.onRequest,
+				);
 				for (const result of semanticResults) {
 					const tag = semanticSuggestion(schemas, result);
 					if (tag && add(tag)) {
@@ -294,8 +305,9 @@ export async function suggestBatch(
 	await schemaManager.getSchema(opts.schema);
 
 	if (opts.semantic) {
-		embeddingsManager.setEnabled(true);
-		await embeddingsManager.initializeModel();
+		// Asked for by name: the setting that turns completion's matches on and off is left as it is.
+		opts.onRequest = true;
+		await embeddingsManager.initializeModel(true);
 	}
 
 	const entries: [string, string[]][] = [];

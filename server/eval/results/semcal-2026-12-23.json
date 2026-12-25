@@ -1,0 +1,186 @@
+{
+  "date": "2026-12-23",
+  "harnessCommand": "node server/out/eval/evalSemantic.js --split dev --configs E0 --cut relative",
+  "harnessRule": {
+    "keyword": "p95",
+    "tag": "p95 + 0.04",
+    "scoring": "cosine"
+  },
+  "harness": {
+    "split": "dev",
+    "k": 10,
+    "pairs": 96,
+    "resamples": 2000,
+    "seed": 20260615,
+    "rows": [
+      {
+        "config": "E0",
+        "format": "raw",
+        "semantic": {
+          "hit": 0.3229166666666667,
+          "recall": 0.16325328742608156,
+          "mrr": 0.19804067460317465,
+          "precisionAt5": 0.06458333333333337
+        },
+        "endToEnd": {
+          "hit": 0.7708333333333334,
+          "recall": 0.5073432150638034,
+          "mrr": 0.6459490740740742,
+          "precisionAt5": 0.17916666666666659
+        },
+        "recallVsBaseline": null,
+        "hitVsBaseline": null,
+        "gate": null
+      }
+    ],
+    "cutComparison": {
+      "absolute": {
+        "semantic": {
+          "hit": 0.3229166666666667,
+          "recall": 0.16325328742608156,
+          "mrr": 0.19804067460317465,
+          "precisionAt5": 0.06458333333333337
+        },
+        "endToEnd": {
+          "hit": 0.7708333333333334,
+          "recall": 0.5073432150638034,
+          "mrr": 0.6459490740740742,
+          "precisionAt5": 0.17916666666666659
+        }
+      },
+      "relative": {
+        "semantic": {
+          "hit": 0.4895833333333333,
+          "recall": 0.24340375038904452,
+          "mrr": 0.21808449074074074,
+          "precisionAt5": 0.10625
+        },
+        "endToEnd": {
+          "hit": 0.78125,
+          "recall": 0.51307238173047,
+          "mrr": 0.6462218915343916,
+          "precisionAt5": 0.17291666666666664
+        }
+      },
+      "semanticPrecisionAt5": {
+        "mean": 0.04166666666666668,
+        "low": 0.022916666666666665,
+        "high": 0.06250000000000003
+      },
+      "semanticRecall": {
+        "mean": 0.08015046296296297,
+        "low": 0.03501157407407408,
+        "high": 0.13072916666666665
+      },
+      "endToEndRecall": {
+        "mean": 0.005729166666666666,
+        "low": -0.004166666666666668,
+        "high": 0.01875
+      },
+      "endToEndMrr": {
+        "mean": 0.00027281746031745994,
+        "low": -0.0029513888888888892,
+        "high": 0.004117063492063492
+      },
+      "devGate": {
+        "precisionRaised": false,
+        "nonInferior": true,
+        "passed": false
+      }
+    }
+  },
+  "testSplitRuns": 0,
+  "sweeps": {
+    "note": "Offline over saved dev query vectors, same bootstrap as the harness. Rules are written as cuts on the query's similarities to all tags. scoring 'cosine' leaves the combined score unchanged; 'excess' computes it from the similarity above the cut. Intervals are [mean, low, high] of the difference from the absolute cut.",
+    "configurationsEvaluated": {
+      "zScore": 2601,
+      "percentileMargin": 2594,
+      "note": "grids overlap"
+    },
+    "gatePasses": 0,
+    "best": [
+      {
+        "family": "zScore",
+        "keyword": "mean + 1.5 sd",
+        "tag": "mean + 2.6 sd",
+        "scoring": "cosine",
+        "semanticPrecisionAt5": [
+          0.042,
+          0.023,
+          0.063
+        ],
+        "semanticRecall": [
+          0.08,
+          0.035,
+          0.131
+        ],
+        "endToEndRecall": [
+          0.006,
+          -0.004,
+          0.019
+        ],
+        "endToEndMrr": [
+          0.001,
+          -0.002,
+          0.005
+        ],
+        "armWithoutUnrelatedTags": false
+      },
+      {
+        "family": "percentileMargin",
+        "keyword": "p95 - 0.03",
+        "tag": "p95 + 0.035",
+        "scoring": "excess",
+        "semanticPrecisionAt5": [
+          0.046,
+          0.027,
+          0.069
+        ],
+        "semanticRecall": [
+          0.081,
+          0.037,
+          0.132
+        ],
+        "endToEndRecall": [
+          0.003,
+          -0.006,
+          0.016
+        ],
+        "endToEndMrr": [
+          0.001,
+          -0.003,
+          0.005
+        ],
+        "armWithoutUnrelatedTags": false
+      }
+    ],
+    "bestWithArmFreeOfUnrelatedTags": [
+      {
+        "family": "zScore",
+        "keyword": "mean + 2.8 sd",
+        "tag": "mean + 2.7 sd",
+        "scoring": "cosine",
+        "semanticPrecisionAt5": [
+          0.027,
+          0.006,
+          0.048
+        ],
+        "semanticRecall": [
+          0.022,
+          -0.039,
+          0.078
+        ],
+        "endToEndRecall": [
+          0.005,
+          -0.026,
+          0.036
+        ],
+        "endToEndMrr": [
+          0.002,
+          -0.005,
+          0.01
+        ]
+      }
+    ]
+  }
+}

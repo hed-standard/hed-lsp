@@ -30,7 +30,7 @@ RUN rm -rf node_modules client/node_modules server/node_modules server/out/__tes
     && find server/node_modules/onnxruntime-node/bin/napi-v6 -mindepth 2 -maxdepth 2 ! -path '*/linux/x64' -exec rm -rf {} +
 
 # Runtime stage: Node, which the dependencies target, and none of the build tools.
-FROM --platform=linux/amd64 node:26-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c
+FROM --platform=linux/amd64 node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
 
 ARG HED_LSP_COMMIT=unknown
 LABEL org.opencontainers.image.title="hed-lsp-daemon" \

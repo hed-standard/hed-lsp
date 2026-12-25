@@ -3,6 +3,11 @@
 The VS Code extension runs the language server on the user's computer in both modes.
 The `hed.engine.mode` setting decides where validation, `TAG_INVALID` Quick Fixes, remote semantic completion, and the answers to the `hed/suggest` request are computed.
 Hover, Go to Definition, and semantic tokens always use the local schema, and direct schema completion uses the local schema as well.
+The language server loads the schema of a document that has HED content before the first completion asks for it.
+In local mode it does so at once, as validation does shortly after the document opens;
+in remote mode it waits until the document's first validation has settled, or for 2 seconds, because parsing a schema would delay the first diagnostics.
+It keeps each released schema file it downloads from GitHub on disk, so a later session needs no download:
+in the extension's global storage (`schemas/`), or in `~/.cache/hed-lsp/schemas` for a client that names no directory in `initializationOptions.schemaCacheDir`.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -66,7 +71,7 @@ The extension's status bar indicator, which always shows the engine in use (from
 
 Inside a remote answer, a string the engine did not validate in full is validated locally: a string longer than the 4096 characters the daemon accepts, an item that failed on its own, or an item whose issues the daemon cut to its output limits.
 A suggestion query that is blank or longer than 512 characters, or that failed on its own, is answered locally too.
-The local engine answers suggestions in remote mode with keywords and the schema only, because the embedding model is never loaded in remote mode.
+The local engine answers suggestions in remote mode with keywords and the schema only, because the embedding model is never downloaded in remote mode, and this fallback does not use it.
 
 ## Limits and caching
 
@@ -93,10 +98,12 @@ The lines never contain HED strings or queries.
 
 `hed.enableSemanticSearch` is on by default in the VS Code extension, and the public engine at `hedtools.org` runs with semantic search enabled.
 A language server client that sends no settings keeps `enableSemanticSearch` off (`defaultSettings.enableSemanticSearch` is `false`), so headless clients in local mode do not download the local model.
+For such a client, `hed/suggest` with `semantic: true` uses the model only if it is already cached; to let the server download it, send `enableSemanticSearch: true`.
+Such a request does not turn semantic search on: completion, hover, and Quick Fixes go on following the setting.
 
 | `hed.enableSemanticSearch` on | Completion | `TAG_INVALID` Quick Fixes | `hed/suggest` |
 |---|---|---|---|
-| Local mode | The local model once cached or explicitly enabled; otherwise keywords until the user accepts the one-time download prompt (about 600 MB) | The local model if already loaded; otherwise local keyword and schema search (never downloads) | The local model when `semantic: true` is requested |
+| Local mode | The local model once cached or explicitly enabled; otherwise keywords until the user accepts the one-time download prompt (about 600 MB) | The local model if already loaded; otherwise local keyword and schema search (never downloads) | With `semantic: true`, the local model, downloaded if needed when `hed.enableSemanticSearch` is explicitly on; otherwise only a model that is already cached, else keywords and the schema |
 | Remote mode, model loaded or every file of it cached | That model; a cached one is loaded with downloads turned off | The remote engine, with `semantic: true` | The remote engine, with `semantic: true` |
 | Remote mode, model not fully cached | The remote engine (`/v1/suggest` with `semantic: true`, cached in memory), falling back to keywords on error | The remote engine, with `semantic: true` (falling back to local keyword and schema search) | The remote engine, with `semantic: true` |
 

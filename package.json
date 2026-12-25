@@ -4,7 +4,7 @@
 	"description": "Language Server Protocol implementation for HED (Hierarchical Event Descriptors)",
 	"author": "HED Working Group",
 	"license": "MIT",
-	"version": "0.5.4",
+	"version": "0.5.5",
 	"repository": {
 		"type": "git",
 		"url": "https://github.com/hed-standard/hed-lsp"
@@ -166,11 +166,11 @@
 		"spellcheck": "cspell \"**/*.{ts,md}\""
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.6.10",
-		"@types/node": "^26.6.11",
+		"@biomejs/biome": "^2.6.11",
+		"@types/node": "^26.6.12",
 		"cspell": "^10.7.0",
 		"esbuild": "^0.28.2",
-		"typescript": "^7.0.2"
+		"typescript": "^7.1.2"
 	},
 	"trustedDependencies": [
 		"core-js-pure",

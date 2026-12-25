@@ -23,16 +23,20 @@ const nativeNodeModulesPlugin = {
 };
 
 /**
- * Build the server bundle.
+ * Build the server bundle and the embedding worker bundle. The worker runs the embedding model on its
+ * own thread, and the server starts it from the file beside its own, so both go to server/out.
  */
 async function buildServer() {
 	const ctx = await esbuild.context({
-		entryPoints: ['server/src/server.ts'],
+		entryPoints: {
+			server: 'server/src/server.ts',
+			embeddingWorker: 'server/src/engine/embeddingWorker.ts',
+		},
 		bundle: true,
 		format: 'cjs',
 		platform: 'node',
 		target: 'node18',
-		outfile: 'server/out/server.js',
+		outdir: 'server/out',
 		external: [
 			// Native modules that can't be bundled
 			'onnxruntime-node',
@@ -59,7 +63,7 @@ async function buildServer() {
 	} else {
 		await ctx.rebuild();
 		await ctx.dispose();
-		console.log('[esbuild] Server bundled successfully');
+		console.log('[esbuild] Server and embedding worker bundled successfully');
 	}
 }
 

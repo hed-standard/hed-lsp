@@ -6,7 +6,8 @@
  * results. The engine's own warm-up inside `suggestBatch` is never used.
  *
  * States: `disabled` (the flag is off), `loading` (the first warm-up has not finished), `ready`,
- * and `unavailable` (a warm-up failed; the next retry runs in the background).
+ * and `unavailable` (a warm-up failed, or the model was lost after it was ready, because its worker
+ * kept stopping or could not load it again; the next warm-up runs in the background).
  */
 
 import { EMBEDDING_SCHEMA_VERSION, embeddingsManager, type SemanticStep } from '../engine/index.js';
@@ -50,8 +51,8 @@ interface Waiter {
 }
 
 /**
- * The semantic slots and the queue behind them. Inference runs on the event loop, so
- * `SEMANTIC_CONCURRENCY` (default 1) bounds how many semantic requests run at once, and
+ * The semantic slots and the queue behind them. Inference runs on one worker thread, which embeds one
+ * text at a time, so `SEMANTIC_CONCURRENCY` (default 1) bounds how many semantic requests run at once, and
  * `SEMANTIC_QUEUE` bounds how many wait for a slot. A request that finds both full is refused with
  * SEMANTIC_BUSY. A waiting request leaves the queue the moment its signal aborts, so the time it
  * spends queued counts toward its timeout, and the next in line is served in order.
@@ -173,11 +174,13 @@ export class SemanticService {
 	}
 
 	snapshot(): SemanticSnapshot {
+		this.checkModelLost();
 		return { state: this.state, failures: this.failures, index: EMBEDDING_SCHEMA_VERSION };
 	}
 
 	/** Whether semantic search can run right now. */
 	get ready(): boolean {
+		this.checkModelLost();
 		return this.state === 'ready';
 	}
 
@@ -186,6 +189,7 @@ export class SemanticService {
 	 * (`disabled`, `loading`, or `unavailable`).
 	 */
 	statusForRequest(): SemanticStatus {
+		this.checkModelLost();
 		return this.state === 'ready' ? 'ok' : this.state;
 	}
 
@@ -198,12 +202,46 @@ export class SemanticService {
 		void this.attempt();
 	}
 
-	/** Cancel the pending retry, so a closed daemon leaves no timer behind. */
+	/**
+	 * Cancel the pending retry, so a closing daemon leaves no timer behind. The model stays loaded, so
+	 * the semantic requests that are still running finish; `close` ends it.
+	 */
 	stop(): void {
 		this.stopped = true;
 		if (this.timer) {
 			clearTimeout(this.timer);
 			this.timer = undefined;
+		}
+	}
+
+	/**
+	 * Stop, and end the embedding worker this service started. Call it once no request is running. The
+	 * wait is bounded: a worker still inside a native call is left to end by itself, and the exit of the
+	 * process waits for it, so the daemon never ends the thread in the middle of one.
+	 */
+	async close(): Promise<void> {
+		this.stop();
+		if (!this.started) {
+			return;
+		}
+		try {
+			if (!(await embeddingsManager.shutdown())) {
+				this.logger?.warn('the embedding worker is still busy; the exit of the process waits for it');
+			}
+		} catch (error) {
+			this.logger?.error('stopping the embedding worker failed', errorDetail(error));
+		}
+	}
+
+	/**
+	 * Notice a model that was lost after it was ready. A worker that stops is started again by the next
+	 * embed; when that load fails, or the worker stops again before an embed has succeeded, the engine
+	 * switches its embeddings off, and only a new warm-up brings them back, so the service becomes
+	 * `unavailable` and retries as after a failed warm-up.
+	 */
+	private checkModelLost(): void {
+		if (this.state === 'ready' && !this.stopped && !embeddingsManager.isAvailable()) {
+			this.recordFailure('the embedding model was lost after it was ready');
 		}
 	}
 
@@ -229,10 +267,15 @@ export class SemanticService {
 			this.logger?.info('semantic search is ready');
 			return;
 		}
+		this.recordFailure('semantic warm-up failed');
+	}
+
+	/** Become `unavailable`, log why, and schedule the next warm-up. */
+	private recordFailure(message: string): void {
 		this.failures++;
 		this.state = 'unavailable';
 		const waitMs = semanticBackoffMs(this.failures, this.backoff);
-		this.logger?.warn('semantic warm-up failed', {
+		this.logger?.warn(message, {
 			failures: this.failures,
 			retryAfterSeconds: Math.ceil(waitMs / 1000),
 		});

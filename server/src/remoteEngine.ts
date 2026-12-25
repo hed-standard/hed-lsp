@@ -78,7 +78,9 @@ export function effectiveEngineSettings(section: unknown): EngineSettings {
 	if (typeof levels !== 'object' || levels === null) {
 		return resolveEngineSettings(values.engine);
 	}
-	const { mode = {}, url = {} } = levels as { mode?: SettingLevels; url?: SettingLevels };
+	const given = levels as { mode?: SettingLevels | null; url?: SettingLevels | null };
+	const mode = given.mode ?? {};
+	const url = given.url ?? {};
 	const workspaceLocal = mode.workspaceValue === 'local' || mode.workspaceFolderValue === 'local';
 	return resolveEngineSettings({
 		mode: workspaceLocal ? 'local' : (mode.globalValue ?? mode.defaultValue),

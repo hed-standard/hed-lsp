@@ -644,8 +644,7 @@ function readAnswer(
 
 /** The end of one POST: the status and body of the answer, or the reason there was none. */
 type Exchange =
-	| { status: number; ms: number; body: Buffer; retryAfter?: string }
-	| { status: null; ms: number; errorCode: string };
+	{ status: number; ms: number; body: Buffer; retryAfter?: string } | { status: null; ms: number; errorCode: string };
 
 function post(agent: http.Agent, url: URL, body: string, client: string): Promise<Exchange> {
 	return new Promise((resolve) => {
